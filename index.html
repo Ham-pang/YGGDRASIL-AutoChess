@@ -781,6 +781,8 @@ function updateUI(){
  $('terrain').disabled=state!=='setup';$('terrainLabel').textContent=isFactory()?'工業地帯 ／ 赤ドラム缶':'ROOFTOP / NIGHT';
  $('autoSize').disabled=state!=='setup';
  $('autoEnemy').disabled=state!=='setup';for(let side=0;side<2;side++)$(side?'rightCount':'leftCount').textContent=(side?'赤チーム':'青チーム')+'  '+(state==='setup'?roster:units).filter(u=>u.side===side&&(state==='setup'||u.hp>0)).length+' / '+(state==='setup'?roster:units).filter(u=>u.side===side).length;$('clock').textContent=String(F(time/60)).padStart(2,'0')+':'+String(F(time%60)).padStart(2,'0');$('start').disabled=state!=='setup';$('pause').disabled=!['running','paused'].includes(state);for(const [side,key] of ['L','R'].entries())$('add'+key).disabled=state!=='setup'||$('preset'+key).disabled||roster.filter(u=>u.side===side).length>=10;for(let id of ['load','hpBase','hpMul','interval','agility'])$(id).disabled=state!=='setup'}
+// The first square is the original portrait fallback. The remaining three are special poses.
+const duoExtras=new Image();duoExtras.src='assets/images/sprites/aiou-cherry-extras.webp';
 function makePortrait(name,src){
  const image=document.createElement('img');
  image.alt=name+'のバストアップ';
@@ -799,7 +801,7 @@ const portraits={
  pom:makePortrait('ポムポムボム','pom-face.png'),
  hamcel:makePortrait('ハムセル・デュシャン','assets/images/portraits/hamcel.png'),
  tact:makePortrait('ヒイラギ・タクト','tact-face.png'),
- aiou:makePortrait('靉翁','aiou-face.png'),
+ aiou:makePortrait('靉翁',duoExtras.src),
  salt:makePortrait('ソルト・レイン','salt-face.png'),
  viznar:makePortrait('右藤 ビシュナル','assets/images/portraits/viznar.png'),
  zeed:makePortrait('ジード','assets/images/portraits/zeed.png'),
@@ -825,6 +827,7 @@ const portraits={
  normal:makePortrait('モヒカン（通常）','assets/images/portraits/normal.png'),
  flamer:makePortrait('モヒカン（火炎放射器）','assets/images/portraits/flamer.png')
 };
+portraits.aiou.classList.add('spriteFace');
 portraits.mom=makePortrait('MoM',portraits.aaron.src);
 portraits.mom.style.filter='drop-shadow(0 0 5px #a028ed) hue-rotate(315deg)';
 function showUnitSheet(u,el,s,live,guide=false){
@@ -2332,7 +2335,7 @@ sound.scene('quiet');sound.play(mode==='rogue'&&run.level===10&&winner===0?'clea
 const message=winner===0?'青チームの勝利':winner===1?'赤チームの勝利':alive[0]?'時間切れ・引き分け':'相討ち・引き分け';
 const banner=$('outcome');
 // Leave the centre of the field visible for a final collapse. The result is available immediately.
-banner.style.animationDelay=units.some(aaronFalling)?'.35s':'0s';
+banner.style.animationDelay=units.some(gridFalling)?'.35s':'0s';
 banner.style.color=['var(--blue)','var(--red)'][winner]||'#ffdb89';banner.textContent=message;banner.hidden=false;$('result').textContent=message;log($('result').textContent);refresh();if(mode==='rogue')afterBattle(winner)}}
 const factoryArt=new Image();factoryArt.src='assets/images/backgrounds/factory.webp';
 const drumArt=new Image();drumArt.src='assets/images/objects/drum.png';
@@ -2391,53 +2394,63 @@ const unitScale={pom:.58,viznar:.46,mom:1.55,zeed:1.23,aaron:1.38,doe:1.27,cherr
 const tomiAtlas=new Image();tomiAtlas.src='assets/images/sprites/tomi.webp';
 const jiroAtlas=new Image();jiroAtlas.src='assets/images/sprites/jiro.webp';
 function unitAtlas(u){if(u.type==='jiro')return jiroAtlas;if(u.type==='tomi')return tomiAtlas;return u.weapon==='nightstick'?policeRobotAtlas:u.type==='richter'?richterAtlas:u.type==='pom'?pomAtlas:u.type==='hamcel'?hamcelAtlas:u.type==='tact'?tactAtlas:u.type==='aiou'?aiouAtlas:u.type==='salt'?saltAtlas:u.type==='viznar'?viznarAtlas:u.type==='zeed'?zeedAtlas:hammerBearer(u)?aaronAtlas:u.type==='kuon'?kuonAtlas:u.type==='courier'?courierAtlas:u.type==='saki'?sakiAtlas:u.type==='doe'?doeAtlas:u.type==='enforcer'?enforcerAtlas:u.type==='officer'?officerAtlas:u.weapon==='blaster'?blasterAtlas:u.type==='ydf'?ydfAtlas:u.type==='clap'?clapAtlas:u.type==='totori'?totoriAtlas:u.type==='family'?familyAtlas:u.type==='waku'?wakuAtlas:u.type==='yagi'?yagiAtlas:u.type==='meta'?metaAtlas:u.type==='omerta'?omertaAtlas:u.type==='ham'?hamAtlas:u.type==='cherry'?cherryAtlas:u.weapon==='flamer'?flameAtlas:mohawkAtlas}
-// Aaron and MoM share a 4 × 3 atlas. Walk 0–3, attack 4–7, idle 8, down 9–11.
-const aaronIdle=8;
-function aaronFrame(pose,seconds){
+// 4 × 3 sprites: walk 0–3, attack 4–7, idle 8, down 9–11.
+function usesGrid(u){return hammerBearer(u)||u.type==='aiou'||u.type==='cherry'}
+const gridIdle=8;
+function gridFrame(pose,seconds){
  const t=Math.max(0,seconds);
  if(pose==='walk')return Math.floor(t/.15+1e-6)%4;
  if(pose==='attack')return t<.11?4:t<.22?5:t<.42?6:7;
  if(pose==='down')return 9+Math.min(2,Math.floor(t/.15+1e-6));
- return aaronIdle;
+ return gridIdle;
 }
 // Keep visual timing out of the simulation. Only the finishing poses continue after victory.
-const aaronClips=new WeakMap();
+const gridClips=new WeakMap();
 let finishElapsed=0;
-function aaronFalling(u){
- if(!hammerBearer(u)||u.hp>0)return false;
- const clip=aaronClips.get(u);
- return clip?.pose!=='down'||aaronFrame('down',time-clip.start)!==11;
+function gridFalling(u){
+ if(!usesGrid(u)||u.hp>0)return false;
+ const clip=gridClips.get(u);
+ return clip?.pose!=='down'||gridFrame('down',time-clip.start)!==11;
 }
-function aaronBattleFrame(u,pose,now){
+function gridBattleFrame(u,pose,now){
  const t=now+(state==='done'?finishElapsed:0);
- let clip=aaronClips.get(u);
+ let clip=gridClips.get(u);
  if(clip?.pose!==pose){
   const lead=clip?.pose==='windup'?clip.lead:0;
   clip={pose,start:t,lead};
-  aaronClips.set(u,clip);
+  gridClips.set(u,clip);
  }
  if(pose==='windup'){
-  if(state==='done')return aaronIdle;
+  if(state==='done')return gridIdle;
   const raised=t-clip.start>=.1-1e-6;
   clip.lead=raised ? .22 : .11;
   return raised ? 5 : 4;
  }
  if(pose==='attack'){
   const elapsed=t-(u.swingUntil-.38);
-  if(elapsed>=.38)return aaronIdle;
+  if(elapsed>=.38)return gridIdle;
   // Play the remaining frames even when the target entered range late.
-  return aaronFrame('attack',clip.lead+elapsed*(.60-clip.lead)/.38);
+  return gridFrame('attack',clip.lead+elapsed*(.60-clip.lead)/.38);
  }
- if(state==='done'&&pose==='walk')return aaronIdle;
- return aaronFrame(pose,t-clip.start);
+ if(state==='done'&&pose==='walk')return gridIdle;
+ return gridFrame(pose,t-clip.start);
+}
+
+function extraPose(u,pose,index){
+ if(u.type==='aiou'&&(pose==='evade'||pose==='hit'))return 1;
+ if(u.type==='cherry'){
+  if(pose==='hit')return 2;
+  if(pose==='attack'&&u.areaPose&&index===6)return 3;
+ }
+ return -1;
 }
 
 function drawMohawk(c,u,pose,poseTime=time,previewFrame=null){
- const atlas=unitAtlas(u),isAaron=atlas===aaronAtlas;
- const cell=isAaron?atlas.naturalWidth/4:atlas.naturalHeight,columns=atlas.naturalWidth/cell;
+ const atlas=unitAtlas(u),isGrid=usesGrid(u);
+ const cell=isGrid?atlas.naturalWidth/4:atlas.naturalHeight,columns=atlas.naturalWidth/cell;
  const step=Math.sin(poseTime*16+u.id), progress=pose==='attack'?Math.max(0,1-(u.swingUntil-poseTime)/.38):0;
- const index=isAaron?(previewFrame??aaronBattleFrame(u,pose,poseTime)):
- {idle:0,evade:3,windup:2,throw:u.type==='richter'?2:u.type==='yagi'?4:1,charge:1,walk:step>-.2?1:0,attack:u.type==='salt'?2:u.type==='waku'?({pistol:2,bokken:3,fullbox:4}[u.weaponPose]||3):u.type==='yagi'?(progress<.38?2:3):u.type==='meta'?(progress<.32?2:3):['enforcer','officer','ydf','clap','omerta','totori','family'].includes(u.type)?2:progress<.15||progress>.86?0:(u.type==='cherry'&&u.areaPose?3:2),hit:['waku','yagi'].includes(u.type)?5:['meta','cherry'].includes(u.type)?4:3,down:['waku','yagi'].includes(u.type)?6:['meta','cherry'].includes(u.type)?5:4}[pose];
+ const index=isGrid?(previewFrame??gridBattleFrame(u,pose,poseTime)):
+ {idle:0,evade:3,windup:2,throw:u.type==='richter'?2:u.type==='yagi'?4:1,charge:1,walk:step>-.2?1:0,attack:u.type==='salt'?2:u.type==='waku'?({pistol:2,bokken:3,fullbox:4}[u.weaponPose]||3):u.type==='yagi'?(progress<.38?2:3):u.type==='meta'?(progress<.32?2:3):['enforcer','officer','ydf','clap','omerta','totori','family'].includes(u.type)?2:progress<.15||progress>.86?0:2,hit:['waku','yagi'].includes(u.type)?5:u.type==='meta'?4:3,down:['waku','yagi'].includes(u.type)?6:u.type==='meta'?5:4}[pose];
  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";c.scale(u.facing||(u.side?-1:1),1);
  if(u.type==='mom'&&pose!=='down'){
   c.save();
@@ -2456,11 +2469,14 @@ function drawMohawk(c,u,pose,poseTime=time,previewFrame=null){
  if(u.type==='mom'&&pose!=='down'&&u.hitUntil-poseTime>.12)c.filter='brightness(1.65)';
  if(pose==='throw')c.rotate(.1*Math.sin(Math.PI*(u.throwUntil-poseTime)/.32));
  if(pose==='charge'){const lean=Math.min(1,(poseTime-u.chargeStarted)/.15);c.translate(lean*7,-Math.abs(step)*2);c.rotate(.12)}
- if(pose==='walk'&&!isAaron){c.translate(0,-Math.abs(step)*3);c.rotate(step*.045)}
+ if(pose==='walk'&&!isGrid){c.translate(0,-Math.abs(step)*3);c.rotate(step*.045)}
  if(u.type==='salt'&&pose==='attack')c.translate(0,-38*Math.sin(Math.PI*progress));
- else if(pose==='attack'&&!hammerBearer(u)&&u.type!=='omerta'&&u.type!=='clap'&&u.weapon!=='blaster'&&!['officer','enforcer'].includes(u.type)){c.translate(Math.sin(progress*Math.PI)*8,0);c.rotate((progress-.5)*.28)}
+ else if(pose==='attack'&&!isGrid&&u.type!=='omerta'&&u.type!=='clap'&&u.weapon!=='blaster'&&!['officer','enforcer'].includes(u.type)){c.translate(Math.sin(progress*Math.PI)*8,0);c.rotate((progress-.5)*.28)}
  if(pose==='hit'){c.rotate(-Math.min(1,(u.hitUntil-poseTime)/.24)*.18)}
- c.drawImage(atlas,(index%columns)*cell,Math.floor(index/columns)*cell,cell,cell,-48,-94,96,96);c.restore();
+ const extra=isGrid&&duoExtras.naturalWidth?extraPose(u,pose,index):-1;
+ if(extra>=0)c.drawImage(duoExtras,extra*cell,0,cell,cell,-48,-94,96,96);
+ else c.drawImage(atlas,(index%columns)*cell,Math.floor(index/columns)*cell,cell,cell,-48,-94,96,96);
+ c.restore();
 }
 // Cosmetic particles use battle time only, keeping combat rolls independent.
 function drawBurn(c,u){
@@ -2540,7 +2556,11 @@ function drawHammerImpact(c,e){
   if(i)c.lineTo(x,y);else c.moveTo(x,y)
  }c.closePath();c.fill()}
 }
-const aaronGuidePoses=[['idle','静止'],['walk','移動'],['attack','攻撃'],['down','ダウン']];
+const gridGuidePoses=[['idle','静止'],['walk','移動'],['attack','攻撃'],['down','ダウン']];
+const specialGuidePoses={
+ aiou:[...gridGuidePoses.slice(0,3),['evade','回避'],['hit','被弾'],['down','ダウン']],
+ cherry:[...gridGuidePoses.slice(0,3),['attack','範囲攻撃',true],['hit','被弾'],['down','ダウン']]
+};
 const guidePoses=[['idle','立ち'],['walk','歩き'],['attack','攻撃'],['hit','被弾'],['down','ダウン']];
 let guidePreview=null;
 const discoveryKey='ygg.guide.v1';
@@ -2610,15 +2630,15 @@ function prepareSurface(canvas,c,width,height){
 }
 function drawGuidePreview(now){
  if(!guidePreview)return;
- const {unit,canvas,caption,start}=guidePreview,elapsed=Math.max(0,(now-start)/1000);
- const isAaron=hammerBearer(unit),poses=isAaron?aaronGuidePoses:guidePoses;
- const [pose,label]=poses[Math.floor(elapsed/1.8)%poses.length],local=elapsed%1.8,phase=Math.min(1,local/1.15);
- caption.textContent=label;
+ const {unit,canvas,caption,start}=guidePreview,elapsedMs=Math.max(0,now-start),elapsed=elapsedMs/1000;
+ const isGrid=usesGrid(unit),poses=specialGuidePoses[unit.type]??(isGrid?gridGuidePoses:guidePoses);
+ const [pose,label,area=false]=poses[Math.floor(elapsedMs/1800)%poses.length],local=(elapsedMs%1800)/1000,phase=Math.min(1,local/1.15);
+ unit.areaPose=area;caption.textContent=label;
  const atlas=unitAtlas(unit);if(!atlas.complete||!atlas.naturalWidth)return;
  const c=canvas.getContext('2d');prepareSurface(canvas,c,420,360);c.clearRect(0,0,420,360);
  unit.swingUntil=elapsed+.38*(1-Math.min(.72,phase));unit.hitUntil=pose==='hit'?elapsed+.24*(1-phase):0;
  const scale=2.85/Math.max(1,unitScale[unit.type]||1);
- const previewFrame=isAaron?aaronFrame(pose,local*(pose==='walk'?1:.5)):null;
+ const previewFrame=isGrid?gridFrame(pose,local*(pose==='walk'?1:.5)):null;
  c.save();c.translate(202,307);c.scale(scale,scale);drawMohawk(c,unit,pose,elapsed,previewFrame);c.restore();
 }
 $('unitBook').onclick=()=>openUnitGuide();$('guideBack').onclick=()=>openUnitGuide(true);
