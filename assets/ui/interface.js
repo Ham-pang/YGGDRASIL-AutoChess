@@ -123,7 +123,7 @@ function createGameInterface($, sound) {
       return;
     }
     if ($('home').hidden || audio.open) return;
-    const items = [...document.querySelectorAll('#home button')];
+    const items = [...document.querySelectorAll('#home button:not([hidden])')];
     const pos = items.indexOf(document.activeElement);
     if (pos < 0 && document.activeElement !== document.body) return;
     if (event.key === 'Enter' && pos < 0 && !event.repeat) {

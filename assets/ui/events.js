@@ -1,6 +1,6 @@
-﻿'use strict';
+'use strict';
 // Registration order sets the fixed encounters until all nine gaps can be filled.
-const journeyEvents = [{id:'face', render:renderFaceEvent}];
+const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent}];
 
 function advanceAfterRewards(){
  const seen=run.seenEvents??=[];
@@ -52,14 +52,30 @@ const faceDialogue=[
 ];
 const faceReplies=['「なぜ撃ってほしい？」','「意味が解らない」','「付き合いきれない」','「他をあたってくれ」'];
 
-function renderFaceEvent(el){
- const ev=run.event;
+function openEventGuide(){
+ const body=guidePage('イベント図鑑');
+ body.append(node('p','すべての選択肢を試せます。報酬やペナルティはランに反映されません。'));
+ const list=node('div',undefined,'eventList');
+ journeyEvents.forEach((event,i)=>{
+  const card=button('',()=>{
+   const page=guidePage('イベント図鑑',{label:'イベント一覧へ',open:openEventGuide});
+   event.render(page,true);
+  });
+  card.append(node('small','EVENT '+String(i+1).padStart(2,'0')),node('strong',event.title),node('span','再生 ▶'));
+  list.append(card);
+ });
+ body.append(list);
+}
+
+function renderFaceEvent(el,replay=false){
+ const ev=replay?{block:0,line:0}:run.event;
+ const save=()=>{if(!replay)storeRun()};
  const scene=node('section',undefined,'alleyScene');
  const art=node('div',undefined,'alleyArt');
  const actor=node('div',undefined,'alleyActor');
  const panel=node('div',undefined,'alleyPanel');
  panel.setAttribute('aria-live','polite');
- art.append(actor,node('h1','あの顔を打つのはあなた'));
+ art.append(actor,node('h1',this.title));
  scene.append(art,panel);
  el.append(scene);
  function resolve(shot){
@@ -67,17 +83,17 @@ function renderFaceEvent(el){
   ev.ending=shot?'shot':'fled';
   ev.line=0;
   if(shot){
-   acquireRelic('cursedFace');
+   if(!replay)acquireRelic('cursedFace');
    sound.play('shot');
-  }else run.fatigue=true;
-  storeRun();
+  }else if(!replay)run.fatigue=true;
+  save();
   actor.className='alleyActor '+ev.ending;
   panel.replaceChildren();
   art.onclick=null;
   setTimeout(draw,shot?480:320);
  }
  function draw(){
-  if(run?.event!==ev||!scene.isConnected)return;
+  if((!replay&&run?.event!==ev)||!scene.isConnected)return;
   const shot=ev.ending==='shot';
   const lines=!ev.ending?faceDialogue[ev.block]:shot
    ? ['「センキュー！！」','モヒカンは死んだ。なんだったんだ。','レリック獲得　忌々しい顔　／　'+relicBook.cursedFace[1]]
@@ -91,18 +107,18 @@ function renderFaceEvent(el){
   if(line){
    const last=!!ev.ending&&ev.line===lines.length-1;
    const next=()=>{
-    if(last){finishInterlude();return}
+    if(last){if(replay)openEventGuide();else finishInterlude();return}
     ev.line++;
-    storeRun();
+    save();
     draw();
    };
    const text=button('',next,'alleyLine');
-   text.append(node('b',talking?'モヒカン':last?'イベント結果':'路地裏'),node('span',line),node('small',last?'次のステージへ ▶':'次へ ▼'));
+   text.append(node('b',talking?'モヒカン':last?'イベント結果':'路地裏'),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
    panel.append(text);
    art.onclick=next;
    return;
   }
-  const ready=run.owned.some(i=>templates[i].range>=3||templates[i].srange>=3);
+  const ready=replay||run.owned.some(i=>templates[i].range>=3||templates[i].srange>=3);
   const shoot=button('顔を撃つ',()=>resolve(true),'primary');
   shoot.disabled=!ready;
   if(!ready)shoot.append(node('small','中・遠距離攻撃を持つ仲間が必要'));
@@ -110,7 +126,7 @@ function renderFaceEvent(el){
    if(ev.block===faceDialogue.length-1){resolve(false);return}
    ev.block++;
    ev.line=0;
-   storeRun();
+   save();
    draw();
   }));
  }

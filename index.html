@@ -26,7 +26,7 @@
 </header>
 <dialog id="guide" aria-labelledby="guideTitle">
   <div class="guideHead"><h2 id="guideTitle"></h2>
-    <button id="guideBack" hidden data-icon="back">ユニット一覧へ</button>
+    <button id="guideBack" hidden data-icon="back"><span id="guideBackLabel">ユニット一覧へ</span></button>
     <button id="guideClose" data-icon="close" aria-label="閉じる" title="閉じる"></button>
   </div>
   <div id="guideBody"></div>
@@ -38,9 +38,12 @@
   <div class="titleStack">
     <h1><img class="titleLogo" src="assets/ui/wordmark.svg" width="612" height="213" alt="鋼鉄のユグドラシル"></h1>
     <div class="modeChoices">
+      <div class="runActions">
       <button id="rogueMode" class="primary mode" data-icon="swords">
         <span><strong>ローグライク</strong><small id="rogueHint">仲間とレリックを集め、全10ステージに挑む</small></span><i data-icon="forward"></i>
       </button>
+      <button id="freshRun" hidden data-icon="reset">はじめから</button>
+      </div>
       <button id="trainingMode" class="mode" data-icon="target">
         <span><strong>トレーニング</strong><small>自由にチームを編成して模擬戦を行う</small></span><i data-icon="forward"></i>
       </button>
@@ -48,6 +51,7 @@
         <nav id="library" aria-label="図鑑">
           <button id="unitBook" data-icon="book">ユニット図鑑</button>
           <button id="relicGuide" data-icon="relic">レリック図鑑</button>
+          <button id="eventGuide" data-icon="flag">イベント図鑑</button>
         </nav>
       </div>
     </div>
@@ -547,6 +551,7 @@ function titleScreen(){
  state='setup';mode='title';view('title');
  let progress=run;
  try { if(!progress)progress=JSON.parse(localStorage.getItem(runKey)) } catch {}
+ $('freshRun').hidden=!progress?.phase;
  $('rogueHint').textContent=progress?.phase && !['lost','clear'].includes(progress.phase)
   ? '続きから　ステージ '+String(progress.level).padStart(2,'0')+' / 10'
   : '仲間とレリックを集め、全10ステージに挑む';
@@ -2625,8 +2630,12 @@ function guideControls(body,group,refresh){
   button('リセット',()=>{discoveries[group]=[];saveDiscoveries();refresh()}));
  body.append(controls);
 }
-function guidePage(title,detail=false){
- guidePreview=null;$('guideTitle').textContent=title;$('guideBack').hidden=!detail;
+function guidePage(title,back=null){
+ if(back){
+  $('guideBackLabel').textContent=back.label;
+  $('guideBack').onclick=back.open;
+ }
+ guidePreview=null;$('guideTitle').textContent=title;$('guideBack').hidden=!back;
  const body=$('guideBody');body.replaceChildren();$('guide').scrollTop=0;
  if(!$('guide').open)$('guide').showModal();
  return body;
@@ -2653,7 +2662,7 @@ function openUnitGuide(restore=false){
 function openUnitDetail(u){
  if(!discoveries.units.includes(unitKey(u)))return;
  guideListScroll=$('guide').scrollTop;guideSelection=u;
- const body=guidePage(u.name,true),layout=node('div',undefined,'guideDetail'),figure=node('figure',undefined,'guidePreview');
+ const body=guidePage(u.name,{label:'ユニット一覧へ',open:()=>openUnitGuide(true)}),layout=node('div',undefined,'guideDetail'),figure=node('figure',undefined,'guidePreview');
  const canvas=node('canvas'),caption=node('figcaption','静止'),stats=node('section');
  canvas.width=420;canvas.height=360;canvas.setAttribute('aria-label',u.name+'の戦闘モーション');
  figure.append(canvas,caption);layout.append(figure,stats);body.append(layout);
@@ -2680,7 +2689,8 @@ function drawGuidePreview(now){
  const previewFrame=gridFrame(pose,(pose==='walk'||pose==='charge')?local:local*.5);
  c.save();c.translate(202,307);c.scale(scale,scale);drawMohawk(c,unit,pose,elapsed,previewFrame);c.restore();
 }
-$('unitBook').onclick=()=>openUnitGuide();$('guideBack').onclick=()=>openUnitGuide(true);
+$('unitBook').onclick=()=>openUnitGuide();
+$('eventGuide').onclick=openEventGuide;
 $('relicGuide').onclick=function openRelics(){
  const body=guidePage('レリック図鑑');guideControls(body,'relics',openRelics);
  const rows=guideTable(body,['レリック','効果']);
@@ -2830,6 +2840,11 @@ $('save').onclick=()=>{try{localStorage.setItem('yggBattleV1',JSON.stringify({ro
 $('download').onclick=()=>{let html=sourceHtml;let b=new Blob([html],{type:'text/html'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ygg_battle_v'+gameVersion+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 for(let side=0;side<2;side++)for(let i=0;i<3;i++)add(side,i===2?1:0);roster.forEach((u,i)=>{u.y=[1,3,4][i%3];u.x=u.side?([8,10,10][i%3]):([3,1,1][i%3])});selected=roster[0].id;refresh();let uiTime=0;function frame(now){let dt=Math.min(.1,(now-last)/1000||0);last=now;if($('guide').open){drawGuidePreview(now);requestAnimationFrame(frame);return}if(state==='running'){acc+=dt*+$('speed').value;while(acc>=.05&&state==='running'){tick(.05);acc-=.05}effects.forEach(e=>e.ttl-=dt*+$('speed').value);effects=effects.filter(e=>e.ttl>0);uiTime+=dt;if(uiTime>.3){updateUI();renderEditor();uiTime=0}}else if(state==='done'){finishElapsed+=dt;for(const e of effects)if(e.impact||e.light)e.ttl-=dt;effects=effects.filter(e=>e.ttl>0)}draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
 trainingRoster=clone(roster);
+$('freshRun').onclick=()=>{
+ if(!confirm('現在のランを終了して、はじめからやり直しますか？\n図鑑の記録は残ります。'))return;
+ mode='rogue';
+ beginRun();
+};
 $('rogueMode').onclick=rogueMode;$('trainingMode').onclick=trainingMode;$('homeBtn').onclick=titleScreen;
 document.addEventListener?.('click',event=>{
  if(mode!=='rogue'||run?.phase!=='result'||$('battleMain').hidden)return;
