@@ -792,12 +792,12 @@ function makePortrait(name,src,sprite=false){
 const portraits={
  jiro:makePortrait('高松次郎','assets/images/portraits/jiro.webp'),
  tomi:makePortrait('遠見 訟','assets/images/portraits/tomi.webp'),
- richter:makePortrait('ゲルハムト・リヒター','assets/images/portraits/richter.webp',true),
- pom:makePortrait('ポムポムボム','assets/images/portraits/pom.webp',true),
+ richter:makePortrait('ゲルハムト・リヒター','assets/images/portraits/richter-face.png'),
+ pom:makePortrait('ポムポムボム','assets/images/portraits/pom-face.png'),
  hamcel:makePortrait('ハムセル・デュシャン','assets/images/portraits/hamcel.png'),
- tact:makePortrait('ヒイラギ・タクト','assets/images/portraits/tact.webp',true),
- aiou:makePortrait('靉翁',duoExtras.src,true),
- salt:makePortrait('ソルト・レイン','assets/images/portraits/salt.webp',true),
+ tact:makePortrait('ヒイラギ・タクト','assets/images/portraits/tact-face.png'),
+ aiou:makePortrait('靉翁','assets/images/portraits/aiou-face.png'),
+ salt:makePortrait('ソルト・レイン','assets/images/portraits/salt-face.png'),
  viznar:makePortrait('右藤 ビシュナル','assets/images/portraits/viznar.png'),
  zeed:makePortrait('ジード','assets/images/portraits/zeed.png'),
  aaron:makePortrait('アーロン・ランド','assets/images/portraits/aaron.png'),
@@ -2341,7 +2341,7 @@ function floorPath(points){ctx.beginPath();points.forEach(([x,y],i)=>{let p=proj
 const totoriAtlas=new Image();totoriAtlas.src='assets/images/sprites/totori.webp';
 const familyAtlas=new Image();familyAtlas.src='assets/images/sprites/family.webp';
 const wakuAtlas=new Image();wakuAtlas.src='assets/images/sprites/waku.webp';
-const ydfAtlas=new Image();ydfAtlas.src='assets/images/sprites/ydf.webp';
+const ydfAtlas=new Image();ydfAtlas.src='assets/images/sprites/ydf.webp?v=900d98f';
 const blasterAtlas=new Image();blasterAtlas.src='assets/images/sprites/blaster.webp';
 const officerAtlas=new Image();officerAtlas.src='assets/images/sprites/officer.webp';
 const policeRobotAtlas=new Image();policeRobotAtlas.src='assets/images/sprites/policeRobot.webp';
