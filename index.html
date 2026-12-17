@@ -118,6 +118,7 @@
 </dialog>
 <script src="assets/audio/player.js"></script>
 <script src="assets/ui/interface.js"></script>
+<script src="assets/ui/events.js"></script>
 <script>
 'use strict';
 const gameVersion=122;
@@ -174,6 +175,7 @@ function unitCategory(unit){return unit.category||(genericTypes.has(unit.type)?'
 const orderNames={hit:'命中',evade:'回避',attack:'攻撃',defense:'防御'};
 const orderManuals=Object.keys(orderNames).map(k=>'order_'+k);
 const relicBook={
+ cursedFace:['忌々しい顔','単体への倍差命中時、ボーナスダメージが1D6から2D6になる。'],
  ...Object.fromEntries(Object.entries(orderNames).map(([key,name])=>['order_'+key,[name+'の指示書',name+'指令の補正量が＋5から＋10になる。']])),
  hp:['マグタフ','味方がHP半分以下になった時、全回復。戦闘中1回。'],
  pp:['マグタフEX','味方がPP半分以下になった時、全回復。戦闘中1回。'],
@@ -375,7 +377,7 @@ function drawRecruit(){
  gainUnit(i);run.joined=i;run.phase='joined';run.notice='';
  showRun(true);
 }
-function availableRelics(){return Object.keys(relicBook).filter(k=>!run.relics.includes(k))}
+function availableRelics(){return Object.keys(relicBook).filter(k=>k!=='cursedFace'&&!run.relics.includes(k))}
 function beginRun(){
  run={phase:'starter',level:1,losses:0,owned:[],party:[],relics:[],positions:{},options:sample(pcs,3)};
  showRun();
@@ -466,6 +468,7 @@ function afterBattle(winner){
   run.restReport=[];
   run.notice='敗北：出撃ユニットの状態を戦闘開始前に戻しました。';
  }else settleBattle(winner===0);
+ delete run.fatigue;
  run.phase='result';run.won=winner===0;
  if(winner===1)run.losses++;
  storeRun();$('runResult').hidden=false;
@@ -481,7 +484,7 @@ function rewardDone(){
  if(run.level===5){run.phase='midPC';run.options=sample(pcs.filter(i=>!run.owned.includes(i)),3);
   if(run.options.length<3)run.options.push(...sample(pcs.filter(i=>!run.options.includes(i)),3-run.options.length));
   showRun();return}
- run.level++;nextLevel();
+ advanceAfterRewards();
 }
 function node(tag,txt,cls){
  const e=document.createElement(tag);if(txt!==undefined)e.textContent=txt;if(cls)e.className=cls;return e;
@@ -621,6 +624,10 @@ function showRun(animateRecruit=false,heal=null){
  const headers={starter:'最初の仲間を選択',route:run.losses?'再挑戦するステージを選択（残り1戦）':'ステージを選択',prep:'出撃編成',reward:'クリア報酬を1つ選択',joined:'ランダム報酬・ユニット加入',capture:'仲間にする敵を選択',midPC:'中間報酬・固有PCを選択',midRelic:'中間報酬・レリックを選択',lost:'ラン終了',clear:'全10ステージクリア'};
  if(el.dataset.phase!==run.phase)window.scrollTo(0,0);
  el.dataset.phase=run.phase;
+ if(run.phase==='event'){
+  journeyEvents.find(e=>e.id===run.event.id).render(el);
+  return;
+ }
  const top=node('div',undefined,'stageHead');
  top.append(node('div','STAGE  '+String(run.level).padStart(2,'0')+' / 10','brand'),ui.stages(run.level));
  top.querySelector('.brand').prepend(ui.icon(run.phase==='clear'||run.phase==='reward'?'trophy':'flag'));
@@ -631,7 +638,7 @@ function showRun(animateRecruit=false,heal=null){
  })));
  if(run.phase==='starter')selectPC(false);
  if(run.phase==='midPC')selectPC(true);
- if(run.phase==='midRelic')for(const k of run.options)grid.append(choice(relicBook[k][0],relicBook[k][1],()=>{sound.play('reward');acquireRelic(k);run.level++;nextLevel()}));
+ if(run.phase==='midRelic')for(const k of run.options)grid.append(choice(relicBook[k][0],relicBook[k][1],()=>{sound.play('reward');acquireRelic(k);advanceAfterRewards()}));
  if(run.phase==='route')run.routes.forEach((stage,j)=>{
   const b=button('',()=>chooseRoute(j),'routeCard route');
   b.dataset.map=stage.terrain==='factory'?'factory':'roof';
@@ -683,6 +690,7 @@ function showRun(animateRecruit=false,heal=null){
   const report=node('details');report.append(node('summary','前戦の睡眠休憩・獲得因子'));
   for(const line of run.restReport)report.append(node('p',line));el.append(report);
  }
+ if(run.fatigue)el.append(node('p','疲労：次の戦闘の最初の1R、味方全員の行動値−5。','runNotice'));
  if(run.notice)el.append(node('p',run.notice,'runNotice'));
  inventory(el);
 }
@@ -1442,6 +1450,9 @@ function falseYell(actor,opponent,chance,check){
  if(actor.hp<=0||(has(actor,'言語異常')&&odd())||!opposedAE(opponent,1))return false;
  log(team(actor)+' '+check+'エール → '+opponent.name+'（友の記憶：'+check+'自動失敗）');return true;
 }
+function doubleHitDice(u,area){
+ return !area&&u.side===0&&owns('cursedFace')?2:1;
+}
 function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,counters=new Set()){if(t.ownerId!=null){
   if(t.until>time){u.facing=Math.sign(t.x-u.x)||u.facing;u.swingUntil=time+.38;popup(t,'無効','#d7ccff');effects.push({impact:true,x:t.x,y:t.y,dx:t.x-u.x,dy:t.y-u.y,ttl:.35})}
   return
@@ -1592,12 +1603,17 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
   log(team(t)+' 防御コンセLv5：'+(defenseCon?'防御＋5':'不発'));
  }
  const smashDice=F(hitRecord.sixes/2);
- if(doubleHit){raw+=die();log(team(u)+' 倍差命中（'+(autoHit?'自動命中':a+'／'+b)+'）：ダメージ＋1D6')}
+ const halfArea=['richterBomb','pomBlast','rocket','pod','incinerate','metalBurst','grenade','tiger','gas','blizzard'].includes(kind);
+ if(doubleHit){
+  const dice=doubleHitDice(u,halfArea||kind==='train');
+  raw+=damage([dice,0]);
+  log(team(u)+' 倍差命中（'+(autoHit?'自動命中':a+'／'+b)+'）：ダメージ＋'+dice+'D6');
+ }
  if(smashDice){raw+=damage([smashDice,0]);log(team(u)+' スマッシュクリティカル：6が'+hitRecord.sixes+'個、ダメージ＋'+smashDice+'D6')}
  if(kind==='train'&&u.side===t.side)raw=F(raw/2);
  const defense=penetrates?0:mental?ts.res+raiderGuard(t)+commandBonus(t,'defense')+defenseCon:ts.def+raiderGuard(t)+defBuff(t)+defenseCon;
  const damageReduction=defense+(penetrates&&fullPierce?0:enhancement(t));
- let n=Math.max(1,(!doubleHit&&['richterBomb','pomBlast','rocket','pod','incinerate','metalBurst','grenade','tiger','gas','blizzard'].includes(kind)?Math.floor(raw/2):raw)-damageReduction);
+ let n=Math.max(1,(!doubleHit&&halfArea?Math.floor(raw/2):raw)-damageReduction);
  n=Math.max(0,n-armsReduction);
  if(flame&&t.type==='cherry'){t.fireCharge+=n;popup(t,'炎無効 ＋'+n,'#ffd760');log(team(t)+' ASSERT DOMINANCE! 炎を無効化。次回攻撃＋'+t.fireCharge);return}
 
@@ -2047,7 +2063,8 @@ function advanceCharge(u,dt){
 const grenadeFlight=.6;
 let trains=[];
 function railSpeed(u){
- return (u.type==='tomi'?enhanced(u.rageNow):0)+(time<u.speedUntil?u.speedBonus:0)+(time<u.leadUntil?8:0);
+ const fatigue=mode==='rogue'&&run?.fatigue&&u.side===0&&time<roundSeconds?5:0;
+ return -fatigue+(u.type==='tomi'?enhanced(u.rageNow):0)+(time<u.speedUntil?u.speedBonus:0)+(time<u.leadUntil?8:0);
 }
 function cooldownSpeed(u){
  if(!railSpeed(u))return 1;
