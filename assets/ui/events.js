@@ -1,7 +1,7 @@
 'use strict';
 // Registration order sets the fixed encounters until all nine gaps can be filled.
 const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent},
- {id:'cart',title:'恐怖！暴走人食いトロッコ！！',render:renderCartEvent}];
+ {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',render:renderCartEvent}];
 
 function advanceAfterRewards(){
  const seen=run.seenEvents??=[];
