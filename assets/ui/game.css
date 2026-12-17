@@ -980,3 +980,46 @@ body:has(dialog[open]){overflow:hidden}
 .skillGrid>div{display:grid;grid-template-columns:1fr auto;align-items:center;padding:6px 9px;background:#192d50;font-size:14px}
 .skillGrid strong{color:#8cead9;font-size:18px}
 .skillGrid small{grid-column:1/-1;color:#c1d3eb}
+
+/* Runaway minecart */
+.eventList button[data-event="cart"]{background:linear-gradient(90deg,#101430 25%,#261b4899),url('../images/cart.png') 73% 45%/180px auto no-repeat,linear-gradient(150deg,#193364,#f86838)}
+.cartScene .alleyArt{background:linear-gradient(#323b85,#e37968 58%,#ffcc76 70%,#2d2952 70%)}
+.cartScene h1{z-index:2}
+.street,.street::before,.street::after{position:absolute;inset:0;content:""}
+.street::before{background:linear-gradient(#453358,#171d42);clip-path:polygon(0 28%,8% 28%,8% 44%,17% 44%,17% 16%,23% 16%,23% 51%,33% 51%,33% 37%,40% 37%,40% 55%,65% 55%,65% 39%,73% 39%,73% 47%,84% 47%,84% 23%,94% 23%,94% 38%,100% 38%,100% 71%,0 71%)}
+.street::after{top:71%;background:linear-gradient(#0000 23%,#fed782 23% 26%,#171736 26% 34%,transparent 34% 65%,#ffcb73 65% 70%,#121432 70% 84%,transparent 84%),repeating-linear-gradient(112deg,#50426c 0 23px,#302c50 23px 62px)}
+.cartScene :is(.rush,.impact,.gone) .street::after{animation:tracks .12s linear infinite}
+@keyframes tracks{to{background-position:0 0,-67px 0}}
+.cartScene :is(.rush,.impact,.gone,.fly)::before{content:"";position:absolute;inset:0;z-index:1;background:repeating-conic-gradient(from 3deg at 42% 56%,#ffecadbb 0deg .45deg,transparent .5deg 4deg,#ffa84d88 4deg 5deg,transparent 5deg 12deg);mask-image:radial-gradient(ellipse,transparent 36%,black 78%);animation:streaks .22s steps(3) infinite}
+@keyframes streaks{to{transform:scale(1.28)}}
+.minecart,.pedestrian{position:absolute;bottom:0;left:50%;height:88%;aspect-ratio:1;translate:-50% 0;background:center/contain no-repeat url('../images/cart.png');display:none;filter:drop-shadow(0 7px 1px #11143077)}
+.pedestrian{background-image:url('../images/pedestrian.png');height:84%}
+:is(.rush,.brake,.stopped,.impact,.gone) .minecart,:is(.walk,.surprise,.thanks,.fly,.impact) .pedestrian{display:block}
+.rush .minecart,.impact .minecart{animation:rattle .18s steps(3) infinite}
+@keyframes rattle{0%,100%{transform:translate(-2%,1%) rotate(-5deg)}35%{transform:translate(1%,-5%) rotate(4deg)}68%{transform:translate(3%,0) rotate(-2deg)}}
+.walk .pedestrian{animation:stride .42s ease-in-out infinite alternate}
+@keyframes stride{to{transform:translateY(3%) rotate(2deg)}}
+.brake .minecart{animation:stopCart .5s ease-out forwards}
+@keyframes stopCart{50%{transform:translateX(20%) rotate(25deg)}100%{transform:rotate(9deg)}}
+.stopped .minecart{transform:rotate(9deg)}
+.surprise .pedestrian{animation:stride .1s steps(2) 4 alternate}
+.thanks .pedestrian{transform-origin:bottom;animation:bow .85s ease-in-out}
+@keyframes bow{50%{transform:rotate(14deg) scaleY(.86)}}
+.impact .minecart{left:36%}
+.impact .pedestrian{left:66%}
+.fly .pedestrian{animation:flyAway .95s ease-out forwards}
+@keyframes flyAway{to{transform:translate(98%,-62%) rotate(420deg) scale(.08);opacity:0}}
+.gone .minecart{animation:flyPast .8s ease-in forwards}
+@keyframes flyPast{to{transform:translateX(200%)}}
+.cartScene .cartSelect{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.cartSelect :is(b,select){grid-column:1/-1;min-width:0;width:100%}
+.cartSelect b{color:#ffce80}
+.cartScene .cartSelect button{min-height:42px}
+@media(max-width:650px){
+ .cartScene .alleyPanel button:not(.alleyLine){min-height:40px;font-size:15px}
+ .cartScene .cartSelect select{font-size:13px}
+ .cartScene .minecart{height:80%}
+}
+@media(prefers-reduced-motion:reduce){
+ .cartScene *,.cartScene ::before,.cartScene ::after{animation:none!important}
+}

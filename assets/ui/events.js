@@ -1,6 +1,7 @@
 'use strict';
 // Registration order sets the fixed encounters until all nine gaps can be filled.
-const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent}];
+const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent},
+ {id:'cart',title:'恐怖！暴走人食いトロッコ！！',render:renderCartEvent}];
 
 function advanceAfterRewards(){
  const seen=run.seenEvents??=[];
@@ -61,6 +62,7 @@ function openEventGuide(){
    const page=guidePage('イベント図鑑',{label:'イベント一覧へ',open:openEventGuide});
    event.render(page,true);
   });
+  card.dataset.event=event.id;
   card.append(node('small','EVENT '+String(i+1).padStart(2,'0')),node('strong',event.title),node('span','再生 ▶'));
   list.append(card);
  });
@@ -129,6 +131,122 @@ function renderFaceEvent(el,replay=false){
    save();
    draw();
   }));
+ }
+ draw();
+}
+
+const cartIntro=[
+ ['街を歩いているとトロッコが暴走して走っているのを見かけます。','rush'],
+ ['「ゴロゴロゴロゴロｗｗｗｗｗｗｗｗ」','rush','トロッコ'],
+ ['そのトロッコの前方には人影が','rush'],
+ ['「ふんふ～ん。僕はただの歩行者～」','walk','男性'],
+ ['どうやら彼はトロッコの接近に気が付いていないようです。','walk'],
+ ['あぁ～このままじゃあの男性がトロッコに轢かれてしまう！！！','rush'],
+ ['「ふんふ～ん。僕には仕事も家族もいる～」','walk','男性'],
+ ['「最近仕事では重要な役割を持たせてもらえて子供も生まれた～」','walk','男性']
+];
+const cartSaved=[
+ ['ゴンガラガッシャーン','brake'],
+ ['「うわああああ！？なに！？なに！？」','surprise','男性'],
+ ['「あ…ありがとうございました。」','thanks','男性'],
+ ['トロッコは止まり、男性はお礼をして立ち去った。','stopped']
+];
+const cartMissed=[
+ ['ドン！！！！！','impact'],
+ ['「うわああああ！」','fly','男性'],
+ ['男性はトロッコに轢かれて吹き飛ばされました。','gone'],
+ ['トロッコは走り去っていきました。','empty']
+];
+
+function renderCartEvent(el,replay=false){
+ const ev=replay?{line:0}:run.event;
+ const scene=node('section',undefined,'alleyScene cartScene');
+ const art=node('div'),panel=node('div',undefined,'alleyPanel');
+ art.append(node('div',undefined,'street'),node('div',undefined,'pedestrian'),node('div',undefined,'minecart'),node('h1',this.title));
+ panel.setAttribute('aria-live','polite');
+ scene.append(art,panel);
+ el.append(scene);
+ const pool=replay?[...basics,...pcs]:run.owned;
+ function candidate(slot){
+  const unit=templates[pool[slot]],stats=derive(unit);
+  return {unit,def:stats.def,atk:strongestAttack(unit),hp:replay?stats.hp:nextDeployment(slot).hp};
+ }
+ function update(){
+  if(!replay)storeRun();
+  draw();
+ }
+ function resolve(action,slot){
+  if(ev.result)return;
+  let success=false,report='',reward='報酬なし';
+  if(action!=='skip'){
+   const {unit,def,atk,hp}=candidate(slot);
+   const block=action==='block';
+   const [count,bonus]=block?[3,0]:atk;
+   const rolls=Array.from({length:count},die);
+   const total=rolls.reduce((a,b)=>a+b,bonus);
+   const formula=rolls.join('＋')+(bonus?'＋'+bonus:'');
+   if(block){
+    success=true;
+    const loss=Math.max(0,total-def);
+    const left=Math.max(1,hp-loss);
+    if(!replay)unitCondition(slot).hpMissing=nextDeployment(slot).maxHP-left;
+    report=unit.name+' が受け止めた！　（'+formula+'）− 防御'+def+' → '+loss+'ダメージ。HP '+hp+' → '+left+(loss>=hp?'（HP1で復活）':'');
+   }else{
+    success=total>=10;
+    report=unit.name+' の攻撃！　'+formula+' ＝ '+total+'ダメージ。トロッコ HP 10 → '+Math.max(0,10-total);
+   }
+   if(success){
+    reward=unit.name+' に因子＋3D';
+    if(!replay)unitCondition(slot).factor+=3;
+   }
+  }
+  ev.result={success,report,reward};
+  ev.line=0;
+  delete ev.action;
+  update();
+ }
+ function selectUnit(){
+  const block=ev.action==='block';
+  const select=node('select');
+  select.setAttribute('aria-label','行動するユニット');
+  pool.forEach((_,slot)=>{
+   const {unit,hp,def,atk}=candidate(slot);
+   const stat=block?'HP '+hp+' ／ 防御 '+def:'攻撃力 '+atk[0]+'D6'+(atk[1]?'＋'+atk[1]:'');
+   select.add(new Option((slot+1)+'. '+unit.name+'　'+stat,slot));
+  });
+  panel.classList.add('cartSelect');
+  panel.append(node('b',block?'3D6ダメージ（防御適用・戦闘不能時はHP1で復活）':'トロッコのHPは10。攻撃は1回だけ！'),select,
+   button('戻る',()=>{delete ev.action;update()}),
+   button(block?'受け止める':'攻撃する',()=>resolve(ev.action,Number(select.value)),'primary'));
+ }
+ function draw(){
+  panel.replaceChildren();
+  panel.classList.remove('cartSelect');
+  art.onclick=null;
+  const result=ev.result;
+  const lines=result?[...(result.report?[[result.report,'rush','判定結果']]:[]),
+    ...(result.success?cartSaved:cartMissed),[result.reward,result.success?'stopped':'empty','イベント結果']]:cartIntro;
+  const [line,pose,speaker]=lines[ev.line]||[null,'rush'];
+  art.className='alleyArt '+pose;
+  if(!line){
+   if(ev.action){selectUnit();return}
+   for(const [action,label] of [['block','トロッコを受け止める'],['attack','トロッコを攻撃する']]){
+    panel.append(button(label,()=>{ev.action=action;update()}));
+   }
+   panel.append(button('見過ごす',()=>resolve('skip')));
+   return;
+  }
+  const last=result&&ev.line===lines.length-1;
+  if(pose==='impact'||pose==='brake')sound.play('hit');
+  const next=()=>{
+   if(last){if(replay)openEventGuide();else finishInterlude();return}
+   ev.line++;
+   update();
+  };
+  const text=button('',next,'alleyLine');
+  text.append(node('b',speaker||'街中'),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
+  panel.append(text);
+  art.onclick=next;
  }
  draw();
 }
