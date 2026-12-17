@@ -969,3 +969,14 @@ body:has(dialog[open]){overflow:hidden}
 @media(max-width:1120px){
  #librarySlot #library button .icon{display:none}
 }
+
+.unitCategories.enemy{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.skillPanel{margin:14px 0;border:2px solid #395587;background:#0c1932;padding:10px}
+.skillPanel summary{cursor:pointer;color:#ffcf77;font-weight:bold}
+.skillPanel{container-type:inline-size}
+.skillGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+@container (min-width:300px){.skillGrid{grid-template-columns:repeat(3,1fr)}}
+@container (min-width:405px){.skillGrid{grid-template-columns:repeat(4,1fr)}}
+.skillGrid>div{display:grid;grid-template-columns:1fr auto;align-items:center;padding:6px 9px;background:#192d50;font-size:14px}
+.skillGrid strong{color:#8cead9;font-size:18px}
+.skillGrid small{grid-column:1/-1;color:#c1d3eb}

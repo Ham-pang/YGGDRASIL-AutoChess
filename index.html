@@ -106,7 +106,7 @@
           <div class="row"><select id="presetL" aria-label="青チームの追加ユニット"></select><button id="addL" data-icon="add">追加</button><button id="removeL" data-icon="minus" aria-label="青チームの選択ユニットを削除" disabled="">削除</button></div>
           <div id="rosterL" class="roster"></div></div>
         <div class="box teamBox"><h2 class="red teamSize">赤チーム<label>編成人数 <select id="sizeR" aria-label="赤チームの編成人数"></select></label></h2>
-          <fieldset class="unitCategories enemy" aria-label="赤チームの追加ユニット分類"><label><input type="radio" name="categoryR" id="genericR" checked=""><span>汎用ユニット</span></label><label><input type="radio" name="categoryR" id="pcR"><span>固有PCユニット</span></label><label><input type="radio" name="categoryR" id="bossR"><span>ボスユニット</span></label></fieldset>
+          <fieldset class="unitCategories enemy" aria-label="赤チームの追加ユニット分類"><label><input type="radio" name="categoryR" id="genericR" checked=""><span>汎用ユニット</span></label><label><input type="radio" name="categoryR" id="pcR"><span>固有PCユニット</span></label><label><input type="radio" name="categoryR" id="bossR"><span>ボスユニット</span></label><label><input type="radio" name="categoryR" id="summonR"><span>召喚ユニット</span></label></fieldset>
           <div class="row"><select id="presetR" aria-label="赤チームの追加ユニット"></select><button id="addR" data-icon="add">追加</button><button id="removeR" data-icon="minus" aria-label="赤チームの選択ユニットを削除" disabled="">削除</button></div><div id="trainingEnemies"><label>敵レベル <select id="enemyLevel"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label> <label>人数 <select id="autoSize"><option value="0">レベル準拠</option></select></label><button id="autoEnemy" data-icon="random">赤チームを自動編成</button></div>
           <div id="rosterR" class="roster"></div></div></div><input id="hpBase" type="hidden" min="0" max="500" value="30"><input id="hpMul" type="hidden" min="1" max="20" step="0.5" value="3"><input id="interval" type="hidden" min="0.5" max="10" step="0.1" value="3"><input id="agility" type="hidden" min="0" max="0.3" step="0.01" value="0.05">
       <div class="box logBox"><h2 data-icon="log">戦闘ログ</h2><div id="log" role="log" aria-label="戦闘ログ"></div></div>
@@ -144,7 +144,7 @@ templates.push({name:'八木 千比良',type:'yagi',p:[9,6,2,12,8,12,6],atk:[3,1
 templates.push({name:'トトリ・トニトキ',type:'totori',p:[1,1,2,8,20,1,14],atk:[4,4],unarmed:[1,0],power:[4,4],range:6,srange:6,skill:'none',rage:41,spec:4,accuracy:14});
 templates.push({name:'元加 枠',type:'waku',p:[3,2,6,6,12,12,6],atk:[4,0],power:[4,0],unarmed:[4,0],range:6,srange:6,skill:'none',rage:30,spec:3,accuracy:9});
 templates.push({name:'暴走クラップトラップ',type:'clap',p:[2,5,2,2,10,10,2],atk:[1,5],power:[1,5],unarmed:[1,0],range:6,srange:6,skill:'none',rage:24,spec:1,accuracy:6});
-const familyTemplate={name:'アワー・ファミリー',type:'family',p:[],atk:[4,4],power:[4,4],unarmed:[1,0],range:6,srange:6,skill:'none',rage:0};
+const familyTemplate={name:'アワー・ファミリー',type:'family',category:'summon',p:[],atk:[4,4],power:[4,4],unarmed:[1,0],range:6,srange:6,skill:'none',rage:0};
 templates.push(familyTemplate);
 const batonSquad={name:'YDF鎮圧部隊（ショックバトン）',type:'ydf',category:'generic',p:[7,10,3,10,6,2,2],atk:[3,0],power:[3,0],unarmed:[1,0],range:1,srange:1,skill:'none',rage:33,spec:1,accuracy:8};
 templates.push(batonSquad,{...batonSquad,name:'YDF鎮圧部隊（ブラスター）',weapon:'blaster',range:6,srange:6});
@@ -173,8 +173,10 @@ templates.push({name:'ハムセル・デュシャン',type:'hamcel',category:'pc
 templates.push({name:'ゲルハムト・リヒター',type:'richter',category:'pc',p:[5,2,6,10,12,4,2],atk:[5,1],power:[5,1],unarmed:[5,1],range:6,srange:6,skill:'none',rage:32,spec:3,accuracy:15});
 templates.push({name:'遠見 訟',type:'tomi',category:'pc',squad:'遠見家',p:[2,1,8,6,12,2,16],atk:[3,0],power:[3,0],range:1,srange:1,skill:'none',rage:29,spec:6,accuracy:9});
 templates.push({name:'高松次郎',type:'jiro',category:'pc',p:[1,1,14,18,3,8,2],atk:[2,5],power:[2,5],range:6,srange:6,skill:'none',rage:35,spec:4,accuracy:10});
-const pomTemplate={name:'ポムポムボム',type:'pom',category:'generic',normal:true,p:[1,1,1,1,1,1,1],atk:[5,6],power:[5,6],range:1,srange:1,skill:'none',rage:0,spec:0,accuracy:0};
-const genericTypes=new Set(['mohawk','clap','family']);
+const pomTemplate={name:'ポムポムボム',type:'pom',category:'summon',normal:true,p:[1,1,1,1,1,1,1],atk:[5,6],power:[5,6],range:1,srange:1,skill:'none',rage:0,spec:0,accuracy:0};
+// Append to preserve template indices in existing runs.
+templates.push(pomTemplate);
+const genericTypes=new Set(['mohawk','clap']);
 function unitCategory(unit){return unit.category||(genericTypes.has(unit.type)?'generic':'pc')}
 const orderNames={hit:'命中',evade:'回避',attack:'攻撃',defense:'防御'};
 const orderManuals=Object.keys(orderNames).map(k=>'order_'+k);
@@ -726,7 +728,30 @@ const resonanceChance=.5;
 const skillNames={none:'なし',strike:'物理攻撃',mental:'精神攻撃',heal:'回復',stun:'物理攻撃＋制止'};
 let roster=[],units=[],selected=null,nextId=1,state='setup',time=0,acc=0,last=0,effects=[],logs=[],rng=Math.random;
 function settings(){if(mode==='rogue')return {base:30,mul:3,interval:3,agility:.05};return {base:+$('hpBase').value,mul:+$('hpMul').value,interval:+$('interval').value,agility:+$('agility').value}}
+function isSensory(u){return u.type==='tomi'}
+function explorationSkills(u,ss){
+ if(u.p?.length!==7)return null;
+ const [str,end,int,mind,dex,agi,luck]=u.p;
+ const luckBonus=luck<3?-2:luck<5?-1:luck<10?0:luck<14?1:luck<18?2:3;
+ const sensoryBonus=isSensory(u)?3:0;
+ const halfSS=Math.trunc(ss/2);
+ const base={
+  力技:str*2,威圧:str+end,観察眼:halfSS+int,察知:halfSS+agi,
+  知識:int*2,技術:dex+mind,隠密:dex+agi,俊敏:agi*2,
+  話術:int+dex,読心:halfSS+mind,閃き:halfSS+luck,幸運:luck*2
+ };
+ const checks={};
+ for(const [key,value] of Object.entries(base)){
+  checks[key]=Math.trunc((value+luckBonus)/2)+sensoryBonus;
+ }
+ return {base,luckBonus,sensoryBonus,checks};
+}
 function derive(u,cfg=settings()){
+ const stats=baseStats(u,cfg);
+ stats.exploration=explorationSkills(u,stats.ss);
+ return stats;
+}
+function baseStats(u,cfg){
  if(u.type==='richter')return {hp:22,pp:36,def:1,res:6,agi:7,ss:12,hit:14,evade:10,dice:1};
  if(u.type==='pom')return {hp:10,pp:0,def:0,res:0,agi:1,ss:10,hit:10,evade:10,dice:1};
  if(u.type==='jiro')return {hp:12,pp:40,def:0,res:9,agi:12,ss:17,hit:4,evade:16,dice:1};
@@ -837,6 +862,20 @@ const portraits={
 };
 portraits.mom=makePortrait('MoM',portraits.aaron.src);
 portraits.mom.style.filter='drop-shadow(0 0 5px #a028ed) hue-rotate(315deg)';
+function skillPanel({base,luckBonus,sensoryBonus,checks}){
+ const panel=node('details',undefined,'skillPanel');
+ const signed=n=>n>0?'＋'+n:String(n);
+ panel.append(node('summary','探索技能　判定値＋1D6'));
+ panel.append(node('p','運補正 '+signed(luckBonus)+'（基礎技能値に加算）'+(sensoryBonus?' ／ 感覚型＋3（判定値に加算済み）':'')));
+ const grid=node('div',undefined,'skillGrid');
+ for(const [name,value] of Object.entries(checks)){
+  const cell=node('div');
+  cell.append(node('span',name),node('strong',value),node('small','基礎 '+base[name]));
+  grid.append(cell);
+ }
+ panel.append(grid);
+ return panel;
+}
 function showUnitSheet(u,el,s,live,guide=false){
  const lineup=guide?[]:live?units:roster;
  const profile=traits(u);
@@ -864,7 +903,8 @@ function showUnitSheet(u,el,s,live,guide=false){
   el.append(row);
  }
  const rate=live?u.rageNow:carry?.rage??u.rage;
- const active=document.createElement('p');active.textContent=u.type==='tomi'?'感覚型　行動値＋'+enhanced(rate)+' ／ 判定＋'+extraDice(rate)+'D6':['meta','tact','richter'].includes(u.type)?'覚醒型　発動スペック＋'+enhanced(rate)+' ／ 判定＋'+extraDice(rate)+'D6':isReactionType(u)?'反応型　命中・回避＋'+enhanced(rate)+' ／ 判定＋'+extraDice(rate)+'D6':'増強型　与ダメージ＋'+enhanced(rate)+' ／ 被ダメージロール−'+enhanced(rate)+' ／ 判定＋'+extraDice(rate)+'D6';if(u.type!=='family')el.append(active);
+ const active=document.createElement('p');active.textContent=isSensory(u)?'感覚型　行動値＋'+enhanced(rate)+' ／ 判定＋'+extraDice(rate)+'D6':['meta','tact','richter'].includes(u.type)?'覚醒型　発動スペック＋'+enhanced(rate)+' ／ 判定＋'+extraDice(rate)+'D6':isReactionType(u)?'反応型　命中・回避＋'+enhanced(rate)+' ／ 判定＋'+extraDice(rate)+'D6':'増強型　与ダメージ＋'+enhanced(rate)+' ／ 被ダメージロール−'+enhanced(rate)+' ／ 判定＋'+extraDice(rate)+'D6';if(u.type!=='family')el.append(active);
+ if(s.exploration)el.append(skillPanel(s.exploration));
  if(live&&u.symptoms.length){const line=document.createElement('p');line.textContent='暴走侵蝕：'+u.symptoms.join('・');el.append(line)}
  const title=document.createElement('h3');title.textContent='アクション一覧';title.prepend(ui.icon('star'));el.append(title);
  const addAction=(name,detail)=>{const item=document.createElement('div'),heading=document.createElement('strong'),desc=document.createElement('div');item.className='actionItem';heading.textContent=name;desc.textContent=detail;item.append(heading,desc);el.append(item)};
@@ -1092,7 +1132,7 @@ function showUnitSheet(u,el,s,live,guide=false){
  if(canRevive(u))addAction('復活B','因子D3個消費 ／ 戦闘不能時にHPを2D6回復して復活 ／ '+(live&&u.reviveUsed?'使用済み':'残り1回'));
  const base=document.createElement('details'),label=document.createElement('summary'),values=document.createElement('p');label.textContent='基本ステータス';values.textContent=Array.from('筋耐知精器敏運',(key,i)=>key+u.p[i]).join(' ／ ');base.append(label,values);el.append(base);
 }
-function renderEditor(){let u=selectedUnit(),el=$('editor');el.replaceChildren();$('unitJump').hidden=!u;if(!u){$('unitTitle').textContent='ユニット設定';el.textContent='ユニットを追加・選択してください。';return}let live=state!=='setup',s=live?u.s:derive(u);if(!live)prepareBattleStats(u,s);
+function renderEditor(){let u=selectedUnit(),el=$('editor');const skillsOpen=el.querySelector(".skillPanel")?.open;el.replaceChildren();$('unitJump').hidden=!u;if(!u){$('unitTitle').textContent='ユニット設定';el.textContent='ユニットを追加・選択してください。';return}let live=state!=='setup',s=live?u.s:derive(u);if(!live)prepareBattleStats(u,s);
  const quick=$('quickName');
  if(quick.dataset.unit!==String(u.id)||quick.textContent!==u.name){
   quick.dataset.unit=u.id;
@@ -1101,7 +1141,7 @@ function renderEditor(){let u=selectedUnit(),el=$('editor');el.replaceChildren()
  const next=!live&&mode==='rogue'&&u.side===0&&Number.isInteger(u.slot)?nextDeployment(u.slot):null;
  $('quickStats').textContent='HP '+(live?u.hp:next?.hp??s.hp)+'   PP '+(['mom','doe'].includes(u.type)?'∞':live?u.pp:next?.pp??s.pp);
  $('unitTitle').textContent=(u.side?'赤':'青')+'チーム / '+u.name;
-if(u.type==='mohawk'||u.type==='cherry'||u.type==='ham'||u.type==='meta'||u.type==='omerta'||u.type==='yagi'||u.type==='totori'||u.type==='family'||u.type==='waku'||u.type==='clap'||u.type==='ydf'||u.type==='officer'||u.type==='enforcer'||u.type==='doe'||u.type==='saki'||u.type==='courier'||u.type==='kuon'||u.type==='aaron'||u.type==='zeed'||u.type==='mom'||u.type==='viznar'||u.type==='salt'||u.type==='aiou'||u.type==='tact'||['jiro','tomi','richter','pom','hamcel'].includes(u.type)){showUnitSheet(u,el,s,live);return}
+if(u.type==='mohawk'||u.type==='cherry'||u.type==='ham'||u.type==='meta'||u.type==='omerta'||u.type==='yagi'||u.type==='totori'||u.type==='family'||u.type==='waku'||u.type==='clap'||u.type==='ydf'||u.type==='officer'||u.type==='enforcer'||u.type==='doe'||u.type==='saki'||u.type==='courier'||u.type==='kuon'||u.type==='aaron'||u.type==='zeed'||u.type==='mom'||u.type==='viznar'||u.type==='salt'||u.type==='aiou'||u.type==='tact'||['jiro','tomi','richter','pom','hamcel'].includes(u.type)){showUnitSheet(u,el,s,live);const skills=el.querySelector(".skillPanel");if(skillsOpen&&skills)skills.open=true;return}
 let label=(title,input)=>{let l=document.createElement('label');l.append(document.createTextNode(title),input);return l};let input=(value,fn,min,max)=>{let i=document.createElement('input');i.type=typeof value==='string'?'text':'number';i.value=value;if(min!==undefined){i.min=min;i.max=max}i.disabled=live;i.onchange=()=>{let v=i.type==='number'?Math.max(min,Math.min(max,Number(i.value)||0)):i.value.slice(0,18);fn(v);refresh()};return i};
 el.append(label('名前',input(u.name,v=>u.name=v)));let grid=document.createElement('div');grid.className='params';['筋力','耐久','知力','精神','器用','敏捷','運'].forEach((n,i)=>grid.append(label(n,input(u.p[i],v=>u.p[i]=F(v),1,20))));el.append(grid);let total=u.p.reduce((a,b)=>a+b,0),budget=u.normal?48:47;let note=document.createElement('div');note.className='hint';note.style.color=total>budget?'#ff8c83':'';note.textContent=`配分 ${total} / ${budget}点${total>budget?'：上限超過（開始できません）':''}`;el.append(note);let check=document.createElement('input');check.type='checkbox';check.checked=u.normal;check.disabled=live;check.onchange=()=>{u.normal=check.checked;if(u.normal)u.skill='none';refresh()};el.append(label('ノーマル（48点・能力なし）',check));let stats=document.createElement('div');stats.className='stats';for(let [n,v]of [['HP',live?Math.ceil(u.hp)+'/'+s.hp:s.hp],['PP',['mom','doe'].includes(u.type)?'∞':live?u.pp+'/'+s.pp:s.pp],['SS',s.ss+'+'+s.dice+'d'],['命中',s.hit],['回避',s.evade],['防御',s.def+raiderGuard(u,live?units:roster)+(live?defBuff(u):0)],['抵抗',s.res+raiderGuard(u,live?units:roster)+(live?commandBonus(u,'defense'):0)],['行動',s.agi]]){let a=document.createElement('div');a.className='stat';a.innerHTML='<small>'+n+'</small>'+v;stats.append(a)}el.append(stats);
 function pair(title,arr){let row=document.createElement('div');row.className='row';row.append(label(title+' d6',input(arr[0],v=>arr[0]=F(v),1,10)),label('固定値',input(arr[1],v=>arr[1]=F(v),0,30)));el.append(row)}pair('通常攻撃',u.atk);el.append(label('通常射程（距離）',input(u.range,v=>u.range=F(v),1,10)));let sel=document.createElement('select');for(let[k,v]of Object.entries(skillNames)){let o=new Option(v,k);sel.add(o)}sel.value=u.skill;sel.disabled=live||u.normal;sel.onchange=()=>{u.skill=sel.value;refresh()};el.append(label('能力',sel));if(u.skill!=='none'){pair('能力威力',u.power);let row=document.createElement('div');row.className='row';row.append(label('消費PP',input(u.cost,v=>u.cost=F(v),1,30)),label('何行動ごと',input(u.every,v=>u.every=F(v),1,10)),label('能力射程',input(u.srange,v=>u.srange=F(v),1,10)));el.append(row)}el.append(label(live?'開始時暴走率（現在 '+u.rageNow+'%）':'開始時暴走率 %',input(u.rage,v=>u.rage=F(v),0,150)));if(live){let n=document.createElement('p');n.textContent=`与ダメージ ${u.dealt} / 回復 ${u.healed} / 行動 ${u.actions}`+(u.hp<=0?' / 戦闘不能':'');el.append(n)}}
@@ -2622,7 +2662,7 @@ function saveDiscoveries(){try{localStorage.setItem(discoveryKey,JSON.stringify(
 function discover(group,key){if(!discoveries[group].includes(key)){discoveries[group].push(key);saveDiscoveries()}}
 function recordDefeat(u){if(u.side===1)discover('units',unitKey(u))}
 function guideControls(body,group,refresh){
- const keys=group==='units'?[...templates,pomTemplate].map(unitKey):Object.keys(relicBook);
+ const keys=group==='units'?templates.map(unitKey):Object.keys(relicBook);
  const count=keys.filter(k=>discoveries[group].includes(k)).length;
  const controls=node('div',undefined,'row collectionTools');
  controls.append(node('span','開放 '+count+' ／ '+keys.length),
@@ -2649,14 +2689,14 @@ function openUnitGuide(restore=false){
  const body=guidePage('ユニット図鑑');guideControls(body,'units',openUnitGuide);
  const rows=guideTable(body,['ユニット','種別','所属']);
  rows.parentElement.classList.add('unitGrid');
- for(const u of [...templates,pomTemplate]){
+ for(const u of templates){
   const row=node('tr'),cell=node('td');
   row.dataset.number=String(rows.children.length+1).padStart(2,'0');
   if(!discoveries.units.includes(unitKey(u))){row.className='locked';cell.append(ui.icon('lock'),node('span','未開放'));row.append(cell);rows.append(row);continue}
   const select=button('',()=>openUnitDetail(u));
   if(restore&&guideSelection===u)requestAnimationFrame(()=>{if($('guide').open&&!guidePreview&&select.isConnected){select.focus({preventScroll:true});$('guide').scrollTop=guideListScroll}});
   select.append(unitFace(u),node('span',u.name));cell.append(select);
-  row.append(cell,node('td',u===pomTemplate?'召喚専用':({generic:'汎用',pc:'固有PC',boss:'ボス'})[unitCategory(u)]),node('td',traits(u).faction));rows.append(row);
+  row.append(cell,node('td',({generic:'汎用',pc:'固有PC',boss:'ボス',summon:'召喚専用'})[unitCategory(u)]),node('td',traits(u).faction));rows.append(row);
  }
 }
 function openUnitDetail(u){
@@ -2828,7 +2868,9 @@ for(const [side,key] of ['L','R'].entries()){
   else picker.add(new Option('登録ユニットなし',''));
   updateUI();
  }
- for(const category of ['generic','pc','boss'])$(category+key).onchange=()=>showCategory(category);
+ for(const radio of document.querySelectorAll('input[name="category'+key+'"]')){
+  radio.onchange=()=>showCategory(radio.id.slice(0,-1));
+ }
  showCategory('generic');
  $('add'+key).onclick=()=>{if(!picker.disabled)add(side,Number(picker.value))};
  $('remove'+key).onclick=()=>removeSelected(side);
