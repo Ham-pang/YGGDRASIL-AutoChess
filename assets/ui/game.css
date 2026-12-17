@@ -983,19 +983,19 @@ body:has(dialog[open]){overflow:hidden}
 
 /* Runaway minecart */
 .eventList button[data-event="cart"]{background:linear-gradient(90deg,#101430 25%,#261b4899),url('../images/cart.png') 73% 45%/180px auto no-repeat,linear-gradient(150deg,#193364,#f86838)}
-.cartScene .alleyArt{background:linear-gradient(#323b85,#e37968 58%,#ffcc76 70%,#2d2952 70%)}
+.cartScene .alleyArt{container-type:size;background:#273952}
 .cartScene h1{z-index:2}
-.street,.street::before,.street::after{position:absolute;inset:0;content:""}
-.street::before{background:linear-gradient(#453358,#171d42);clip-path:polygon(0 28%,8% 28%,8% 44%,17% 44%,17% 16%,23% 16%,23% 51%,33% 51%,33% 37%,40% 37%,40% 55%,65% 55%,65% 39%,73% 39%,73% 47%,84% 47%,84% 23%,94% 23%,94% 38%,100% 38%,100% 71%,0 71%)}
-.street::after{top:71%;background:linear-gradient(#0000 23%,#fed782 23% 26%,#171736 26% 34%,transparent 34% 65%,#ffcb73 65% 70%,#121432 70% 84%,transparent 84%),repeating-linear-gradient(112deg,#50426c 0 23px,#302c50 23px 62px)}
-.cartScene :is(.rush,.impact,.gone) .street::after{animation:tracks .12s linear infinite}
-@keyframes tracks{to{background-position:0 0,-67px 0}}
+/* Each half holds exactly one city tile, including on tall screens. */
+.cartScene .street{position:absolute;inset:0 auto 0 0;width:max(200%,400cqh);background:url('../images/cart-city.png') 0 0/50% 100% repeat-x;animation:cityPass 1.65s linear infinite paused}
+.cartScene :is(.rush,.gone,.walk) .street{animation-play-state:running}
+.cartScene .walk .street{animation-duration:21s}
+@keyframes cityPass{to{transform:translateX(-50%)}}
 .cartScene :is(.rush,.impact,.gone,.fly)::before{content:"";position:absolute;inset:0;z-index:1;background:repeating-conic-gradient(from 3deg at 42% 56%,#ffecadbb 0deg .45deg,transparent .5deg 4deg,#ffa84d88 4deg 5deg,transparent 5deg 12deg);mask-image:radial-gradient(ellipse,transparent 36%,black 78%);animation:streaks .22s steps(3) infinite}
 @keyframes streaks{to{transform:scale(1.28)}}
 .minecart,.pedestrian{position:absolute;bottom:0;left:50%;height:88%;aspect-ratio:1;translate:-50% 0;background:center/contain no-repeat url('../images/cart.png');display:none;filter:drop-shadow(0 7px 1px #11143077)}
 .pedestrian{background-image:url('../images/pedestrian.png');height:84%}
 :is(.rush,.brake,.stopped,.impact,.gone) .minecart,:is(.walk,.surprise,.thanks,.fly,.impact) .pedestrian{display:block}
-.rush .minecart,.impact .minecart{animation:rattle .18s steps(3) infinite}
+.rush .minecart{animation:rattle .18s steps(3) infinite}
 @keyframes rattle{0%,100%{transform:translate(-2%,1%) rotate(-5deg)}35%{transform:translate(1%,-5%) rotate(4deg)}68%{transform:translate(3%,0) rotate(-2deg)}}
 .walk .pedestrian{animation:stride .42s ease-in-out infinite alternate}
 @keyframes stride{to{transform:translateY(3%) rotate(2deg)}}
@@ -1005,8 +1005,17 @@ body:has(dialog[open]){overflow:hidden}
 .surprise .pedestrian{animation:stride .1s steps(2) 4 alternate}
 .thanks .pedestrian{transform-origin:bottom;animation:bow .85s ease-in-out}
 @keyframes bow{50%{transform:rotate(14deg) scaleY(.86)}}
-.impact .minecart{left:36%}
-.impact .pedestrian{left:66%}
+.impact .minecart{left:calc(50% - 30cqh);animation:cartHit .34s ease-out}
+.impact .pedestrian{left:calc(50% + 25cqh);animation:recoil .34s steps(4) forwards}
+@keyframes cartHit{from{transform:translateX(-22%) rotate(-5deg)}25%{transform:translateX(6%) rotate(6deg)}}
+@keyframes recoil{25%{transform:none}to{transform:translate(9%,-8%) rotate(15deg)}}
+.impactFlash{display:none}
+.impact .impactFlash{display:block;position:absolute;z-index:1;top:58%;left:50%;width:76cqh;aspect-ratio:1;translate:-50% -50%;pointer-events:none;animation:impactScale .62s steps(8) both}
+.impactFlash::before,.impactFlash::after{content:"";position:absolute;inset:0}
+.impactFlash::before{background:radial-gradient(white 14%,#fff79a 22%,#ffb116 36%,#fa4521 55%);clip-path:polygon(49% 0,55% 33%,80% 7%,68% 39%,100% 32%,72% 51%,97% 69%,64% 63%,72% 99%,52% 70%,35% 95%,38% 66%,2% 79%,28% 54%,0 43%,32% 39%,17% 10%,44% 32%)}
+.impactFlash::after{inset:-23%;background:repeating-conic-gradient(#fffbd6 0deg 1deg,#ffb338 1deg 2deg,transparent 2deg 23deg);mask-image:radial-gradient(transparent 38%,black 39% 48%,transparent 62%);animation:sparkSpin .55s steps(6) both}
+@keyframes sparkSpin{to{transform:rotate(14deg) scale(1.3)}}
+@keyframes impactScale{0%{opacity:0;transform:scale(.15)}12%{opacity:1;transform:scale(.75)}32%{opacity:1;transform:scale(1.12)}65%{opacity:1;transform:scale(.86)}100%{opacity:0;transform:scale(1.3)}}
 .fly .pedestrian{animation:flyAway .95s ease-out forwards}
 @keyframes flyAway{to{transform:translate(98%,-62%) rotate(420deg) scale(.08);opacity:0}}
 .gone .minecart{animation:flyPast .8s ease-in forwards}

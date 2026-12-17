@@ -162,7 +162,7 @@ function renderCartEvent(el,replay=false){
  const ev=replay?{line:0}:run.event;
  const scene=node('section',undefined,'alleyScene cartScene');
  const art=node('div'),panel=node('div',undefined,'alleyPanel');
- art.append(node('div',undefined,'street'),node('div',undefined,'pedestrian'),node('div',undefined,'minecart'),node('h1',this.title));
+ art.append(node('div',undefined,'street'),node('div',undefined,'pedestrian'),node('div',undefined,'minecart'),node('div',undefined,'impactFlash'),node('h1',this.title));
  panel.setAttribute('aria-live','polite');
  scene.append(art,panel);
  el.append(scene);
