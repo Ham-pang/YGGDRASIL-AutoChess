@@ -967,15 +967,14 @@ function showUnitSheet(u,el,s,live,guide=false){
  };
  if(u.type==='pom'){addAction('自爆','敵まで距離1以内、または撃破時に爆発。半径2の敵に5D6＋6の半減威力。');return}
  if(u.type==='kagami'){
-  el.append(node('p','尊大で怠惰な知恵者。くだらないなぞなぞを出しては、念動力で敵の動きを止める太っちょのスフィンクス。'));
-  addAction('我眼差すは汝、汝眼差すは我','PP5 ／ 自身への攻撃に割り込み、SS対抗で2D6＋5の精神攻撃。制止成功で攻撃を中断。発動ごとに消費。'+(live?(u.mirrorTrap?'【設置中】':'【未設置】'):''));
+  addAction('我眼差すは汝、汝眼差すは我','PP5 ／ 自身に反撃トラップを設置。自身への攻撃に割り込み、双方のSSで判定。制止に成功すると敵の攻撃を中断。'+(live?(u.mirrorTrap?'【設置中】':'【未設置】'):''));
   addAction('小さき樽、双つの葡萄酒','設置中に使用。PP5 ／ 攻撃力＋12（1R）');
   addAction('開けば見えず、閉じれば見ゆ','設置中に使用。PP5 ／ 命中＋12（1R）');
   section('パッシブ能力');
-  addAction('黙しても、語りても','開戦時に反撃トラップを無料で設置');
+  addAction('黙しても、語りても','開戦時に反撃トラップを設置');
   addAction('遍くあれど、いずこにもなし','性質【反応】命中・回避＋4／8／12。HP半分以下、暴走率90％以上、120％以上で各1段階。'+(live?'現在 '+kagamiStage(u)+'段階':''));
-  addAction('背高き修道士','性質【感覚】行動値＋4／8／12。発動時の技能判定値＋4。イベントでは常時＋4（感覚型＋3と併用）');
-  addAction('四足、二足、三足、声は一つ','イベントで力技・俊敏を判定する時、PP5で＋12。PP不足時は加算なし');
+  addAction('背高き修道士','性質【感覚】行動値＋4／8／12。発動時の技能判定値＋4。イベントでは常時＋4');
+  addAction('四足、二足、三足、声は一つ','イベントで力技・俊敏を判定する時、PP5で＋12');
   section('SPE／カルマ');
   addAction('瞑想','暴走率100％到達時、（知力＋1D6）÷2（切り捨て）だけ暴走率を回復。残り'+(live?u.meditations:2)+'回');
   addAction('寵愛','PP半分以下で味方全員のPP・暴走率を2D6回復。'+(u.favorUsed?'使用済み':'残り1回'));
@@ -1197,8 +1196,17 @@ function die(){return 1+F(rng()*6)}function roll(n,lucky=false,record=null){
  let total=0;
  for(let i=0;i<n;i++){
   let face=die();total+=face;
-  if(face===1||(lucky&&face===2)){total-=die();continue}
-  while(face===6||(lucky&&face===5)){if(face===6&&record)record.sixes++;face=die();total+=face}
+  record?.faces?.push(face);
+  if(face===1||(lucky&&face===2)){
+   const penalty=die();total-=penalty;
+   record?.faces?.push(-penalty);
+   continue;
+  }
+  while(face===6||(lucky&&face===5)){
+   if(face===6&&record)record.sixes++;
+   face=die();total+=face;
+   record?.faces?.push(face);
+  }
  }
  return total;
 }
@@ -1572,9 +1580,10 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
  }const blast=kind==='rocket'||kind==='pod',revenge=kind==='revenge';
  const mirror=kind==='mirror';
  if(!mirror&&kind!=='lightRush'&&kind!=='train'&&!blast&&!revenge&&blockedWall(u,t))return;const spell=kind==='blaze'||kind==='incinerate',area=kind==='incinerate';
- // Consume before resolving so traps cannot recursively trigger one another.
+ // Trigger once, even if the SS check fails.
  if(!mirror&&t.mirrorTrap&&t.hp>0&&u.hp>0&&u.side!==t.side){
-  t.mirrorTrap=false;t.swingUntil=time+.38;t.facing=Math.sign(u.x-t.x)||t.facing;
+  t.mirrorTrap=false;
+  t.swingUntil=time+.38;t.facing=Math.sign(u.x-t.x)||t.facing;
   log(team(t)+' 我眼差すは汝、汝眼差すは我：SS対抗で割り込み');
   const stopped=attack(t,u,true,'mirror',0,false,['press']);
   if(stopped||u.hp<=0||t.hp<=0){log(team(u)+' 攻撃中断');return}
@@ -1586,8 +1595,8 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
  const signature=kind==='friendship'?'bokken':kind==='normal'?(flame?'flamer':u.type==='ham'?'hammer':u.type==='zeed'?'zeed':'hit'):
   kind==='victoria'&&u.type==='mom'?'momHammer':kind==='train'?'railHit':kind;
  sound.play(['richterBomb','pomBlast'].includes(kind)?'grenade':signature);
- if(u.type==='mohawk'||u.type==='cherry'||u.type==='ham'||u.type==='meta'||u.type==='omerta'||u.type==='yagi'||u.type==='totori'||u.type==='family'||u.type==='waku'||u.type==='clap'||u.type==='ydf'||u.type==='officer'||u.type==='enforcer'||u.type==='doe'||u.type==='saki'||u.type==='courier'||u.type==='kuon'||u.type==='aaron'||u.type==='zeed'||u.type==='mom'||u.type==='aiou'){if(kind!=='grenade'&&kind!=='blade'){u.areaPose=area;u.swingUntil=time+.38;if(t.x!==u.x)u.facing=Math.sign(t.x-u.x)}}let mental=mirror||kind==='friendship'||kind==='mental'||kind==='drugGun',s=u.s,ts=t.s;
- const hitLuck=!mental&&equipped(u,'luck'),evadeLuck=!mental&&equipped(t,'luck');
+ if(u.type==='mohawk'||u.type==='cherry'||u.type==='ham'||u.type==='meta'||u.type==='omerta'||u.type==='yagi'||u.type==='totori'||u.type==='family'||u.type==='waku'||u.type==='clap'||u.type==='ydf'||u.type==='officer'||u.type==='enforcer'||u.type==='doe'||u.type==='saki'||u.type==='courier'||u.type==='kuon'||u.type==='aaron'||u.type==='zeed'||u.type==='mom'||u.type==='aiou'){if(kind!=='grenade'&&kind!=='blade'){u.areaPose=area;u.swingUntil=time+.38;if(t.x!==u.x)u.facing=Math.sign(t.x-u.x)}}const mental=kind==='friendship'||kind==='mental'||kind==='drugGun',ssCheck=mirror||mental;let s=u.s,ts=t.s;
+ const hitLuck=!ssCheck&&equipped(u,'luck'),evadeLuck=!ssCheck&&equipped(t,'luck');
  const certainHit=kind==='lightRush'||kind==='fullbox'||kind==='fatedStaff'||revenge||forced&&u===t;
  const foresight=t.fateDodges>0&&activationReady(t,11);
  if(foresight){t.fateDodges--;spendPP(t,11);log(team(t)+(certainHit?' 必中と確定回避を相殺':' 未来視：確定回避'));if(t.hp<=0)return}
@@ -1604,22 +1613,22 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
    log(team(t)+' お前、俺に向けたな？ → '+u.name+'（命中−8、実消費PP5）');
   }
  }
- const hitBonus=guaranteed||mental||forced?0:opposedAE(t,boost(u,'命中')),evadeBonus=noReaction||mental||forced?0:opposedAE(u,boost(t,'回避'));
+ const hitBonus=guaranteed||ssCheck||forced?0:opposedAE(t,boost(u,'命中')),evadeBonus=noReaction||ssCheck||forced?0:opposedAE(u,boost(t,'回避'));
  if((u.type==='enforcer'&&kind==='pistol'||kind==='forcePunch')&&!forced&&activationReady(u,3,.70)){
   spendPP(u,3);log(team(u)+' ダメージコンセLv5（PP3消費）');
   if(has(u,'言語異常')&&odd())log(team(u)+' 言語異常：AE不発');else charge+=opposedAE(t,5);
  }
- const aimCon=mental||forced||guaranteed?0:opposedAE(t,robotConcentrate(u,'命中'));
- const evadeCon=noReaction||mental||forced?0:opposedAE(u,robotConcentrate(t,'回避'));
+ const aimCon=ssCheck||forced||guaranteed?0:opposedAE(t,robotConcentrate(u,'命中'));
+ const evadeCon=noReaction||ssCheck||forced?0:opposedAE(u,robotConcentrate(t,'回避'));
  const leoDice=!noReaction&&t.leo?3:0;if(leoDice)t.leo=false;
- let attackDice=s.dice+opposedAE(t,Number(mods.includes('bombAim')||mods.includes('missileAim')))+(kind==='rocket'?3:0)+(!guaranteed&&!mental&&!forced?allyYell(u,'命中',yellChecks):0)+(mods.includes('pisces')?3:0)+(time<u.spiritUntil?2:0)+Number(kind==='forcePunch')+shura(u)+extraDice(u.rageNow)+hitBonus+Number(!mental&&equipped(u,'hitDie'));
- let defenseDice=ts.dice+leoDice+(time<t.spiritUntil?2:0)+(t.type==='courier'&&!mental?2:0)+(!noReaction&&!mental&&!forced?allyYell(t,'回避',yellChecks):0)+shura(t)+extraDice(t.rageNow)+evadeBonus+Number(!mental&&equipped(t,'evadeDie'));
+ let attackDice=s.dice+opposedAE(t,Number(mods.includes('bombAim')||mods.includes('missileAim')))+(kind==='rocket'?3:0)+(!guaranteed&&!ssCheck&&!forced?allyYell(u,'命中',yellChecks):0)+(mods.includes('pisces')?3:0)+(time<u.spiritUntil?2:0)+Number(kind==='forcePunch')+shura(u)+extraDice(u.rageNow)+hitBonus+Number(!ssCheck&&equipped(u,'hitDie'));
+ let defenseDice=ts.dice+leoDice+(time<t.spiritUntil?2:0)+(t.type==='courier'&&!ssCheck?2:0)+(!noReaction&&!ssCheck&&!forced?allyYell(t,'回避',yellChecks):0)+shura(t)+extraDice(t.rageNow)+evadeBonus+Number(!ssCheck&&equipped(t,'evadeDie'));
  if(time<u.foreseenUntil)attackDice=Math.max(1,attackDice-3);
  if(time<t.foreseenUntil)defenseDice=Math.max(1,defenseDice-3);
- let hitBase=F((mental?s.ss:s.hit)/(has(u,'視覚異常')?2:1))+aimCon+(mental?0:cohesion(u))+reactionBonus(u)+(mods.includes('aim3')?3:0);
+ let hitBase=F((ssCheck?s.ss:s.hit)/(has(u,'視覚異常')?2:1))+aimCon+(ssCheck?0:cohesion(u))+reactionBonus(u)+(mods.includes('aim3')?3:0);
  let galeBonus=0;
  const incomingFixed=F((hitBase+actionHitBonus(u))/(has(u,'記憶異常')?2:1));
- if(!noReaction&&!mental&&u.side!==t.side&&t.type==='aiou'&&t.galeUses>0&&defenseDice>0&&incomingFixed>=20){
+ if(!noReaction&&!ssCheck&&u.side!==t.side&&t.type==='aiou'&&t.galeUses>0&&defenseDice>0&&incomingFixed>=20){
   t.galeUses--;defenseDice--;galeBonus=10;
   log(team(t)+' 風雲児：回避ダイス−1・固定値＋10（残り'+t.galeUses+'回）');
  }
@@ -1627,7 +1636,7 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
  const hitRecord={sixes:0};
  const attackRoll=guaranteed?0:roll(attackDice,hitLuck,hitRecord),defenseRoll=noReaction?0:roll(defenseDice,evadeLuck);
  const reactionAtRoll=reactionBonus(t);
- let evadeBase=galeBonus+F((mental?ts.ss:ts.evade)/(has(t,'視覚異常')?2:1))+evadeCon+(mental?0:cohesion(t))+stanceEvade(t)+reactionBonus(t);
+ let evadeBase=galeBonus+F((ssCheck?ts.ss:ts.evade)/(has(t,'視覚異常')?2:1))+evadeCon+(ssCheck?0:cohesion(t))+stanceEvade(t)+reactionBonus(t);
  if(!noReaction&&t.type==='omerta'){
   if(activationReady(t,4)){log(team(t)+' 投足回避（PP4消費）');spendPP(t,4);evadeBase+=5}
   if(t.evadeUses>0){t.evadeUses--;evadeBase+=opposedAE(u,4);log(team(t)+' 回避コンセLv4')}

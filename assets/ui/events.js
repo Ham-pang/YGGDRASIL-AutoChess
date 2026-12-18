@@ -387,14 +387,18 @@ function ownsAffiliation(tag){
 }
 
 // Call once on committing an event check, never when rendering choices.
-function rollEventSkill(slot,skill){
- const unit=templates[run.owned[slot]];
+function rollEventSkill(slot,skill,previewUnit=null){
+ const unit=previewUnit??templates[run.owned[slot]];
  const value=derive(unit).exploration?.checks[skill];
  if(!Number.isFinite(value))return null;
- const boost=unit.type==='kagami'&&['力技','俊敏'].includes(skill)&&nextDeployment(slot).pp>=5;
- if(boost)unitCondition(slot).ppMissing+=5;
- const roll=die();
- return {value,bonus:boost?12:0,roll,total:value+(boost?12:0)+roll};
+ const boost=unit.type==='kagami'&&['力技','俊敏'].includes(skill)&&(previewUnit||nextDeployment(slot).pp>=5);
+ if(boost&&!previewUnit)unitCondition(slot).ppMissing+=5;
+ const bonus=boost?12:0;
+ const faces=[];
+ const rolled=roll(1,false,{faces});
+ const outcome=faces[0]===6?'クリティカル！':faces[0]===1?'ファンブル！':'';
+ const detail=outcome+faces.map((n,i)=>n<0?'−'+(-n):i?'＋'+n:n).join('');
+ return {value,bonus,roll:rolled,total:value+bonus+rolled,detail};
 }
 function renderWisdom(el,replay=false){
  const ev=replay?{line:0}:run.event;
@@ -430,10 +434,9 @@ function renderWisdom(el,replay=false){
   let report='',success=false;
   if(slot!==undefined){
    const unit=templates[pool[slot]];
-   const {value,roll}=replay?{value:derive(unit).exploration.checks['閃き'],roll:die()}:rollEventSkill(slot,'閃き');
-   const total=value+roll;
+   const {value,total,detail}=rollEventSkill(slot,'閃き',replay?unit:null);
    success=total>=15;
-   report=unit.name+'　閃き '+value+' ＋ 1D6（'+roll+'）＝ '+total+' ／ 難易度15　'+(success?'成功！':'失敗');
+   report=unit.name+'　閃き '+value+' ＋ 1D6（'+detail+'）＝ '+total+' ／ 難易度15　'+(success?'成功！':'失敗');
   }
   let reward='報酬なし';
   if(success){
