@@ -1,14 +1,14 @@
 'use strict';
 // Registration order sets the fixed encounters until all nine gaps can be filled.
 const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent},
- {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',render:renderCartEvent},
- {id:'factoryCart',title:'恐怖！暴走人食いトロッコ！！②',render:renderCartEvent},
- {id:'districtCart',title:'恐怖！暴走人食いトロッコ！！③',render:renderCartEvent}];
+ {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',impactDice:3,cartHP:10,render:renderCartEvent},
+ {id:'factoryCart',after:'cart',title:'恐怖！暴走人食いトロッコ！！②',impactDice:4,cartHP:15,render:renderCartEvent},
+ {id:'districtCart',after:'factoryCart',title:'恐怖！暴走人食いトロッコ！！③',impactDice:5,cartHP:20,render:renderCartEvent}];
 
 function advanceAfterRewards(){
  const seen=run.seenEvents??=[];
  const event=journeyEvents.length>=9
-  ? pick(journeyEvents.filter(e=>!seen.includes(e.id)))
+  ? pick(journeyEvents.filter(e=>!seen.includes(e.id)&&(!e.after||seen.includes(e.after))))
   : journeyEvents[run.level-1];
  if(event&&!seen.includes(event.id)){
   seen.push(event.id);
@@ -189,6 +189,7 @@ const factoryMissed=[
 ];
 
 function renderCartEvent(el,replay=false){
+ const {impactDice,cartHP}=this;
  const factory=this.id==='factoryCart';
  const district=this.id==='districtCart';
  const intro=district?districtIntro:factory?factoryIntro:cartIntro;
@@ -218,7 +219,7 @@ function renderCartEvent(el,replay=false){
   if(action!=='skip'){
    const {unit,def,atk,hp}=candidate(slot);
    const block=action==='block';
-   const [count,bonus]=block?[3,0]:atk;
+   const [count,bonus]=block?[impactDice,0]:atk;
    const rolls=Array.from({length:count},die);
    const total=rolls.reduce((a,b)=>a+b,bonus);
    const formula=rolls.join('＋')+(bonus?'＋'+bonus:'');
@@ -229,8 +230,8 @@ function renderCartEvent(el,replay=false){
     if(!replay)unitCondition(slot).hpMissing=nextDeployment(slot).maxHP-left;
     report=unit.name+' が受け止めた！　（'+formula+'）− 防御'+def+' → '+loss+'ダメージ。HP '+hp+' → '+left+(loss>=hp?'（HP1で復活）':'');
    }else{
-    success=total>=10;
-    report=unit.name+' の攻撃！　'+formula+' ＝ '+total+'ダメージ。トロッコ HP 10 → '+Math.max(0,10-total);
+    success=total>=cartHP;
+    report=unit.name+' の攻撃！　'+formula+' ＝ '+total+'ダメージ。トロッコ HP '+cartHP+' → '+Math.max(0,cartHP-total);
    }
    if(success&&district){
     const owned=!replay&&run.owned.includes(byKey.hamcel);
@@ -258,7 +259,7 @@ function renderCartEvent(el,replay=false){
    select.add(new Option((slot+1)+'. '+unit.name+'　'+stat,slot));
   });
   panel.classList.add('cartSelect');
-  panel.append(node('b',block?'3D6ダメージ（防御適用・戦闘不能時はHP1で復活）':'トロッコのHPは10。攻撃は1回だけ！'),select,
+  panel.append(node('b',block?impactDice+'D6ダメージ（防御適用・戦闘不能時はHP1で復活）':'トロッコのHPは'+cartHP+'。攻撃は1回だけ！'),select,
    button('戻る',()=>{delete ev.action;update()}),
    button(block?'受け止める':'攻撃する',()=>resolve(ev.action,Number(select.value)),'primary'));
  }
@@ -360,9 +361,9 @@ const districtMissed=[
  ...saveGirl,
  ['しかし、おじさんたちに向かったトロッコは止まりません。','rush reverse'],
  ['ドン！！！！！','impact men reverse'],
- ['「ぐわあああ！」','men toss first','おじさん'],
+ ['「ぐわあああ！」','men toss first','おじさん３'],
  ['「ぐわあああ！」','men toss second','おじさん２'],
- ['「ぐわあああ！」','men toss third','おじさん３'],
+ ['「ぐわあああ！」','men toss third','おじさん'],
  ['おじさんたちはトロッコに轢かれて吹き飛ばされました。','gone reverse'],
  cartMissed[3],
  ['「クソォ！いくら俺様がスーパーな英雄でも救える命には限界がある。」','hero','英雄']

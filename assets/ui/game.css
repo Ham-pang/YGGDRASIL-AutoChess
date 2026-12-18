@@ -1072,9 +1072,9 @@ body:has(dialog[open]){overflow:hidden}
 .men.impact .pedestrian{display:none}
 .men.impact .minecart{left:69%;z-index:1}
 .men.impact .impactFlash{z-index:2}
-.first .citizen:first-child,.second .citizen:nth-child(2),.third .citizen:last-child{animation:cartToss .8s ease-out forwards}
-.second .citizen:first-child,.third .citizen:not(:last-child){visibility:hidden}
-@keyframes cartToss{to{transform:translate(-60%,-125%) rotate(-250deg) scale(.3);opacity:0}}
+.first .citizen:last-child,.second .citizen:nth-child(2),.third .citizen:first-child{animation:cartToss .8s ease-out forwards}
+.second .citizen:last-child,.third .citizen:not(:first-child){visibility:hidden}
+@keyframes cartToss{to{transform:translate(-125%,-110%) rotate(-250deg) scale(.3);opacity:0}}
 @media(max-aspect-ratio:1/1){
  .citizen{margin:0 -10cqw}
  .cartScene[data-event="districtCart"] .alleyPanel button:not(.alleyLine){font-size:14px}
