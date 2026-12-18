@@ -203,13 +203,28 @@ const relicBook={
 };
 function traits(u){
  if(u.type==='jiro')return {faction:'ルーン企業連',species:'人間',ability:'エスパー'};
- if(u.type==='kagami')return {faction:'無所属',species:'スフィンクス',ability:'念動力'};
+ if(u.type==='kagami')return {faction:'スヴァリン職員',affiliations:['ラインゴールド工作員','元フラメル被検体'],species:'スフィンクス',ability:'サイキッカー'};
  if(u.type==='tomi')return {faction:'グングニル',species:'人間',ability:'アンノウン'};
  if(u.type==='pom')return {faction:'召喚体',species:'幽霊爆弾',ability:'―'};
  const faction=u.type==='hamcel'?'ルーン企業連':['mom','aaron','zeed'].includes(u.type)?'世紀末覇者':u.type==='kuon'?'フラメル':['ydf','officer','viznar','salt','aiou'].includes(u.type)||u.weapon==='nightstick'?'YDF':['mohawk','clap'].includes(u.type)?'世紀末覇者':['richter','tact','courier','saki','cherry','waku','meta'].includes(u.type)?'フリーランス':'テセウス';
  const species=u.type==='viznar'?'動物':hammerBearer(u)?'サイボーグ':u.type==='clap'?'ロボット':u.type==='cherry'?'人間（クローン）':'人間';
  const ability=({richter:'クリエイター',hamcel:'トランサー',tact:'トランサー',aiou:'エスパー',salt:'クリエイター',mom:'アンノウン',aaron:'アンノウン',kuon:'アンノウン',courier:'サイキッカー',saki:'クリエイター',doe:'クリエイター',cherry:'サイキッカー',yagi:'サイキッカー',omerta:'エスパー',totori:'クリエイター',meta:'クリエイター',waku:'アンノウン'})[u.type]||'ノーマル';
  return {faction,species,ability};
+}
+function nativeAffiliations(u){
+ const {faction,affiliations=[]}=traits(u);
+ return [faction,...affiliations,u.squad].filter(Boolean);
+}
+// Collect affiliation tags only. Species and ability tags remain unit-specific.
+const allAffiliations=[...new Set(templates.flatMap(nativeAffiliations))];
+function affiliationTags(u){
+ return u.type==='jiro'?allAffiliations:nativeAffiliations(u);
+}
+function hasAffiliation(u,tag){
+ return affiliationTags(u).includes(tag);
+}
+function affiliationLabel(u){
+ return u.type==='jiro'?'全所属':traits(u).faction;
 }
 let mode='title',run=null,trainingRoster=null,spentRelics=new Set();
 const runKey='ygg.rogue.v1';
@@ -251,7 +266,7 @@ const byKey=Object.fromEntries(templates.map((u,i)=>[u.weapon||u.type,i]));
 function alliesAtStart(cfg){
  for(const [key,faction] of [['ydf','YDF'],['free','フリーランス'],['raider','世紀末覇者']]){
   if(!owns(key))continue;
-  const pool=basics.filter(i=>traits(templates[i]).faction===faction);
+  const pool=basics.filter(i=>hasAffiliation(templates[i],faction));
   if(!pool.length)continue;
   const index=pick(pool),pos=openPosition(0,units);
   const ally=battleUnit({...templates[index],...pos,id:nextId++,side:0},cfg);
@@ -296,7 +311,7 @@ function encounterOptions(level){
   let name='遭遇戦',ids=[];
   if(level===10){
    if(j===0){name='テセウスのボス';ids=[byKey.doe]}
-   else{name='モヒ示録戦争｛モヒカリプス｝';const pool=basics.filter(i=>traits(templates[i]).faction==='世紀末覇者');ids=[byKey.mom,byKey.zeed,...Array.from({length:4},()=>pick(pool))]}
+   else{name='モヒ示録戦争｛モヒカリプス｝';const pool=basics.filter(i=>hasAffiliation(templates[i],'世紀末覇者'));ids=[byKey.mom,byKey.zeed,...Array.from({length:4},()=>pick(pool))]}
   }
   else if(fixed.length){[name,ids]=fixed[j%fixed.length]}
   else if(level===9){name='固有PC部隊';ids=sample(pcs,5)}
@@ -334,7 +349,7 @@ function sizeEncounter(stage,count){
  const core=stage.ids.filter(i=>!basics.includes(i));
  const support=stage.ids.filter(i=>basics.includes(i));
  stage.ids=[...core,...support].slice(0,count);
- const pool=support.length?support:basics.filter(i=>core.some(k=>traits(templates[k]).faction===traits(templates[i]).faction));
+ const pool=support.length?support:basics.filter(i=>core.some(k=>hasAffiliation(templates[k],traits(templates[i]).faction)));
  while(stage.ids.length<count){
   const unused=pcs.filter(i=>!stage.ids.includes(i));
   stage.ids.push(pick(stage.name==='固有PC部隊'&&unused.length?unused:pool.length?pool:basics));
@@ -532,7 +547,7 @@ function unitCard(i,action){
   const field=node('span',key);
   field.append(node('b',String(value)));stats.append(field);
  }
- b.append(art,node('strong',u.name),node('small',traits(u).ability+' ／ '+traits(u).faction),stats);
+ b.append(art,node('strong',u.name),node('small',traits(u).ability+' ／ '+affiliationLabel(u)),stats);
  const joinLabel=node('span','仲間にする','cardAction');
  joinLabel.append(ui.icon('forward'));b.append(joinLabel);
  markOwnedPC(b,i);return b;
@@ -615,7 +630,7 @@ function formationPanel(grid){
   },active?'deployed':'');
   b.disabled=duplicate;
   const range=unit.range===1?'近距離':unit.range===3?'中距離':'遠距離';
-  b.append(face(i),node('strong',unit.name),node('small',traits(unit).faction+' ／ '+range));
+  b.append(face(i),node('strong',unit.name),node('small',affiliationLabel(unit)+' ／ '+range));
   for(const fields of [['HP '+status.hp+'/'+status.maxHP,'PP '+status.pp+'/'+status.maxPP],
                        ['次戦 '+status.rage+'%','因子 '+status.c.factor+'D','深度 '+status.c.depth]]){
    const row=node('small',undefined,'resources');
@@ -726,7 +741,7 @@ function refreshRoundBuff(u,key){
 function hasRoundBuff(u,key){return (u.roundBuffs?.[key]??0)-time>1e-9}
 function raiderGuard(u,lineup=units){
  if(!['zeed','mom'].includes(u.type))return 0;
- return Math.min(10,lineup.filter(v=>v.side===u.side&&(v.hp===undefined||v.hp>0)&&traits(v).faction==='世紀末覇者').length);
+ return Math.min(10,lineup.filter(v=>v.side===u.side&&(v.hp===undefined||v.hp>0)&&hasAffiliation(v,'世紀末覇者')).length);
 }
 function useDefenseRise(u){
  if(!u.defenseRiseUses)return 0;
@@ -898,7 +913,7 @@ function showUnitSheet(u,el,s,live,guide=false){
  const profile=traits(u);
  const identity=node('div',undefined,'identity');
  const tags=node('div',undefined,'tags');
- for(const tag of [profile.faction,u.squad,profile.species,profile.ability].filter(Boolean))tags.append(node('span',tag));
+ for(const tag of [...affiliationTags(u),profile.species,profile.ability].filter(Boolean))tags.append(node('span',tag));
  if(!guide)identity.append(unitFace(u));
  identity.append(tags);el.append(identity);
  const dice=a=>a[0]+'D6'+(a[1]?'+'+a[1]:'');
@@ -977,6 +992,7 @@ function showUnitSheet(u,el,s,live,guide=false){
  }else if(u.type==='jiro'){
   addAction('友情の証（虚構の関係）','PP5 ／ 遠距離精神攻撃。SSで判定し、命中した対象に操作を付与。刀で戦った記憶を事後的に上書きする。');
   section('パッシブ能力');
+  addAction('信頼できる仲間','すべての所属タグを持つ。味方の所属を参照するバフやイベントでは、どの所属の条件も満たす。');
   addAction('盟友として話を聞いてほしい（虚構の親友）','開戦時、敵1人をランダムに選び操作を付与。');
   addAction('僕を信じてくれ（疑惑の対象）','PP3 ／ 開戦から5秒間、直接の攻撃対象に選ばれない。範囲攻撃には巻き込まれる。');
   addAction('友の記憶（致命的な逡巡）','自身のエールを受けた敵の判定を自動失敗させる。');
@@ -1257,7 +1273,7 @@ function reactionBonus(u){return isReactionType(u)?enhanced(u.rageNow):0}
 function hasCohesion(u){return ['ydf','officer','enforcer','mohawk','clap'].includes(u.type)}
 function cohesion(u,lineup=units){
  if(!hasCohesion(u))return 0;
- return Math.min(5,lineup.filter(v=>v.id!==u.id&&v.side===u.side&&(v.hp===undefined||v.hp>0)&&traits(v).faction===traits(u).faction).length);
+ return Math.min(5,lineup.filter(v=>v.id!==u.id&&v.side===u.side&&(v.hp===undefined||v.hp>0)&&hasAffiliation(v,traits(u).faction)).length);
 }
 function fixedEvade(u){
  const base=F(u.s.evade/(has(u,'視覚異常')?2:1))+reactionBonus(u)+stanceEvade(u)+cohesion(u);
@@ -2016,7 +2032,7 @@ function separate(){let live=units.filter(u=>u.hp>0);for(let pass=0;pass<5;pass+
 function battleUnit(u,cfg){if(u.type==='doe')u={...u,x:u.side?11:0};let s=derive(u,cfg);prepareBattleStats(u,s);const carry=mode==='rogue'&&u.side===0&&Number.isInteger(u.slot)?nextDeployment(u.slot):null;const extend=r=>r===3&&equipped(u,'nav')?6:r;return {...clone(u),mirrorTrap:u.type==='kagami',meditations:u.type==='kagami'?2:0,range:extend(u.range),srange:extend(u.srange),s,hp:carry?.hp??s.hp,pp:carry?.pp??s.pp,tongueUses:u.type==='jiro'?2:0,fateDodges:u.type==='tomi'?2:0,reversals:u.type==='tomi'?2:0,defenseRiseUses:u.type==='hamcel'?5:0,galeUses:u.type==='aiou'?2:0,podAmmo:u.type==='viznar'?3:0,failSafeUses:u.type==='family'?2:0,armor:u.type==='zeed'?5:0,retries:['aaron','waku','hamcel'].includes(u.type)?2:0,badLuck:u.type==='totori'?2:0,grenadesLeft:u.type==='yagi'?2:1,cheers:3,evadeUses:5,guards:['mom','ham'].includes(u.type)?2:0,caution:u.type==='cherry'?2:0,symptoms:[],burnTurns:0,resolveUsed:false,fireCharge:0,ppSpent:0,factorD:carry?.c.factor??(['saki','zeed'].includes(u.type)?3:0),depth:carry?.c.depth??0,rageNow:carry?.rage??u.rage,cd:cfg.interval/(1+s.agi*cfg.agility),move:0,stun:0,weak:0,actions:0,dealt:0,healed:0,kx:0,ky:0,flash:0,retreat:false,intent:"接近"}}
 function summonRaider(owner,cfg){
  if(owner.type==='mom'&&units.filter(v=>v.raiderOwner===owner.id&&v.hp>0).length>=10)return;
- const pool=basics.filter(i=>traits(templates[i]).faction==='世紀末覇者');
+ const pool=basics.filter(i=>hasAffiliation(templates[i],'世紀末覇者'));
  const member=battleUnit({...templates[pick(pool)],...openPosition(owner.side,units.filter(v=>v.hp>0)),side:owner.side,id:nextId++},cfg);
  member.raiderOwner=owner.id;
  for(const stat of ['hp','pp','hit','evade','agi'])member.s[stat]+=5;
@@ -2050,7 +2066,7 @@ function victoria(u,t){
 }
 function bossSummon(owner,cfg){
  if(units.filter(v=>v.commander===owner.id&&v.hp>0).length>=3)return;
- const pool=[...basics,...pcs].filter(i=>traits(templates[i]).faction==='テセウス'&&(!pcs.includes(i)||!units.some(v=>v.side===owner.side&&v.hp>0&&v.type===templates[i].type)));
+ const pool=[...basics,...pcs].filter(i=>hasAffiliation(templates[i],'テセウス')&&(!pcs.includes(i)||!units.some(v=>v.side===owner.side&&v.hp>0&&v.type===templates[i].type)));
  const ally=battleUnit({...templates[pick(pool)],...openPosition(owner.side,units.filter(v=>v.hp>0)),commander:owner.id,side:owner.side,id:nextId++},cfg);
  units.push(ally);log(team(owner)+' ビッグボス：'+ally.name+'を召喚');
 }
@@ -2801,7 +2817,7 @@ function openUnitGuide(restore=false){
   const select=button('',()=>openUnitDetail(u));
   if(restore&&guideSelection===u)requestAnimationFrame(()=>{if($('guide').open&&!guidePreview&&select.isConnected){select.focus({preventScroll:true});$('guide').scrollTop=guideListScroll}});
   select.append(unitFace(u),node('span',u.name));cell.append(select);
-  row.append(cell,node('td',({generic:'汎用',pc:'固有PC',boss:'ボス',summon:'召喚専用'})[unitCategory(u)]),node('td',traits(u).faction));rows.append(row);
+  row.append(cell,node('td',({generic:'汎用',pc:'固有PC',boss:'ボス',summon:'召喚専用'})[unitCategory(u)]),node('td',affiliationLabel(u)));rows.append(row);
  }
 }
 function openUnitDetail(u){

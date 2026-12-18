@@ -380,6 +380,11 @@ function addDistrictArt(art){
  }
 }
 
+// Include reserves when an event checks the player's affiliations.
+function ownsAffiliation(tag){
+ return !!run?.owned.some(i=>hasAffiliation(templates[i],tag));
+}
+
 // Call once on committing an event check, never when rendering choices.
 function rollEventSkill(slot,skill){
  const unit=templates[run.owned[slot]];
