@@ -3,7 +3,8 @@
 const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent},
  {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',impactDice:3,cartHP:10,render:renderCartEvent},
  {id:'factoryCart',after:'cart',title:'恐怖！暴走人食いトロッコ！！②',impactDice:4,cartHP:15,render:renderCartEvent},
- {id:'districtCart',after:'factoryCart',title:'恐怖！暴走人食いトロッコ！！③',impactDice:5,cartHP:20,render:renderCartEvent}];
+ {id:'districtCart',after:'factoryCart',title:'恐怖！暴走人食いトロッコ！！③',impactDice:5,cartHP:20,render:renderCartEvent},
+ {id:'wisdom',title:'知恵の試練',render:renderWisdom}];
 
 function advanceAfterRewards(){
  const seen=run.seenEvents??=[];
@@ -394,4 +395,89 @@ function rollEventSkill(slot,skill){
  if(boost)unitCondition(slot).ppMissing+=5;
  const roll=die();
  return {value,bonus:boost?12:0,roll,total:value+(boost?12:0)+roll};
+}
+function renderWisdom(el,replay=false){
+ const ev=replay?{line:0}:run.event;
+ const pool=replay?[...basics,...pcs]:run.owned;
+ const scene=node('section',undefined,'alleyScene cartScene wisdom');
+ const art=node('div',undefined,'alleyArt'),actor=node('div');
+ const panel=node('div',undefined,'alleyPanel');
+ panel.setAttribute('aria-live','polite');
+ art.append(actor,node('h1',this.title));
+ scene.append(art,panel);
+ el.append(scene);
+ const intro=[
+  'スヴァリンの事務所に訪れると誰もいない。',
+  'いや、大きな猫のような生物が寝ている。',
+  '「…………」',
+  'えっと…誰かいるかな？',
+  '話しかけると、スフィンクスが起き上がり話しかけてきた。',
+  '「【食いしん坊がたくさん現れたローマの時代、な～んだ】？」',
+  'え？？？？？？？？'
+ ];
+ const solved=[
+  'パクパクス・ロマーナ！','「………………」','「成程……」',
+  '「正解だ。お前を知恵ある者として認めよう、賢いニンゲン」',
+  'どうやら正解だったようだ。',
+  '「この私……『カガミ・カスレフティス』がお前たちの道を開こう」'
+ ];
+ const missed=[
+  '「……フン。時間切れだ」','「答えは【パクパクス・ロマーナ】だぞ。愚かなニンゲン」',
+  '…………（なんだこいつ）','スフィンクスは再び寝始めた。','スフィンクスのお気に召さなかったようだ。'
+ ];
+ function resolve(slot){
+  if(ev.result)return;
+  let report='',success=false;
+  if(slot!==undefined){
+   const unit=templates[pool[slot]];
+   const {value,roll}=replay?{value:derive(unit).exploration.checks['閃き'],roll:die()}:rollEventSkill(slot,'閃き');
+   const total=value+roll;
+   success=total>=15;
+   report=unit.name+'　閃き '+value+' ＋ 1D6（'+roll+'）＝ '+total+' ／ 難易度15　'+(success?'成功！':'失敗');
+  }
+  let reward='報酬なし';
+  if(success){
+   const owned=!replay&&pool.includes(byKey.kagami);
+   if(!owned&&!replay)gainUnit(byKey.kagami);
+   reward=owned?'カガミ・カスレフティスはすでに仲間です。':'カガミ・カスレフティスが仲間になった！';
+  }
+  ev.result={success,report,reward};
+  ev.line=0;
+  draw();
+ }
+ function draw(){
+  if(!replay)storeRun();
+  panel.replaceChildren();
+  art.onclick=null;
+  const r=ev.result;
+  const lines=r?[...(r.report?[r.report]:[]),...(r.success?solved:missed),r.reward]:intro;
+  const line=lines[ev.line];
+  actor.className=!r&&ev.line===0?'empty':(!r?ev.line<4:!r.success&&ev.line>=lines.length-3)?'sleep':'awake';
+  if(!line){
+   const select=node('select');
+   select.setAttribute('aria-label','閃き判定を行うユニット');
+   pool.forEach((i,slot)=>{
+    const unit=templates[i],value=derive(unit).exploration?.checks['閃き'];
+    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　閃き '+value+'＋1D6',slot));
+   });
+   const check=button('閃き判定',()=>resolve(Number(select.value)),'primary');
+   check.disabled=!select.length;
+   panel.classList.add('cartSelect');
+   panel.append(node('b','閃き判定　難易度【15】'),select,button('答えない',()=>resolve()),check);
+   return;
+  }
+  panel.classList.remove('cartSelect');
+  const last=r&&ev.line===lines.length-1;
+  const next=()=>{
+   if(last)return replay?openEventGuide():finishInterlude();
+   ev.line++;
+   draw();
+  };
+  const speaker=last?'イベント結果':r?.report===line?'判定結果':line.startsWith('「')?'カガミ':'スヴァリン警備事務所';
+  const text=button('',next,'alleyLine');
+  text.append(node('b',speaker),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
+  panel.append(text);
+  art.onclick=next;
+ }
+ draw();
 }

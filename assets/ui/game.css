@@ -1079,3 +1079,14 @@ body:has(dialog[open]){overflow:hidden}
  .citizen{margin:0 -10cqw}
  .cartScene[data-event="districtCart"] .alleyPanel button:not(.alleyLine){font-size:14px}
 }
+.eventList button[data-event="wisdom"]{background:linear-gradient(90deg,#131936 12%,#241a4077),url('../images/wisdom-awake.png') 85% 18%/155px auto no-repeat,url('../images/wisdom-office.png') center/cover}
+.wisdom .alleyArt{background:center/cover url('../images/wisdom-office.png')}
+.wisdom .alleyArt>div{position:absolute;inset:7% 0 0;background:bottom center/contain no-repeat;filter:drop-shadow(0 6px 5px #120d2680);transform-origin:center bottom}
+.wisdom .alleyArt>.awake{background-image:url('../images/wisdom-awake.png')}
+.wisdom .alleyArt>.sleep{top:26%;background-image:url('../images/wisdom-sleep.png')}
+@media(prefers-reduced-motion:no-preference){
+ .wisdom .sleep{animation:wisdomBreath 2.2s ease-in-out infinite alternate}
+ .wisdom .awake{animation:wisdomWake .32s ease-out}
+}
+@keyframes wisdomBreath{to{transform:scaleY(.96)}}
+@keyframes wisdomWake{from{transform:translateY(8%) scale(.97)}}
