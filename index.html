@@ -533,7 +533,6 @@ function face(i){return unitFace(templates[i])}
 function unitFace(u){
  const key=u.weapon==='nightstick'?'policeRobot':u.weapon==='flamer'?'flamer':u.weapon==='blaster'?'blaster':u.type==='mohawk'?'normal':u.type;
  const img=portraits[key].cloneNode();
- if(key==='ippon'){img.style.objectFit='cover';img.style.objectPosition='center top'}
  img.classList.remove('unitPortrait');
  img.onerror=portraits[key].onerror;
  img.alt='';
@@ -867,8 +866,8 @@ function makePortrait(name,src,sprite=false){
  image.src=src;return image;
 }
 const portraits={
- ippon:makePortrait('イッポンダタラ','assets/images/ippon.png'),
- kagami:makePortrait('カガミ・カスレフティス','assets/images/portraits/kagami.png'),
+ ippon:makePortrait('イッポンダタラ','assets/images/portraits/ippon-face.png'),
+ kagami:makePortrait('カガミ・カスレフティス','assets/images/portraits/kagami-face.png'),
  jiro:makePortrait('高松次郎','assets/images/portraits/jiro.webp'),
  tomi:makePortrait('遠見 訟','assets/images/portraits/tomi.webp'),
  richter:makePortrait('ゲルハムト・リヒター','assets/images/portraits/richter-face.png'),
