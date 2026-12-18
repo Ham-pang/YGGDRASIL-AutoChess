@@ -987,8 +987,8 @@ body:has(dialog[open]){overflow:hidden}
 .cartScene h1{z-index:2}
 /* Each half holds exactly one city tile, including on tall screens. */
 .cartScene .street{position:absolute;inset:0 auto 0 0;width:max(200%,400cqh);background:url('../images/cart-city.png') 0 0/50% 100% repeat-x;animation:cityPass 1.65s linear infinite paused}
-.cartScene :is(.rush,.gone,.walk) .street{animation-play-state:running}
-.cartScene .walk .street{animation-duration:21s}
+.cartScene :is(.rush,.gone) .street{animation-play-state:running}
+.cartScene[data-event="cart"] .walk .street{animation-duration:21s;animation-play-state:running}
 @keyframes cityPass{to{transform:translateX(-50%)}}
 .cartScene :is(.rush,.impact,.gone,.fly)::before{content:"";position:absolute;inset:0;z-index:1;background:repeating-conic-gradient(from 3deg at 42% 56%,#ffecadbb 0deg .45deg,transparent .5deg 4deg,#ffa84d88 4deg 5deg,transparent 5deg 12deg);mask-image:radial-gradient(ellipse,transparent 36%,black 78%);animation:streaks .22s steps(3) infinite}
 @keyframes streaks{to{transform:scale(1.28)}}

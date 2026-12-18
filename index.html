@@ -263,7 +263,8 @@ function openPosition(side,list){
  return {x:side?11:0,y:2};
 }
 function tuneEncounter(stage,level){
- if(stage.cartAmbush||stage.balanceRevision===118)return stage;
+ if(stage.cartAmbush){stage.terrain='factory';return stage}
+ if(stage.balanceRevision===118)return stage;
  const ids=stage.ids;
  if(level===5&&ids.length===7)ids.splice(6);
  if(level===6&&ids.length===10){
@@ -392,8 +393,8 @@ function nextLevel(cartAmbush=false){
  run.phase='route';run.losses=0;
  run.routes=encounterOptions(run.level);
  if(cartAmbush){
-  run.routes=run.routes.map(({shape,terrain})=>({
-   shape,terrain,name:'白線上のモヒカン',ids:[byKey.flamer],cartAmbush:true
+  run.routes=run.routes.map(({shape})=>({
+   shape,terrain:'factory',name:'白線上のモヒカン',ids:[byKey.flamer],cartAmbush:true
   }));
  }
  showRun();
