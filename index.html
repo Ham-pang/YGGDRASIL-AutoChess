@@ -56,7 +56,7 @@
       </div>
     </div>
   </div>
-  <footer><span id="versionBadge">v122</span><span class="keyHelp"><kbd>↑</kbd><kbd>↓</kbd> 選択　<kbd>Enter</kbd> 決定</span></footer>
+  <footer><span id="versionBadge">Ver. 142</span><span class="keyHelp"><kbd>↑</kbd><kbd>↓</kbd> 選択　<kbd>Enter</kbd> 決定</span></footer>
 </main>
 <main id="journey" hidden></main>
 <main id="battleMain" hidden>
@@ -125,8 +125,7 @@
 <script src="assets/ui/events.js"></script>
 <script>
 'use strict';
-const gameVersion=122;
-document.getElementById('versionBadge').textContent='Ver. '+gameVersion;
+const gameVersion=document.getElementById('versionBadge').textContent.replace('Ver. ','');
 const sourceHtml='<!doctype html>'+document.documentElement.outerHTML;
 const $=id=>document.getElementById(id), clone=o=>JSON.parse(JSON.stringify(o)), F=Math.floor;
 const sound=createGameAudio($);
