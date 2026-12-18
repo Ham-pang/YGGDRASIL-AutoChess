@@ -4,7 +4,8 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
  {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',impactDice:3,cartHP:10,render:renderCartEvent},
  {id:'factoryCart',after:'cart',title:'恐怖！暴走人食いトロッコ！！②',impactDice:4,cartHP:15,render:renderCartEvent},
  {id:'districtCart',after:'factoryCart',title:'恐怖！暴走人食いトロッコ！！③',impactDice:5,cartHP:20,render:renderCartEvent},
- {id:'wisdom',title:'知恵の試練',render:renderWisdom}];
+ {id:'wisdom',title:'知恵の試練',render:renderWisdom},
+ {id:'socrates',title:'全てを知りし者',render:renderSocrates}];
 
 function advanceAfterRewards(){
  const seen=run.seenEvents??=[];
@@ -20,7 +21,9 @@ function advanceAfterRewards(){
 }
 
 function finishInterlude(){
- const ambush=run.event?.id==='factoryCart'&&run.event.result?.success;
+ const {id,result}=run.event||{};
+ const ambush=id==='factoryCart'&&result?.success?'factoryCart':
+  id==='socrates'&&result?.success===false?'socrates':null;
  delete run.event;
  run.level++;
  nextLevel(ambush);
@@ -387,6 +390,9 @@ function ownsAffiliation(tag){
 }
 
 // Call once on committing an event check, never when rendering choices.
+function eventDice(skill,preview){
+ return !preview&&['知識','閃き'].includes(skill)&&owns('socrates')?3:1;
+}
 function rollEventSkill(slot,skill,previewUnit=null){
  const unit=previewUnit??templates[run.owned[slot]];
  const value=derive(unit).exploration?.checks[skill];
@@ -395,21 +401,18 @@ function rollEventSkill(slot,skill,previewUnit=null){
  if(boost&&!previewUnit)unitCondition(slot).ppMissing+=5;
  const bonus=boost?12:0;
  const faces=[];
- const rolled=roll(1,false,{faces});
- const outcome=faces[0]===6?'クリティカル！':faces[0]===1?'ファンブル！':'';
- const detail=outcome+faces.map((n,i)=>n<0?'−'+(-n):i?'＋'+n:n).join('');
- return {value,bonus,roll:rolled,total:value+bonus+rolled,detail};
+ const dice=eventDice(skill,previewUnit);
+ let rolled=0;
+ const parts=[];
+ for(let i=0;i<dice;i++){
+  faces.length=0;
+  rolled+=roll(1,false,{faces});
+  const outcome=faces[0]===6?'クリティカル！':faces[0]===1?'ファンブル！':'';
+  parts.push(outcome+faces.map((n,i)=>n<0?'−'+(-n):i?'＋'+n:n).join(''));
+ }
+ return {value,bonus,roll:rolled,total:value+bonus+rolled,dice,detail:parts.join('、')};
 }
 function renderWisdom(el,replay=false){
- const ev=replay?{line:0}:run.event;
- const pool=replay?[...basics,...pcs]:run.owned;
- const scene=node('section',undefined,'alleyScene cartScene wisdom');
- const art=node('div',undefined,'alleyArt'),actor=node('div');
- const panel=node('div',undefined,'alleyPanel');
- panel.setAttribute('aria-live','polite');
- art.append(actor,node('h1',this.title));
- scene.append(art,panel);
- el.append(scene);
  const intro=[
   'スヴァリンの事務所に訪れると誰もいない。',
   'いや、大きな猫のような生物が寝ている。',
@@ -429,22 +432,39 @@ function renderWisdom(el,replay=false){
   '「……フン。時間切れだ」','「答えは【パクパクス・ロマーナ】だぞ。愚かなニンゲン」',
   '…………（なんだこいつ）','スフィンクスは再び寝始めた。','スフィンクスのお気に召さなかったようだ。'
  ];
+ renderSkillScene(el,replay,this,{
+  intro,actorName:'カガミ',location:'スヴァリン警備事務所',difficulty:15,
+  skills:['閃き'],decline:'答えない',ending:r=>r.success?solved:missed,
+  resolve(success,pool){
+   if(!success)return {reward:'報酬なし'};
+   const owned=!replay&&pool.includes(byKey.kagami);
+   if(!owned&&!replay)gainUnit(byKey.kagami);
+   return {reward:owned?'カガミ・カスレフティスはすでに仲間です。':'カガミ・カスレフティスが仲間になった！'};
+  }
+ });
+}
+
+function renderSkillScene(el,replay,event,story){
+ const {intro,skills,difficulty}=story;
+ const ev=replay?{line:0}:run.event;
+ const pool=replay?[...basics,...pcs]:run.owned;
+ const scene=node('section',undefined,'alleyScene cartScene '+event.id);
+ const art=node('div',undefined,'alleyArt'),actor=node('div');
+ const panel=node('div',undefined,'alleyPanel');
+ panel.setAttribute('aria-live','polite');
+ art.append(actor,node('h1',event.title));
+ scene.append(art,panel);
+ el.append(scene);
  function resolve(slot){
   if(ev.result)return;
   let report='',success=false;
   if(slot!==undefined){
-   const unit=templates[pool[slot]];
-   const {value,total,detail}=rollEventSkill(slot,'閃き',replay?unit:null);
-   success=total>=15;
-   report=unit.name+'　閃き '+value+' ＋ 1D6（'+detail+'）＝ '+total+' ／ 難易度15　'+(success?'成功！':'失敗');
+   const unit=templates[pool[slot]],skill=ev.skill||skills[0];
+   const {value,total,detail,dice}=rollEventSkill(slot,skill,replay?unit:null);
+   success=total>=difficulty;
+   report=unit.name+'　'+skill+' '+value+' ＋ '+dice+'D6（'+detail+'）＝ '+total+' ／ 難易度'+difficulty+'　'+(success?'成功！':'失敗');
   }
-  let reward='報酬なし';
-  if(success){
-   const owned=!replay&&pool.includes(byKey.kagami);
-   if(!owned&&!replay)gainUnit(byKey.kagami);
-   reward=owned?'カガミ・カスレフティスはすでに仲間です。':'カガミ・カスレフティスが仲間になった！';
-  }
-  ev.result={success,report,reward};
+  ev.result={success,report,...story.resolve(success,pool)};
   ev.line=0;
   draw();
  }
@@ -453,20 +473,31 @@ function renderWisdom(el,replay=false){
   panel.replaceChildren();
   art.onclick=null;
   const r=ev.result;
-  const lines=r?[...(r.report?[r.report]:[]),...(r.success?solved:missed),r.reward]:intro;
+  const lines=r?[...(r.report?[r.report]:[]),...story.ending(r),r.reward]:intro;
   const line=lines[ev.line];
-  actor.className=!r&&ev.line===0?'empty':(!r?ev.line<4:!r.success&&ev.line>=lines.length-3)?'sleep':'awake';
+  if(event.id==='socrates'){
+   actor.className='alleyActor'+(line?.startsWith('「')?' talking':'');
+   actor.hidden=!!r&&(r.success?ev.line>=lines.length-2:ev.line===lines.length-1);
+  }else actor.className=!r&&ev.line===0?'empty':(!r?ev.line<4:!r.success&&ev.line>=lines.length-3)?'sleep':'awake';
   if(!line){
+   if(skills.length>1&&!ev.skill){
+    panel.classList.remove('cartSelect');
+    for(const skill of skills)panel.append(button(skill+'判定【'+difficulty+'】',()=>{ev.skill=skill;draw()}));
+    panel.append(button(story.decline,()=>resolve()));
+    return;
+   }
+   const skill=ev.skill||skills[0],dice=eventDice(skill,replay);
    const select=node('select');
-   select.setAttribute('aria-label','閃き判定を行うユニット');
+   select.setAttribute('aria-label',skill+'判定を行うユニット');
    pool.forEach((i,slot)=>{
-    const unit=templates[i],value=derive(unit).exploration?.checks['閃き'];
-    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　閃き '+value+'＋1D6',slot));
+    const unit=templates[i],value=derive(unit).exploration?.checks[skill];
+    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+'＋'+dice+'D6',slot));
    });
-   const check=button('閃き判定',()=>resolve(Number(select.value)),'primary');
+   const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;
+   const back=skills.length>1?button('戻る',()=>{delete ev.skill;draw()}):button(story.decline,()=>resolve());
    panel.classList.add('cartSelect');
-   panel.append(node('b','閃き判定　難易度【15】'),select,button('答えない',()=>resolve()),check);
+   panel.append(node('b',skill+'判定　難易度【'+difficulty+'】'+(dice===3?'　ソクラテスの無駄知識＋2D6':'')),select,back,check);
    return;
   }
   panel.classList.remove('cartSelect');
@@ -476,11 +507,63 @@ function renderWisdom(el,replay=false){
    ev.line++;
    draw();
   };
-  const speaker=last?'イベント結果':r?.report===line?'判定結果':line.startsWith('「')?'カガミ':'スヴァリン警備事務所';
+  const speaker=last?'イベント結果':r?.report===line?'判定結果':line.startsWith('「')?story.actorName:story.location;
   const text=button('',next,'alleyLine');
   text.append(node('b',speaker),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
   art.onclick=next;
  }
  draw();
+}
+
+const socratesName='ソクラテス（モヒカン）';
+const socratesFacts=[
+ ['カバの汗はピンク色らしいですよ',
+  '「カバの汗がピンクだとおおおおおお！？！？」',
+  '「血を流してるみたいでかわいそうじゃねぇかあああ！！」'],
+ ['コーヒーは左回りで混ぜると右回転より甘くなります',
+  '「なにぃいいいいい！！！じゃあ前後に混ぜるとどうなるってんだよおおおおお！！！」'],
+ ['かぐや姫が求めた火ネズミの衣はアスベストだったという説があるぞ',
+  '「火鼠の衣がアスベストだとぉおおおおお！？！？！？」',
+  '「かぐや姫を嫁に貰えちまうじゃねぇかああああ！！！！」'],
+ ['板チョコがでこぼこなのは効率よく冷やすためらしいぞ',
+  '「板チョコがまっ平じゃねぇのはそんな理由があったのかよおおおおお！！！」',
+  '「じゃあハニカム構造にしたらもっと冷えるんじゃねぇのかぁあああ！？！？」'],
+ ['バキュラは２５５回撃つと倒せるよ',
+  '「バキュラを255回撃てば倒せるのかあああああの邪魔な奴をおおおお！？！？」'],
+ ['クエン酸はアルカリ性の汚れ、重曹は酸性の汚れに効くぞ。水垢はクエン酸、重曹は油汚れだ。',
+  '「クエン酸で今日から風呂場がピカピカにできちまうじゃねぇかああああ！！！」'],
+ ['宇宙の最後はすべてブラックホールになってしまうという仮説がある',
+  '「なんだとおおおおお！？！？！？すべて吸い込まれちまうのかよ！！！！」',
+  '「じゃあ俺たちの営みはいったい何の価値があるっていうんだあああああ！！！」'],
+ ['超弦理論に基づくひもの存在を仮定すると、どうやらこの世界には、11次元が必要になる',
+  '「11次元だとぉぉおおおお！？！？！？！？」',
+  '「4次元は時間じゃねぇのかあああ！？！？11次元ってなんだああああ！！！5から11まで何が埋まるってんだああああ！！」'],
+ ['地球の生命の起源って飛来した隕石に付着してたって説があるらしいですよ、パンスペルミア説っていうんです',
+  '「俺たちは宇宙人だったっつーのか！？！？！？！？」']
+];
+function renderSocrates(el,replay=false){
+ renderSkillScene(el,replay,this,{
+  actorName:'ソクラテス',location:'路地裏',difficulty:10,
+  skills:['知識','閃き'],decline:'お前に教える事はない。',
+  intro:[
+   '道を歩いていると、奇妙なモヒカンに話しかけられた。',
+   '「俺の名はソクラテス！！！」','「全ての知識を収集している！！！」',
+   '「お前の持ちうる知識を置いていけ！！！！」',
+   'どうやら頭がおかしいらしい。','この島はこんな奴らばかりだ。'
+  ],
+  resolve(success){
+   if(!success)return {reward:'次の戦闘は全ルートで工業地帯のソクラテス（モヒカン）1体と対決。'};
+   if(!replay&&!owns('socrates'))acquireRelic('socrates');
+   return {fact:pick(socratesFacts),reward:'レリック獲得　'+relicBook.socrates.join(' ／ ')};
+  },
+  ending:r=>r.success?[...r.fact,
+   '「また賢くなっちまったぜぇええええ！！！」',
+   '「お前には俺の叡智を授けてやる！！等価交換だ！！！！！」',
+   'モヒカンは雑学を披露して去っていった。','余計な知識が増えた。'
+  ]:[
+   '「俺に与える知識がねぇだと！？ならばお前の頭蓋をかち割って脳味噌をチューチュー吸ってやる！！！」',
+   'モヒカンが襲い掛かってきた。'
+  ]
+ });
 }

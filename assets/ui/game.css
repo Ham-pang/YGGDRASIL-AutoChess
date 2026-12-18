@@ -1090,3 +1090,5 @@ body:has(dialog[open]){overflow:hidden}
 }
 @keyframes wisdomBreath{to{transform:scaleY(.96)}}
 @keyframes wisdomWake{from{transform:translateY(8%) scale(.97)}}
+.socrates .alleyArt{background:center/cover url('../images/alley.png')}
+.eventList button[data-event="socrates"]{background:linear-gradient(90deg,#120f29 15%,#36173d66),url('../images/face-punk.png') 85% 20%/150px auto no-repeat,url('../images/alley.png') center/cover}

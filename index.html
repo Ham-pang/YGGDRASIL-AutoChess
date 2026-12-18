@@ -181,6 +181,7 @@ function unitCategory(unit){return unit.category||(genericTypes.has(unit.type)?'
 const orderNames={hit:'命中',evade:'回避',attack:'攻撃',defense:'防御'};
 const orderManuals=Object.keys(orderNames).map(k=>'order_'+k);
 const relicBook={
+ socrates:['ソクラテスの無駄知識','知識・閃きの技能判定に＋2D6。'],
  cursedFace:['忌々しい顔','単体への倍差命中時、ボーナスダメージが1D6から2D6になる。'],
  ...Object.fromEntries(Object.entries(orderNames).map(([key,name])=>['order_'+key,[name+'の指示書',name+'指令の補正量が＋5から＋10になる。']])),
  hp:['マグタフ','味方がHP半分以下になった時、全回復。戦闘中1回。'],
@@ -279,7 +280,7 @@ function openPosition(side,list){
  return {x:side?11:0,y:2};
 }
 function tuneEncounter(stage,level){
- if(stage.cartAmbush){stage.terrain='factory';return stage}
+ if(stage.cartAmbush||stage.socrates){stage.terrain='factory';return stage}
  if(stage.balanceRevision===118)return stage;
  const ids=stage.ids;
  if(level===5&&ids.length===7)ids.splice(6);
@@ -330,7 +331,7 @@ function addEnemyFormation(stage,level){
   const unit=templates[i],rank=unit.range<=1?0:unit.range<=3?1:2;
   const n=ranks[rank]++;
   const x=[8,9.5,11][rank]+(n>=6?(rank===2?-.7:.7):0);
-  roster.push({...clone(unit),x,y:lanes[n%6],boss:level===10,side:1,id:nextId++});
+  roster.push({...clone(unit),name:stage.socrates?socratesName:unit.name,x,y:lanes[n%6],boss:level===10,side:1,id:nextId++});
  }
 }
 function resizeTraining(side,count){
@@ -400,15 +401,19 @@ function drawRecruit(){
  gainUnit(i);run.joined=i;run.phase='joined';run.notice='';
  showRun(true);
 }
-function availableRelics(){return Object.keys(relicBook).filter(k=>k!=='cursedFace'&&!run.relics.includes(k))}
+function availableRelics(){return Object.keys(relicBook).filter(k=>k!=='cursedFace'&&k!=='socrates'&&!run.relics.includes(k))}
 function beginRun(){
  run={phase:'starter',level:1,losses:0,owned:[],party:[],relics:[],positions:{},options:sample(pcs,3)};
  showRun();
 }
-function nextLevel(cartAmbush=false){
+function nextLevel(ambush){
  run.phase='route';run.losses=0;
  run.routes=encounterOptions(run.level);
- if(cartAmbush){
+ if(ambush==='socrates'){
+  run.routes=run.routes.map(({shape})=>({
+   shape,terrain:'factory',name:'全てを知りし者',ids:[byKey.mohawk],socrates:true
+  }));
+ }else if(ambush==='factoryCart'){
   run.routes=run.routes.map(({shape})=>({
    shape,terrain:'factory',name:'白線上のモヒカン',ids:[byKey.flamer],cartAmbush:true
   }));
@@ -590,7 +595,7 @@ function rogueMode(){
  mode='rogue';
  if(!run){try{run=JSON.parse(localStorage.getItem(runKey))}catch{}}
  if(run?.level===10){for(const stage of [...(run.routes||[]),run.stage].filter(Boolean)){if(stage.ids.includes(byKey.mom)&&stage.ids.length>6)stage.ids=stage.ids.slice(0,6);if(stage.ids.includes(byKey.ham)&&!stage.ids.includes(byKey.mom)){stage.ids=[byKey.doe];stage.name='テセウスのボス'}}}
- if(run?.level===10&&run.routes?.length&&!run.routes.some(stage=>stage.cartAmbush||stage.ids.includes(byKey.mom)))run.routes=encounterOptions(10);
+ if(run?.level===10&&run.routes?.length&&!run.routes.some(stage=>stage.cartAmbush||stage.socrates||stage.ids.includes(byKey.mom)))run.routes=encounterOptions(10);
  if(run?.phase){if(run.phase==='result'){enterRewards();return}showRun()}else beginRun();
 }
 function captureOptions(){return [...new Set(run.stage.ids.filter(i=>basics.includes(i)))]}
@@ -674,7 +679,7 @@ function showRun(animateRecruit=false,heal=null){
   const b=button('',()=>chooseRoute(j),'routeCard route');
   b.dataset.map=stage.terrain==='factory'?'factory':'roof';
   b.append(node('small','ルート '+['A','B','C'][j]+' ／ '+deploymentNames[stage.shape]),node('h2',stage.name),node('small',stage.terrain==='factory'?'工業地帯 ／ 爆発ドラム缶×2':'屋上'));
-  for(const [i,n] of countNames(stage.ids)){const row=node('div',undefined,'enemyEntry');row.append(face(i),node('span',templates[i].name),node('b','×'+n));b.append(row)}
+  for(const [i,n] of countNames(stage.ids)){const row=node('div',undefined,'enemyEntry');row.append(face(i),node('span',stage.socrates?socratesName:templates[i].name),node('b','×'+n));b.append(row)}
   const action=node('span','このステージに進む','cardAction');
   action.append(ui.icon('forward'));b.append(action);
   grid.append(b);
