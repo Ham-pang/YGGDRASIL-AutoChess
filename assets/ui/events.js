@@ -2,7 +2,8 @@
 // Registration order sets the fixed encounters until all nine gaps can be filled.
 const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent},
  {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',render:renderCartEvent},
- {id:'factoryCart',title:'恐怖！暴走人食いトロッコ！！②',render:renderCartEvent}];
+ {id:'factoryCart',title:'恐怖！暴走人食いトロッコ！！②',render:renderCartEvent},
+ {id:'districtCart',title:'恐怖！暴走人食いトロッコ！！③',render:renderCartEvent}];
 
 function advanceAfterRewards(){
  const seen=run.seenEvents??=[];
@@ -189,14 +190,16 @@ const factoryMissed=[
 
 function renderCartEvent(el,replay=false){
  const factory=this.id==='factoryCart';
- const intro=factory?factoryIntro:cartIntro;
+ const district=this.id==='districtCart';
+ const intro=district?districtIntro:factory?factoryIntro:cartIntro;
  const saved=factory?factorySaved:cartSaved;
- const missed=factory?factoryMissed:cartMissed;
+ const missed=district?districtMissed:factory?factoryMissed:cartMissed;
  const ev=replay?{line:0}:run.event;
  const scene=node('section',undefined,'alleyScene cartScene');
  scene.dataset.event=this.id;
  const art=node('div'),panel=node('div',undefined,'alleyPanel');
  art.append(node('div',undefined,'street'),node('div',undefined,'pedestrian'),node('div',undefined,'minecart'),node('div',undefined,'impactFlash'),node('h1',this.title));
+ if(district)addDistrictArt(art);
  panel.setAttribute('aria-live','polite');
  scene.append(art,panel);
  el.append(scene);
@@ -229,7 +232,11 @@ function renderCartEvent(el,replay=false){
     success=total>=10;
     report=unit.name+' の攻撃！　'+formula+' ＝ '+total+'ダメージ。トロッコ HP 10 → '+Math.max(0,10-total);
    }
-   if(success&&factory){
+   if(success&&district){
+    const owned=!replay&&run.owned.includes(byKey.hamcel);
+    reward=owned?'ハムセル・デュシャンはすでに仲間です。':'固有PC ハムセル・デュシャンが仲間になった！';
+    if(!replay&&!owned)gainUnit(byKey.hamcel);
+   }else if(success&&factory){
     reward='次のステージは全ルートでモヒカン（火炎放射器）1体と戦闘。';
    }else if(success){
     reward=unit.name+' に因子＋3D';
@@ -260,11 +267,21 @@ function renderCartEvent(el,replay=false){
   panel.classList.remove('cartSelect');
   art.onclick=null;
   const result=ev.result;
-  const lines=result?[...(result.report?[[result.report,'rush','判定結果']]:[]),
-    ...(result.success?saved:missed),[result.reward,result.success?(factory?'ambush':'stopped'):'empty','イベント結果']]:intro;
-  const [line,pose,speaker]=lines[ev.line]||[null,'rush'];
+  const direction=ev.target==='men'?'rush reverse':'rush';
+  const ending=district?'hero':factory?'ambush':'stopped';
+  const rescue=district?districtSaved[ev.target]:saved;
+  const lines=result?[...(result.report?[[result.report,direction,'判定結果']]:[]),
+    ...(result.success?rescue:missed),[result.reward,result.success?ending:'empty','イベント結果']]:intro;
+  const [line,pose,speaker]=lines[ev.line]||[null,district&&!ev.target?'split':direction];
   art.className='alleyArt '+pose;
   if(!line){
+   if(district&&!ev.target){
+    for(const [target,label] of [['girl','女の子のトロッコに対応する'],['men','おじさん3人のトロッコに対応する']]){
+     panel.append(button(label,()=>{ev.target=target;update()}));
+    }
+    panel.append(button('トロッコを見過ごす',()=>resolve('skip')));
+    return;
+   }
    if(ev.action){selectUnit();return}
    for(const [action,label] of [['block','トロッコを受け止める'],['attack','トロッコを攻撃する']]){
     panel.append(button(label,()=>{ev.action=action;update()}));
@@ -273,16 +290,91 @@ function renderCartEvent(el,replay=false){
    return;
   }
   const last=result&&ev.line===lines.length-1;
-  if(pose==='impact'||pose==='brake')sound.play('hit');
+  if(/^(impact|brake|catchCart)\b/.test(pose))sound.play('hit');
   const next=()=>{
    if(last){if(replay)openEventGuide();else finishInterlude();return}
    ev.line++;
    update();
   };
   const text=button('',next,'alleyLine');
-  text.append(node('b',speaker||(factory?'工業地帯':'街中')),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
+  text.append(node('b',speaker||(district?'ニュー・ハムセル・デュシャン地区':factory?'工業地帯':'街中')),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
   art.onclick=next;
  }
  draw();
+}
+
+const districtIntro=[
+ ['ニュー・ハムセル・デュシャン地区を歩いているとトロッコが暴走して走っているのを見かけます。','rush'],
+ cartIntro[1],
+ ['そのトロッコの前方にはなんと女の子が！！','girl'],
+ ['「きゃああああ」','girl','女の子'],
+ ['女の子は突然のトロッコにパニックになり動けません','girl'],
+ ['そして','empty'],
+ ['別の場所でもう一台のトロッコが！！！','rush reverse'],
+ [cartIntro[1][0],'rush reverse','トロッコ'],
+ ['そしてそのトロッコの先にはおじさんが！！','men one'],
+ ['2人も','men two'],
+ ['3人も','men'],
+ ['トロッコは完全に別方向に行っていてあなたの位置からでは二つ同時に対処することができない！！','split']
+];
+const heroCatch=['通りすがりの英雄がトロッコを受け止めます。','catchCart'];
+const heroStop=[
+ ['「なぁに、気にするな。弱者を守るのは英雄の仕事の内だからな」','hero','英雄'],
+ ['トロッコは英雄に受け止められ動きを止めます。','stopped']
+];
+const heroThanks=[
+ ['「おぉい、そこのお前！よくやった。誉めてやろう。英雄直々にな。」','hero','英雄'],
+ ['「俺の街の市民の命を救ったんだ。俺様直々に礼をしてやろう。」','hero','英雄']
+];
+const saveGirl=[
+ ['「きゃあああああああ！」','girl','女の子'],heroCatch,
+ ['「た、助かった…」','girl','女の子'],
+ ['「ぐおおおお！お嬢さん！俺にかまうな！逃げるんだ！！」','catchCart','英雄'],
+ ['「ありがとう…あぁ私この町に住んでいてよかった…」','girl','女の子'],
+ ...heroStop
+];
+const districtSaved={
+ girl:[
+  cartSaved[0],['「あ、え…？た、助かった？」','girl','女の子'],
+  ['しかしもう一台のトロッコはおじさんたちに突っ込む！','rush reverse'],
+  ['「う、うわあああああ！」','men','おじさん'],
+  [heroCatch[0],'catchCart reverse'],
+  ['「は、ハムセル様だ！！！」','men','おじさん２'],
+  ['「なんてことだ！俺たちをかばって！！！」','men','おじさん３'],
+  ['「ぐおおおお！市民たちよ！俺にかまうな！逃げるんだ！！」','catchCart reverse','英雄'],
+  ['「英雄！英雄！」','men','おじさん'],
+  ['「この町に住んでてよかった～！」','men','おじさん２'],
+  ...heroStop,...heroThanks
+ ],
+ men:[
+  [cartSaved[0][0],'brake reverse'],
+  ['「た、助かった！？」','men','おじさん'],
+  ['「ありがてぇ…！」','men','おじさん２'],
+  ['「死ぬかと思った。」','men','おじさん３'],
+  ['しかしもう一台のトロッコは女の子に突っ込む！','rush'],
+  ...saveGirl,...heroThanks
+ ]
+};
+const districtMissed=[
+ ...saveGirl,
+ ['しかし、おじさんたちに向かったトロッコは止まりません。','rush reverse'],
+ ['ドン！！！！！','impact men reverse'],
+ ['「ぐわあああ！」','men toss first','おじさん'],
+ ['「ぐわあああ！」','men toss second','おじさん２'],
+ ['「ぐわあああ！」','men toss third','おじさん３'],
+ ['おじさんたちはトロッコに轢かれて吹き飛ばされました。','gone reverse'],
+ cartMissed[3],
+ ['「クソォ！いくら俺様がスーパーな英雄でも救える命には限界がある。」','hero','英雄']
+];
+
+function addDistrictArt(art){
+ const crowd=node('div',undefined,'crowd');
+ for(let i=0;i<3;i++)crowd.append(node('div',undefined,'citizen'));
+ art.append(crowd,node('div',undefined,'districtHero'));
+ for(const side of ['leftLane','rightLane']){
+  const lane=node('div',undefined,'lane rush '+side);
+  lane.append(node('div',undefined,'street'),node('div',undefined,'minecart'));
+  art.append(lane);
+ }
 }

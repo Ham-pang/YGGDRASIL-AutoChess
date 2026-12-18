@@ -1043,3 +1043,38 @@ body:has(dialog[open]){overflow:hidden}
  .cartScene .ambush .pedestrian{animation:brandish .32s steps(5,end)}
  @keyframes brandish{from{transform:scale(.76) rotate(-6deg)}70%{transform:scale(1.04)}to{transform:none}}
 }
+
+/* Two runaway carts in the New Hamcel district */
+.eventList button[data-event="districtCart"]{background:linear-gradient(90deg,#10143ce6,#15143877),url('../images/cart-district.png') center/cover}
+.cartScene[data-event="districtCart"] .street{background-image:url('../images/cart-district.png')}
+.cartScene .reverse>.street,.cartScene .reverse>.minecart,.leftLane{scale:-1 1}
+.cartScene .lane{display:none;position:absolute;inset:0;overflow:hidden}
+.split .lane{display:block}
+.split .leftLane{clip-path:polygon(40% 0,100% 0,100% 100%,60% 100%)}
+.split .rightLane{clip-path:polygon(60% 0,100% 0,100% 100%,40% 100%)}
+.split .lane .minecart{left:75%;height:min(76%,44cqw)}
+.split::after{content:"";position:absolute;inset:0;background:#fff7c8;clip-path:polygon(59.6% 0,60.4% 0,40.4% 100%,39.6% 100%)}
+.cartScene .girl .pedestrian{display:block;background-image:url('../images/cart-girl.png')}
+.districtHero{display:none;position:absolute;bottom:0;left:50%;translate:-50% 0;height:86%;aspect-ratio:1;background:url('../images/cart-hero.png') center bottom/contain no-repeat}
+:is(.hero,.catchCart) .districtHero{display:block}
+.catchCart .districtHero{left:68%;scale:-1 1;height:min(84%,60cqw)}
+.catchCart .minecart{display:block;left:32%;height:min(78%,54cqw);animation:stopCart .55s ease-out}
+.catchCart.reverse .districtHero{left:32%;scale:1}
+.catchCart.reverse .minecart{left:68%}
+.crowd{display:none;position:absolute;inset:auto 0 0;justify-content:center;height:min(78%,52cqw)}
+.men .crowd{display:flex}
+.citizen{position:relative;aspect-ratio:1;height:100%;margin:0 -14cqh;background:url('../images/cart-man.png') center bottom/contain no-repeat}
+.citizen::after{content:"";position:absolute;inset:0;background:inherit;clip-path:polygon(0 42%,39% 42%,39% 51%,50% 68%,61% 51%,61% 42%,100% 42%,100% 100%,0 100%)}
+.citizen:nth-child(2)::after{filter:hue-rotate(85deg)}
+.citizen:nth-child(3)::after{filter:hue-rotate(195deg)}
+.one .citizen:not(:first-child),.two .citizen:last-child{display:none}
+.men.impact .pedestrian{display:none}
+.men.impact .minecart{left:69%;z-index:1}
+.men.impact .impactFlash{z-index:2}
+.first .citizen:first-child,.second .citizen:nth-child(2),.third .citizen:last-child{animation:cartToss .8s ease-out forwards}
+.second .citizen:first-child,.third .citizen:not(:last-child){visibility:hidden}
+@keyframes cartToss{to{transform:translate(-60%,-125%) rotate(-250deg) scale(.3);opacity:0}}
+@media(max-aspect-ratio:1/1){
+ .citizen{margin:0 -10cqw}
+ .cartScene[data-event="districtCart"] .alleyPanel button:not(.alleyLine){font-size:14px}
+}
