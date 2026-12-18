@@ -1047,7 +1047,8 @@ body:has(dialog[open]){overflow:hidden}
 /* Two runaway carts in the New Hamcel district */
 .eventList button[data-event="districtCart"]{background:linear-gradient(90deg,#10143ce6,#15143877),url('../images/cart-district.png') center/cover}
 .cartScene[data-event="districtCart"] .street{background-image:url('../images/cart-district.png')}
-.cartScene .reverse>.street,.cartScene .reverse>.minecart,.leftLane{scale:-1 1}
+.cartScene .reverse>.street{animation-direction:reverse}
+.cartScene .reverse>.minecart,.leftLane{scale:-1 1}
 .cartScene .lane{display:none;position:absolute;inset:0;overflow:hidden}
 .split .lane{display:block}
 .split .leftLane{clip-path:polygon(40% 0,100% 0,100% 100%,60% 100%)}
