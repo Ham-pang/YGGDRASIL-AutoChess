@@ -379,3 +379,14 @@ function addDistrictArt(art){
   art.append(lane);
  }
 }
+
+// Call once on committing an event check, never when rendering choices.
+function rollEventSkill(slot,skill){
+ const unit=templates[run.owned[slot]];
+ const value=derive(unit).exploration?.checks[skill];
+ if(!Number.isFinite(value))return null;
+ const boost=unit.type==='kagami'&&['力技','俊敏'].includes(skill)&&nextDeployment(slot).pp>=5;
+ if(boost)unitCondition(slot).ppMissing+=5;
+ const roll=die();
+ return {value,bonus:boost?12:0,roll,total:value+(boost?12:0)+roll};
+}
