@@ -1,7 +1,8 @@
 'use strict';
 // Registration order sets the fixed encounters until all nine gaps can be filled.
 const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent},
- {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',render:renderCartEvent}];
+ {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',render:renderCartEvent},
+ {id:'factoryCart',title:'恐怖！暴走人食いトロッコ！！②',render:renderCartEvent}];
 
 function advanceAfterRewards(){
  const seen=run.seenEvents??=[];
@@ -17,9 +18,10 @@ function advanceAfterRewards(){
 }
 
 function finishInterlude(){
+ const ambush=run.event?.id==='factoryCart'&&run.event.result?.success;
  delete run.event;
  run.level++;
- nextLevel();
+ nextLevel(ambush);
 }
 
 const faceDialogue=[
@@ -158,9 +160,41 @@ const cartMissed=[
  ['トロッコは走り去っていきました。','empty']
 ];
 
+const factoryIntro=[
+ ['工業地帯を歩いているとトロッコが暴走して走っているのを見かけます。','rush'],
+ cartIntro[1],cartIntro[2],
+ ['「うおおおおお！！！トロッコが迫ってきている！！！」','surprise','モヒカン'],
+ ['「俺は今白線の上の安全地帯だけを歩いていてそこ以外はマグマって設定なんだ！！！」','walk','モヒカン'],
+ ['「このままじゃ避けれねぇ～～～！！！」','walk','モヒカン'],
+ ['「俺は一度決めたルールを破ることができねぇんだ！！！！」','walk','モヒカン'],
+ ['「負けを認めたくねぇ～～～～～！！！！」','walk','モヒカン'],
+ ['「ちくしょおおおお！！！！」','surprise','モヒカン'],
+ cartIntro[1]
+];
+const factorySaved=[
+ cartSaved[0],
+ ['「あ！！！！！」','surprise','モヒカン'],
+ ['「よくも俺を助けてくれやがったな！！！！」','surprise','モヒカン'],
+ ['「ありがとう！！！！！！！」','thanks','モヒカン'],
+ ['「俺は白線の上にいたから無事だったぜ！！！！！」','thanks','モヒカン'],
+ ['「よし！！！金目の物を置いていけ！！！！」','ambush','モヒカン'],
+ ['モヒカンは火炎放射器を取り出し襲い掛かってきた。','ambush']
+];
+const factoryMissed=[
+ cartMissed[0],
+ ['「うわらば！！！！！！」','fly','モヒカン'],
+ ['モヒカンはトロッコに轢かれて吹き飛ばされました。','gone'],
+ cartMissed[3]
+];
+
 function renderCartEvent(el,replay=false){
+ const factory=this.id==='factoryCart';
+ const intro=factory?factoryIntro:cartIntro;
+ const saved=factory?factorySaved:cartSaved;
+ const missed=factory?factoryMissed:cartMissed;
  const ev=replay?{line:0}:run.event;
  const scene=node('section',undefined,'alleyScene cartScene');
+ scene.dataset.event=this.id;
  const art=node('div'),panel=node('div',undefined,'alleyPanel');
  art.append(node('div',undefined,'street'),node('div',undefined,'pedestrian'),node('div',undefined,'minecart'),node('div',undefined,'impactFlash'),node('h1',this.title));
  panel.setAttribute('aria-live','polite');
@@ -195,7 +229,9 @@ function renderCartEvent(el,replay=false){
     success=total>=10;
     report=unit.name+' の攻撃！　'+formula+' ＝ '+total+'ダメージ。トロッコ HP 10 → '+Math.max(0,10-total);
    }
-   if(success){
+   if(success&&factory){
+    reward='次のステージは全ルートでモヒカン（火炎放射器）1体と戦闘。';
+   }else if(success){
     reward=unit.name+' に因子＋3D';
     if(!replay)unitCondition(slot).factor+=3;
    }
@@ -225,7 +261,7 @@ function renderCartEvent(el,replay=false){
   art.onclick=null;
   const result=ev.result;
   const lines=result?[...(result.report?[[result.report,'rush','判定結果']]:[]),
-    ...(result.success?cartSaved:cartMissed),[result.reward,result.success?'stopped':'empty','イベント結果']]:cartIntro;
+    ...(result.success?saved:missed),[result.reward,result.success?(factory?'ambush':'stopped'):'empty','イベント結果']]:intro;
   const [line,pose,speaker]=lines[ev.line]||[null,'rush'];
   art.className='alleyArt '+pose;
   if(!line){
@@ -244,7 +280,7 @@ function renderCartEvent(el,replay=false){
    update();
   };
   const text=button('',next,'alleyLine');
-  text.append(node('b',speaker||'街中'),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
+  text.append(node('b',speaker||(factory?'工業地帯':'街中')),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
   art.onclick=next;
  }

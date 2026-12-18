@@ -1032,3 +1032,13 @@ body:has(dialog[open]){overflow:hidden}
 @media(prefers-reduced-motion:reduce){
  .cartScene *,.cartScene ::before,.cartScene ::after{animation:none!important}
 }
+
+.eventList button[data-event="factoryCart"]{background:linear-gradient(90deg,#190f20 5%,#38131d88),url('../images/cart-factory.png') center 60%/cover}
+.cartScene[data-event="factoryCart"] .street{background-image:url('../images/cart-factory.png')}
+.cartScene[data-event="factoryCart"] .pedestrian{background-image:url('../images/cart-flamer.png');background-position:center bottom}
+.cartScene .ambush .pedestrian{display:block;background-image:url('../images/sprites/flame.webp');background-size:400% 300%;background-position:66.6667% 50%;transform:scaleX(-1);height:96%}
+.cartScene[data-event="factoryCart"] .ambush .pedestrian{background-image:url('../images/sprites/flame.webp');background-position:66.6667% 50%}
+@media(prefers-reduced-motion:no-preference){
+ .cartScene .ambush .pedestrian{animation:brandish .48s steps(1,end) forwards}
+ @keyframes brandish{0%{background-position:0 50%}25%{background-position:33.3333% 50%}50%{background-position:66.6667% 50%}}
+}

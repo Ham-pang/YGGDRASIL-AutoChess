@@ -263,7 +263,7 @@ function openPosition(side,list){
  return {x:side?11:0,y:2};
 }
 function tuneEncounter(stage,level){
- if(stage.balanceRevision===118)return stage;
+ if(stage.cartAmbush||stage.balanceRevision===118)return stage;
  const ids=stage.ids;
  if(level===5&&ids.length===7)ids.splice(6);
  if(level===6&&ids.length===10){
@@ -388,8 +388,15 @@ function beginRun(){
  run={phase:'starter',level:1,losses:0,owned:[],party:[],relics:[],positions:{},options:sample(pcs,3)};
  showRun();
 }
-function nextLevel(){
- run.phase='route';run.losses=0;run.routes=encounterOptions(run.level);showRun();
+function nextLevel(cartAmbush=false){
+ run.phase='route';run.losses=0;
+ run.routes=encounterOptions(run.level);
+ if(cartAmbush){
+  run.routes=run.routes.map(({shape,terrain})=>({
+   shape,terrain,name:'白線上のモヒカン',ids:[byKey.flamer],cartAmbush:true
+  }));
+ }
+ showRun();
 }
 function chooseRoute(index){
  run.stage=run.routes[index];run.phase='prep';run.notice='';showRun();
@@ -566,7 +573,7 @@ function rogueMode(){
  mode='rogue';
  if(!run){try{run=JSON.parse(localStorage.getItem(runKey))}catch{}}
  if(run?.level===10){for(const stage of [...(run.routes||[]),run.stage].filter(Boolean)){if(stage.ids.includes(byKey.mom)&&stage.ids.length>6)stage.ids=stage.ids.slice(0,6);if(stage.ids.includes(byKey.ham)&&!stage.ids.includes(byKey.mom)){stage.ids=[byKey.doe];stage.name='テセウスのボス'}}}
- if(run?.level===10&&run.routes?.length&&!run.routes.some(stage=>stage.ids.includes(byKey.mom)))run.routes=encounterOptions(10);
+ if(run?.level===10&&run.routes?.length&&!run.routes.some(stage=>stage.cartAmbush||stage.ids.includes(byKey.mom)))run.routes=encounterOptions(10);
  if(run?.phase){if(run.phase==='result'){enterRewards();return}showRun()}else beginRun();
 }
 function captureOptions(){return [...new Set(run.stage.ids.filter(i=>basics.includes(i)))]}
