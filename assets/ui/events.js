@@ -3,9 +3,10 @@
 const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent},
  {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',impactDice:3,cartHP:10,render:renderCartEvent},
  {id:'factoryCart',after:'cart',title:'恐怖！暴走人食いトロッコ！！②',impactDice:4,cartHP:15,render:renderCartEvent},
- {id:'districtCart',after:'factoryCart',title:'恐怖！暴走人食いトロッコ！！③',impactDice:5,cartHP:20,render:renderCartEvent},
+ {id:'districtCart',after:'factoryCart',title:'恐怖！暴走人食いトロッコ！！③',canStart:()=>!run.owned.includes(byKey.hamcel),impactDice:5,cartHP:20,render:renderCartEvent},
  {id:'wisdom',title:'知恵の試練',canStart:()=>!run.owned.includes(byKey.kagami),render:renderWisdom},
- {id:'socrates',title:'全てを知りし者',render:renderSocrates}];
+ {id:'socrates',title:'全てを知りし者',render:renderSocrates},
+ {id:'eggChicken',title:'卵が先か鶏が先か',render:renderEggChicken}];
 
 function advanceAfterRewards(){
  const seen=run.seenEvents??=[];
@@ -194,6 +195,8 @@ const factoryMissed=[
 ];
 
 function renderCartEvent(el,replay=false){
+ // A saved result may itself have just recruited Hamcel. Let that ending play out.
+ if(!replay&&this.canStart&&!run.event.result&&!this.canStart())return finishInterlude();
  const {impactDice,cartHP}=this;
  const factory=this.id==='factoryCart';
  const district=this.id==='districtCart';
@@ -445,6 +448,110 @@ function renderWisdom(el,replay=false){
    return {reward:owned?'カガミ・カスレフティスはすでに仲間です。':'カガミ・カスレフティスが仲間になった！'};
   }
  });
+}
+
+// The two characters overlap. Keep their contact point and shared baseline in one sprite.
+function debatePair(){
+ const pair=node('div',undefined,'debatePair');
+ pair.setAttribute('role','img');
+ pair.setAttribute('aria-label','卵を持つエッグラとニワトリを抱えたチキーラが額を突き合わせている');
+ const sheet=new Image();
+ sheet.onload=()=>{
+  const strip=node('canvas');
+  const width=209,height=206,scale=3;
+  strip.width=width*4;strip.height=height;
+  const ctx=strip.getContext('2d');
+  ctx.imageSmoothingEnabled=false;
+  // Source x/y and vertical padding in game pixels, measured from the front boot.
+  const frames=[[0,0,0],[627,0,0],[0,620,4],[627,620,2]];
+  frames.forEach(([x,y,pad],i)=>{
+   const h=height-pad;
+   ctx.drawImage(sheet,x,y,width*scale,h*scale,i*width,pad,width,h);
+  });
+  pair.replaceChildren(strip);
+ };
+ sheet.src='assets/images/sprites/egg-debate.png';
+ return pair;
+}
+
+function renderEggChicken(el,replay=false){
+ const intro=[
+  ['市街地','あなたたちは２人の男が言い争いをしているところに出くわした。'],
+  ['デブ','「タマゴはえらいっ！　誰がなんと言おうと　タマゴのほうがえらいっ！」'],
+  ['モヒカン','「いーや、ニワトリのほうがだんぜんえらいっ！」'],
+  ['デブ','「タマゴの美しさ愛らしさ……あのツルツルの美学がおまえにはわからんのかっ!?」'],
+  ['モヒカン','チキーラ「いーや！　なんと言われようと、タマゴはしょせんニワトリにはかなわんぞっ。ニワトリがいなければ、タマゴは生まれんのだからな！」'],
+  ['デブ','「アホかお前は!?　ニワトリこそタマゴから生まれるにきまっとるぞ！」'],
+  ['デブ','「……ん？」'],
+  ['モヒカン','「んん？」'],
+  ['デブ','「おお！　ちょうどいい所に来た！」'],
+  ['デブ','「おまえら！　タマゴとニワトリ、どっちが好きだ？」'],
+  ['デブ','「いーや、タマゴに決まっとる！」'],
+  ['モヒカン','「ニワトリだろ？」']
+ ];
+ const replies={
+  birth:[
+   ['モヒカン','「なにぃ!?」'],
+   ['デブ','「わははっ。そら見た事か！　タマゴの方が偉大なのだ！」'],
+   ['モヒカン','「ムキーーッ！」'],
+   ['デブ','「見所のある連中だ、貴様にはこいつをやろう！　ほれっ」']
+  ],
+  creation:[
+   ['デブ','「なにぃ!?」'],
+   ['モヒカン','「ワハハハハッ！　聞いたかエッグラ！　こいつはニワトリだぞっ」'],
+   ['デブ','「ぐぬぬぬぬ……」'],
+   ['モヒカン','「なかなか話のわかるヤツだ、よし！　貴様にはこいつをやろう！」']
+  ]
+ };
+ const ending=[
+  ['市街地','二人の言い争いは続いた。あなたたちには見向きもしない。'],
+  ['市街地','その場を後にすることにした……。']
+ ];
+ const ev=replay?{line:0}:run.event;
+ const scene=node('section',undefined,'alleyScene eggDebate');
+ const art=node('div',undefined,'alleyArt'),panel=node('div',undefined,'alleyPanel');
+ panel.setAttribute('aria-live','polite');
+ art.append(debatePair(),node('h1',this.title));
+ scene.append(art,panel);
+ el.append(scene);
+ function draw(){
+  const key=ev.choice;
+  const lines=key?[...replies[key],['レリック獲得',relicBook[key].join('　／　')],...ending]:intro;
+  const gift=key&&ev.line===replies[key].length;
+  if(gift&&!ev.result){
+   ev.result={relic:key};
+   if(!replay&&!owns(key))acquireRelic(key);
+   sound.play('reward');
+  }
+  if(!replay)storeRun();
+  panel.replaceChildren();
+  art.onclick=null;
+  const [speaker,line]=lines[ev.line]||[];
+  scene.dataset.speaker=speaker||'';
+  if(!line){
+   for(const [choice,label] of [['birth','タマゴの方が好き'],['creation','ニワトリの方が好き']]){
+    const answer=button(label,()=>{
+     if(ev.choice)return;
+     ev.choice=choice;ev.line=0;draw();
+    },'debateChoice');
+    answer.dataset.choice=choice;
+    panel.append(answer);
+   }
+   return;
+  }
+  const last=key&&ev.line===lines.length-1;
+  function next(){
+   if(last)return replay?openEventGuide():finishInterlude();
+   ev.line++;draw();
+  }
+  const text=button('',next,'alleyLine');
+  const title=node('b',speaker);
+  if(gift)title.prepend(ui.icon('relic'));
+  text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
+  panel.append(text);
+  art.onclick=next;
+ }
+ draw();
 }
 
 function renderSkillScene(el,replay,event,story){
