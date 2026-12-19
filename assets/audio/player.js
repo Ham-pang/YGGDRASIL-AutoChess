@@ -1,8 +1,16 @@
 'use strict';
 
 function createGameAudio($) {
-  const musicScenes = new Set(['title', 'prep', 'battle']);
-  const cues = new Set(['start', 'win', 'lose', 'draw', 'reward', 'clear', 'uiTap', 'uiConfirm']);
+  // 各 Ogg の LOOPSTART / LOOPEND は 44.1 kHz のサンプル位置。イントロは初回だけ流す。
+  const tracks = {
+    title:  {file: 'title.wav'},
+    prep:   {file: 'MusMus-BGM-172.oga', start: 447637 / 44100, end: 5258744 / 44100},
+    battle: {file: 'MusMus-BGM-184.oga', start: 873240 / 44100, end: 17278435 / 44100},
+    boss:   {file: 'MusMus-BGM-196.oga', start: 3075985 / 44100, end: 8720771 / 44100},
+    clear:  {file: 'MusMus-JGL-025.mp3', jingle: true},
+    lost:   {file: 'MusMus-JGL-024.mp3', jingle: true}
+  };
+  const cues = new Set(['start', 'win', 'lose', 'draw', 'reward', 'uiTap', 'uiConfirm']);
   const effects = new Set([
     'diamond', 'pistol', 'shot', 'support', 'robotShot', 'smg', 'kirin', 'tiger',
     'hammer', 'victoria', 'momHammer', 'rod', 'counterRod', 'nightstick', 'bokken',
@@ -21,13 +29,13 @@ function createGameAudio($) {
   } catch {}
 
   const buffers = new Map(), players = new Set(), buses = {};
-  let context, unlocked = false, scene = 'title', stopMusic;
+  let context, unlocked = false, scene = 'title', currentTrack, paused = false;
   const volume = key => levels.mute ? 0 : levels[key] / 100;
   function update(save = false) {
     for (const key of ['music', 'fx']) {
       if (context) buses[key].gain.setTargetAtTime(volume(key), context.currentTime, .015);
     }
-    for (const audio of players) audio.volume = volume(audio.loop ? 'music' : 'fx');
+    if (!context) for (const {audio} of players) audio.volume = volume(audio.loop ? 'music' : 'fx');
     if (save) {
       try { localStorage.setItem('ygg.audio', JSON.stringify(levels)); } catch {}
     }
@@ -40,21 +48,48 @@ function createGameAudio($) {
   $('soundMute').checked = levels.mute;
   $('soundMute').onchange = () => { levels.mute = $('soundMute').checked; update(true); };
 
-  // ブラウザーで直接開いた file: の WAV は fetch を使わず再生する。
-  function playMedia(url, loop) {
+  // 長い曲は全編をメモリに展開せずに再生する。file: では効果音も同じ経路を使う。
+  function playMedia(url, track) {
     const audio = new Audio(url);
-    audio.loop = loop;
-    audio.volume = volume(loop ? 'music' : 'fx');
-    players.add(audio);
-    const release = () => players.delete(audio);
-    audio.onended = audio.onerror = release;
-    audio.play().catch(release);
-    return () => { audio.pause(); release(); };
+    audio.loop = !!track && !track.jingle;
+    const bus = audio.loop ? 'music' : 'fx';
+    const source = context?.createMediaElementSource(audio);
+    if (source) source.connect(buses[bus]);
+    else audio.volume = volume(bus);
+
+    let timer;
+    function scheduleLoop() {
+      clearTimeout(timer);
+      if (audio.paused || audio.seeking || !players.has(player)) return;
+      const remaining = track.end - audio.currentTime;
+      if (remaining <= .005) audio.currentTime = track.start;
+      else timer = setTimeout(scheduleLoop, remaining * 1000);
+    }
+    if (track?.end) {
+      audio.onplaying = audio.onseeked = scheduleLoop;
+      audio.onpause = () => clearTimeout(timer);
+    }
+    function stop() {
+      if (!players.delete(player)) return;
+      clearTimeout(timer);
+      audio.pause();
+      source?.disconnect();
+      if (currentTrack === player) currentTrack = null;
+    }
+    function play() {
+      if (document.hidden) return;
+      audio.play().catch(error => { if (error.name !== 'AbortError') stop(); });
+    }
+    const player = {audio, play, stop};
+    players.add(player);
+    audio.onended = audio.onerror = stop;
+    play();
+    return player;
   }
 
-  function playFile(key, loop = false) {
-    const url = 'assets/audio/' + (loop ? 'bgm/' : 'se/') + key + '.wav';
-    if (!context) return playMedia(url, loop);
+  function playEffect(key) {
+    const url = 'assets/audio/se/' + key + '.wav';
+    if (!context) return playMedia(url);
 
     // 同じ効果音を重ねて鳴らせるよう、デコード結果だけを共有する。
     if (!buffers.has(url)) {
@@ -64,25 +99,24 @@ function createGameAudio($) {
       }).then(bytes => context.decodeAudioData(bytes));
       buffers.set(url, data);
     }
-    let source, stopped = false;
     buffers.get(url).then(buffer => {
-      if (stopped || (!loop && (document.hidden || !volume('fx')))) return;
-      source = context.createBufferSource();
+      if (document.hidden || !volume('fx')) return;
+      const source = context.createBufferSource();
       source.buffer = buffer;
-      source.loop = loop;
-      source.connect(loop ? buses.music : buses.fx);
+      source.connect(buses.fx);
       source.onended = () => source.disconnect();
       source.start();
     }).catch(error => {
       buffers.delete(url);
       console.warn('音声を再生できません', url, error);
     });
-    return () => { stopped = true; source?.stop(); };
   }
 
   function changeMusic() {
-    stopMusic?.();
-    stopMusic = unlocked && musicScenes.has(scene) ? playFile(scene, true) : null;
+    currentTrack?.stop();
+    paused = false;
+    const track = tracks[scene];
+    if (unlocked && track) currentTrack = playMedia('assets/audio/bgm/' + track.file, track);
   }
   function unlock() {
     if (document.hidden) return;
@@ -112,10 +146,10 @@ function createGameAudio($) {
     if (!unlocked) return;
     if (document.hidden) {
       context?.suspend().catch(() => {});
-      for (const audio of players) audio.pause();
+      for (const {audio} of players) audio.pause();
     } else {
       unlock();
-      for (const audio of players) audio.play().catch(() => players.delete(audio));
+      for (const player of players) if (!paused || player !== currentTrack) player.play();
     }
   });
 
@@ -128,16 +162,21 @@ function createGameAudio($) {
         changeMusic();
       }
     },
+    pause(value) {
+      paused = value;
+      if (paused) currentTrack?.audio.pause();
+      else currentTrack?.play();
+    },
     play(key) {
       if (!unlocked || document.hidden || !volume('fx')) return;
-      if (cues.has(key)) { playFile(key); return; }
+      if (cues.has(key)) { playEffect(key); return; }
       const now = performance.now();
       if (now - (recent.get(key) ?? -2000) < 100) return;
       if (now - windowStart > 95) { windowStart = now; voices = 0; }
       if (voices >= 3) return;
       voices++;
       recent.set(key, now);
-      playFile(effects.has(key) ? key : 'hit');
+      playEffect(effects.has(key) ? key : 'hit');
     }
   };
 }

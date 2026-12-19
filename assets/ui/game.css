@@ -498,7 +498,7 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 
 /* Battle controls */
 #battleMain{--gap:clamp(12px,1.1vw,21px);max-width:1850px;margin:auto;padding:var(--gap) clamp(15px,2vw,42px) 36px;animation:rise .26s steps(6,end)}
-.missionStrip,.toolbar,.playback,.fileActions,#orders,#trainingStage{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.missionStrip,.toolbar,.playback,.fileActions,#trainingStage{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .missionStrip:has(#runBrief:not([hidden])){justify-content:space-between;margin-bottom:11px}
 #runBrief{font-weight:800;letter-spacing:.05em;color:var(--gold)}
 #runStatus{margin:0;font-size:13px}
@@ -554,14 +554,6 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 #outcome::before,#outcome::after{content:"";position:absolute;top:33%;width:100%;height:3px;background:var(--gold);box-shadow:0 3px var(--ink)}
 #outcome::after{top:calc(67% - 3px)}
 @keyframes outcome{from{transform:scale(1.18);opacity:0;letter-spacing:.3em}to{transform:scale(1);opacity:1;letter-spacing:.08em}}
-#orderCost i{width:14px;height:18px;border:2px solid #5775a0;background:#142443;box-shadow:0 2px var(--ink)}
-#orderCost .charged{border-color:#ffdc75;background:#ffa443;box-shadow:inset 0 4px #fff4a3,inset 0 -3px #cf632c,0 2px var(--ink)}
-#orders button .icon{width:16px;height:16px}
-#orders{gap:7px;margin-left:auto}
-#orderCost{display:inline-flex;align-items:center;gap:3px;margin-right:6px}
-#orderCost::before{content:"指令";font-size:14px;margin-right:6px;color:var(--muted)}
-#orders button{flex:1;min-width:120px;min-height:43px;white-space:nowrap;padding:8px 6px 10px;gap:4px;letter-spacing:0;font-size:14px}
-#orders .activeOrder{--frame:#86ffbd;--lip:#caffe2;--edge-dark:#21816c;color:#caffe2;--metal:linear-gradient(#26685e 50%,#145055 50%);opacity:1;filter:none}
 .sizeHint{margin:16px 0 10px;color:var(--muted)}
 .teams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap)}
 .teamBox{--team:var(--blue)}
@@ -594,6 +586,50 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 #log div{padding:3px;border-top:1px solid #263646}
 #log div:first-child{border:0}
 
+
+/* Reward preview and the battle roster */
+.recruitNote{display:flex;align-items:center;gap:12px;padding:12px 16px;color:#c2f6ff;background:#102b48;border-left:4px solid var(--blue);line-height:1.6}
+.recruitNote .icon{width:26px;height:26px}
+.reward .recruitTag{margin-block:auto 14px;color:#91ffce;font-size:15px}
+.reward .recruitTag+.cardAction{margin-top:0}
+.unitStrip{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:var(--ink);border-top:3px solid var(--ink)}
+.unitStrip>div{display:flex;flex-wrap:wrap;gap:3px;min-width:0;padding:6px 7px;align-content:flex-start}
+#blueIcons{background:linear-gradient(90deg,#17466c,#0e203e);border-top:2px solid #399ec5}
+#redIcons{background:linear-gradient(90deg,#201c3c,#562743);border-top:2px solid #c85a7a;justify-content:flex-end}
+.unitStrip .unitIcon{
+ width:clamp(48px,4vw,62px);height:clamp(54px,4.4vw,68px);padding:4px 4px 9px;
+ --metal:linear-gradient(#1b3961 50%,#112648 50%);--edge-dark:#204173;--lip:#6ca8d0
+}
+#redIcons .unitIcon{--metal:linear-gradient(#633451 50%,#371d39 50%);--frame:#b06782;--edge-dark:#74364f;--lip:#ef93a9}
+.unitIcon img{height:100%;width:100%;object-fit:contain}
+.unitIcon .icon{position:absolute;right:3px;top:3px;background-color:#06132c;box-shadow:0 0 0 1px #050d1d;width:16px;height:16px}
+.iconHP{position:absolute;height:4px;left:6px;right:6px;bottom:6px;background:linear-gradient(to right,#72f3bd var(--hp),#09132c var(--hp));box-shadow:0 0 0 1px var(--ink)}
+.unitIcon.down img,.unitIcon.down .icon{filter:grayscale(1) brightness(.58)}
+.unitIcon.down .iconHP{background:#ed7788}
+.unitStrip .unitIcon[aria-pressed=true]{background:var(--gold)}
+.unitStrip .unitIcon[aria-pressed=true]::before{box-shadow:inset 0 0 0 2px #ffd767}
+#tactics{padding:10px 12px;background:#0a1732;border-bottom:2px solid var(--line)}
+#tactics h3{display:flex;gap:7px;align-items:center;font-size:15px;color:var(--gold)}
+#contactState{margin-left:auto;color:#ffb182;font-size:13px}
+#unitTitle:not([data-contact=""])::after{content:attr(data-contact);display:block;color:#ffb182;font-size:13px}
+#unitPanel #unitTitle{flex-wrap:wrap}
+#unitPanel #unitTitle::after{flex-basis:100%}
+#tacticOptions{margin:7px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#tacticOptions button{white-space:nowrap;padding:6px 3px 9px;gap:4px;font-size:clamp(12px,1vw,15px);letter-spacing:0}
+#tacticOptions .icon{width:16px;height:16px}
+#tacticOptions [aria-pressed=true]{
+ --frame:#ffcb57;--lip:#fff7bf;--edge-dark:#cb7834;--base:#88441c;
+ --metal:linear-gradient(#ffe89b 50%,#ffc456 50%);color:#291932;text-shadow:0 1px #ffefbc
+}
+#tacticHelp{font-size:13px;color:#d6e4ff;line-height:1.5}
+@media(max-width:1020px){#tacticOptions button{font-size:14px;min-height:45px}}
+@media(max-width:740px){
+ .unitStrip>div{padding:4px;gap:2px}
+ .unitStrip .unitIcon{width:clamp(39px,10.3vw,48px);height:48px}
+ .unitIcon .icon{width:13px;height:13px}
+ .recruitNote{padding:8px 10px;font-size:14px;gap:7px}
+}
+@media(max-width:360px){#tacticOptions button{font-size:12px}}
 
 /* Unit dossier */
 .inspector{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto;scrollbar-width:thin;padding:0}
@@ -708,7 +744,6 @@ body:has(dialog[open]){overflow:hidden}
  .stat small{font-size:12px;gap:2px}
  #editor{padding:12px}
  .missionStrip{font-size:13px}
- #orders button{min-width:106px;font-size:13px}
  #runStatus{padding:9px 10px}
  .stageHead{gap:14px}
 }
@@ -728,8 +763,6 @@ body:has(dialog[open]){overflow:hidden}
  .playback{gap:6px}
  .playback button{font-size:13px}
  #start,#pause{min-width:100px;font-size:14px}
- #orders{order:2;width:100%}
- #orders button{min-height:39px}
  .unitChoice .cardArt{height:176px}
  .unitChoice>strong,.unitChoice>small,.cardStats,.routeCard>*{margin-inline:15px}
  .routeCard .cardAction{margin-inline:0}
@@ -851,12 +884,6 @@ body:has(dialog[open]){overflow:hidden}
  #terrainLabel{font-size:10px;letter-spacing:.045em;text-align:center;white-space:normal}
  .under{padding:8px}
  #fieldHint,.sizeHint{font-size:12px;line-height:1.55}
- #orders{gap:5px}
- #orderCost{width:100%;font-size:14px}
- #orders button{min-width:0;flex-direction:column;gap:2px;padding:7px 2px 9px;font-size:12px;white-space:normal}
- #orderCost i{width:12px;height:14px}
- #orders button .icon{width:20px;height:20px}
- #orders .activeOrder{font-size:11px}
  #editor p,.guideDetail p,.actionItem div{font-size:14px}
  .stat small .icon{width:14px;height:14px}
  .teamBox .row select{flex:1 1 100px;width:0}
@@ -890,7 +917,6 @@ body:has(dialog[open]){overflow:hidden}
  .stat{font-size:13px}
  .stat small .icon{display:none}
  .stat small{font-size:12px}
- #orders .activeOrder{font-size:10px}
  .collectionTools{gap:4px;font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){

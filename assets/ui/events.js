@@ -4,15 +4,16 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
  {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',impactDice:3,cartHP:10,render:renderCartEvent},
  {id:'factoryCart',after:'cart',title:'恐怖！暴走人食いトロッコ！！②',impactDice:4,cartHP:15,render:renderCartEvent},
  {id:'districtCart',after:'factoryCart',title:'恐怖！暴走人食いトロッコ！！③',impactDice:5,cartHP:20,render:renderCartEvent},
- {id:'wisdom',title:'知恵の試練',render:renderWisdom},
+ {id:'wisdom',title:'知恵の試練',canStart:()=>!run.owned.includes(byKey.kagami),render:renderWisdom},
  {id:'socrates',title:'全てを知りし者',render:renderSocrates}];
 
 function advanceAfterRewards(){
  const seen=run.seenEvents??=[];
+ const eligible=e=>!seen.includes(e.id)&&(!e.canStart||e.canStart());
  const event=journeyEvents.length>=9
-  ? pick(journeyEvents.filter(e=>!seen.includes(e.id)&&(!e.after||seen.includes(e.after))))
-  : journeyEvents[run.level-1];
- if(event&&!seen.includes(event.id)){
+  ? pick(journeyEvents.filter(e=>eligible(e)&&(!e.after||seen.includes(e.after))))
+  : journeyEvents.slice(run.level-1,run.level).find(eligible);
+ if(event){
   seen.push(event.id);
   run.event={id:event.id,block:0,line:0};
   run.phase='event';
@@ -413,6 +414,8 @@ function rollEventSkill(slot,skill,previewUnit=null){
  return {value,bonus,roll:rolled,total:value+bonus+rolled,dice,detail:parts.join('、')};
 }
 function renderWisdom(el,replay=false){
+ // An old save may predate the entry check. Preserve the ending if this trial just recruited Kagami.
+ if(!replay&&!run.event.result&&!this.canStart())return finishInterlude();
  const intro=[
   'スヴァリンの事務所に訪れると誰もいない。',
   'いや、大きな猫のような生物が寝ている。',
