@@ -2,13 +2,14 @@
 
 function createGameAudio($) {
   // 各 Ogg の LOOPSTART / LOOPEND は 44.1 kHz のサンプル位置。イントロは初回だけ流す。
+  // Per-track trims in dB. Level-match the three stages, then leave jingles 3 dB below them.
   const tracks = {
-    title:  {file: 'title.wav'},
-    prep:   {file: 'MusMus-BGM-172.oga', start: 447637 / 44100, end: 5258744 / 44100},
-    battle: {file: 'MusMus-BGM-184.oga', start: 873240 / 44100, end: 17278435 / 44100},
-    boss:   {file: 'MusMus-BGM-196.oga', start: 3075985 / 44100, end: 8720771 / 44100},
-    clear:  {file: 'MusMus-JGL-025.mp3', jingle: true},
-    lost:   {file: 'MusMus-JGL-024.mp3', jingle: true}
+    title:  {file: 'title.wav', db: 7},
+    prep:   {file: 'MusMus-BGM-172.oga', db: -5.9, start: 447637 / 44100, end: 5258744 / 44100},
+    battle: {file: 'MusMus-BGM-184.oga', db: -3.7, start: 873240 / 44100, end: 17278435 / 44100},
+    boss:   {file: 'MusMus-BGM-196.oga', db: -7.5, start: 3075985 / 44100, end: 8720771 / 44100},
+    clear:  {file: 'MusMus-JGL-025.mp3', db: -6.3, jingle: true},
+    lost:   {file: 'MusMus-JGL-024.mp3', db: -8, jingle: true}
   };
   const cues = new Set(['start', 'win', 'lose', 'draw', 'reward', 'uiTap', 'uiConfirm']);
   const effects = new Set([
@@ -35,7 +36,7 @@ function createGameAudio($) {
     for (const key of ['music', 'fx']) {
       if (context) buses[key].gain.setTargetAtTime(volume(key), context.currentTime, .015);
     }
-    if (!context) for (const {audio} of players) audio.volume = volume(audio.loop ? 'music' : 'fx');
+    if (!context) for (const player of players) player.setVolume();
     if (save) {
       try { localStorage.setItem('ygg.audio', JSON.stringify(levels)); } catch {}
     }
@@ -52,10 +53,17 @@ function createGameAudio($) {
   function playMedia(url, track) {
     const audio = new Audio(url);
     audio.loop = !!track && !track.jingle;
-    const bus = audio.loop ? 'music' : 'fx';
+    // A one-shot result jingle is music too, independent of the effects slider.
+    const bus = track ? 'music' : 'fx';
+    const gain = 10 ** ((track?.db ?? 0) / 20);
     const source = context?.createMediaElementSource(audio);
-    if (source) source.connect(buses[bus]);
-    else audio.volume = volume(bus);
+    const trim = context?.createGain();
+    function setVolume() { audio.volume = Math.min(1, volume(bus) * gain); }
+    if (source) {
+      trim.gain.value = gain;
+      source.connect(trim);
+      trim.connect(buses[bus]);
+    } else setVolume();
 
     let timer;
     function scheduleLoop() {
@@ -74,13 +82,14 @@ function createGameAudio($) {
       clearTimeout(timer);
       audio.pause();
       source?.disconnect();
+      trim?.disconnect();
       if (currentTrack === player) currentTrack = null;
     }
     function play() {
       if (document.hidden) return;
       audio.play().catch(error => { if (error.name !== 'AbortError') stop(); });
     }
-    const player = {audio, play, stop};
+    const player = {audio, play, stop, setVolume};
     players.add(player);
     audio.onended = audio.onerror = stop;
     play();

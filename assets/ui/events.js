@@ -22,6 +22,10 @@ function advanceAfterRewards(){
  }else finishInterlude();
 }
 
+function saveInterlude(){
+ storeRun();
+ updateRunIcons();
+}
 function finishInterlude(){
  const {id,result}=run.event||{};
  const ambush=id==='factoryCart'&&result?.success?'factoryCart':
@@ -62,6 +66,16 @@ const faceDialogue=[
 ];
 const faceReplies=['「なぜ撃ってほしい？」','「意味が解らない」','「付き合いきれない」','「他をあたってくれ」'];
 
+// Capture before the scene replaces its own buttons. Only text can be advanced this way.
+document.addEventListener('click',event=>{
+ if(event.defaultPrevented||event.button!==0||$('unitPanel').open)return;
+ if(event.target.closest('button,a,input,select,textarea,label,summary,details,.topbar,.guideHead,.alleyArt,#runStrip,[role="button"]'))return;
+ const root=$('guide').open?$('guide'):$('journey');
+ if(root.hidden||(root===$('guide')&&!root.contains(event.target)))return;
+ const next=root.querySelector('.alleyLine:enabled');
+ if(next)next.click();
+},true);
+
 function openEventGuide(){
  const body=guidePage('イベント図鑑');
  body.append(node('p','すべての選択肢を試せます。報酬やペナルティはランに反映されません。'));
@@ -80,7 +94,7 @@ function openEventGuide(){
 
 function renderFaceEvent(el,replay=false){
  const ev=replay?{block:0,line:0}:run.event;
- const save=()=>{if(!replay)storeRun()};
+ const save=()=>{if(!replay)saveInterlude()};
  const scene=node('section',undefined,'alleyScene');
  const art=node('div',undefined,'alleyArt');
  const actor=node('div',undefined,'alleyActor');
@@ -218,7 +232,7 @@ function renderCartEvent(el,replay=false){
   return {unit,def:stats.def,atk:strongestAttack(unit),hp:replay?stats.hp:nextDeployment(slot).hp};
  }
  function update(){
-  if(!replay)storeRun();
+  if(!replay)saveInterlude();
   draw();
  }
  function resolve(action,slot){
@@ -458,15 +472,15 @@ function debatePair(){
  const sheet=new Image();
  sheet.onload=()=>{
   const strip=node('canvas');
-  const width=209,height=206,scale=3;
+  const width=209,height=206,cell=sheet.naturalWidth/2,scale=cell/width;
   strip.width=width*4;strip.height=height;
   const ctx=strip.getContext('2d');
   ctx.imageSmoothingEnabled=false;
   // Source x/y and vertical padding in game pixels, measured from the front boot.
-  const frames=[[0,0,0],[627,0,0],[0,620,4],[627,620,2]];
+  const frames=[[0,0,0],[cell,0,0],[0,cell,6],[cell,cell,4]];
   frames.forEach(([x,y,pad],i)=>{
    const h=height-pad;
-   ctx.drawImage(sheet,x,y,width*scale,h*scale,i*width,pad,width,h);
+   ctx.drawImage(sheet,x,y,cell,h*scale,i*width,pad,width,h);
   });
   pair.replaceChildren(strip);
  };
@@ -480,7 +494,7 @@ function renderEggChicken(el,replay=false){
   ['デブ','「タマゴはえらいっ！　誰がなんと言おうと　タマゴのほうがえらいっ！」'],
   ['モヒカン','「いーや、ニワトリのほうがだんぜんえらいっ！」'],
   ['デブ','「タマゴの美しさ愛らしさ……あのツルツルの美学がおまえにはわからんのかっ!?」'],
-  ['モヒカン','チキーラ「いーや！　なんと言われようと、タマゴはしょせんニワトリにはかなわんぞっ。ニワトリがいなければ、タマゴは生まれんのだからな！」'],
+  ['モヒカン','「いーや！　なんと言われようと、タマゴはしょせんニワトリにはかなわんぞっ。ニワトリがいなければ、タマゴは生まれんのだからな！」'],
   ['デブ','「アホかお前は!?　ニワトリこそタマゴから生まれるにきまっとるぞ！」'],
   ['デブ','「……ん？」'],
   ['モヒカン','「んん？」'],
@@ -498,7 +512,7 @@ function renderEggChicken(el,replay=false){
   ],
   creation:[
    ['デブ','「なにぃ!?」'],
-   ['モヒカン','「ワハハハハッ！　聞いたかエッグラ！　こいつはニワトリだぞっ」'],
+   ['モヒカン','「ワハハハハッ！　聞いたか！　こいつはニワトリだぞっ」'],
    ['デブ','「ぐぬぬぬぬ……」'],
    ['モヒカン','「なかなか話のわかるヤツだ、よし！　貴様にはこいつをやろう！」']
   ]
@@ -523,7 +537,7 @@ function renderEggChicken(el,replay=false){
    if(!replay&&!owns(key))acquireRelic(key);
    sound.play('reward');
   }
-  if(!replay)storeRun();
+  if(!replay)saveInterlude();
   panel.replaceChildren();
   art.onclick=null;
   const [speaker,line]=lines[ev.line]||[];
@@ -579,7 +593,7 @@ function renderSkillScene(el,replay,event,story){
   draw();
  }
  function draw(){
-  if(!replay)storeRun();
+  if(!replay)saveInterlude();
   panel.replaceChildren();
   art.onclick=null;
   const r=ev.result;
