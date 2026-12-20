@@ -482,10 +482,6 @@ function migrateOldRewards(){
   for(const key of sample(availableRelics(),removed.length))acquireRelic(key);
  }
  if(run.phase==='reward'&&!availableRelics().includes(run.rewardRelic))run.rewardRelic=pick(availableRelics());
- if(run.phase==='midRelic'){
-  const pool=availableRelics(),valid=run.options.filter(k=>pool.includes(k));
-  if(valid.length!==run.options.length)run.options=valid.concat(sample(pool.filter(k=>!valid.includes(k)),3-valid.length));
- }
 }
 function normalizeParty(){
  migrateOldRewards();
@@ -707,9 +703,6 @@ function enterRewards(){
 }
 function rewardDone(){
  if(run.level===10){run.phase='clear';showRun();return}
- if(run.level===5){run.phase='midPC';run.options=sample(pcs.filter(i=>!run.owned.includes(i)),3);
-  if(run.options.length<3)run.options.push(...sample(pcs.filter(i=>!run.options.includes(i)),3-run.options.length));
-  showRun();return}
  advanceAfterRewards();
 }
 function node(tag,txt,cls){
@@ -899,12 +892,14 @@ function formationPanel(grid){
  }
 }
 function showRun(animateRecruit=false){
+ // Resume older saves paused at a discontinued mid-run reward.
+ if(run.phase==='midPC'||run.phase==='midRelic')return advanceAfterRewards();
  normalizeParty();
  if(run.phase==='route')run.routes.forEach(enemyGrigoriLooks);
  if(run.stage)enemyGrigoriLooks(run.stage);
  if(run.level===10&&run.won&&['reward','joined'].includes(run.phase))run.phase='clear';
  storeRun();state='setup';view('run');const el=$('journey');el.replaceChildren();
- const headers={starter:'最初の仲間を選択',route:run.losses?'再挑戦するステージを選択（残り1戦）':'ステージを選択',prep:'出撃編成',reward:'クリア報酬を1つ選択',joined:run.autoRecruit?'敵から仲間が加入':'ランダムな仲間',midPC:'中間報酬・固有PCを選択',midRelic:'中間報酬・レリックを選択',lost:'ラン終了',clear:'全10ステージクリア'};
+ const headers={starter:'最初の仲間を選択',route:run.losses?'再挑戦するステージを選択（残り1戦）':'ステージを選択',prep:'出撃編成',reward:'クリア報酬を1つ選択',joined:run.autoRecruit?'敵から仲間が加入':'ランダムな仲間',lost:'ラン終了',clear:'全10ステージクリア'};
  if(el.dataset.phase!==run.phase)window.scrollTo(0,0);
  el.dataset.phase=run.phase;
  if(run.phase==='event'){
@@ -916,12 +911,9 @@ function showRun(animateRecruit=false){
  top.querySelector('.brand').prepend(ui.icon(run.phase==='clear'||run.phase==='reward'?'trophy':'flag'));
  el.append(top,node('h1',headers[run.phase]||''));
  const grid=node('div',undefined,'runGrid');el.append(grid);
- const selectPC=(mid)=>run.options.forEach(i=>grid.append(unitCard(i,()=>{
-  gainUnit(i);if(mid){run.phase='midRelic';run.options=sample(availableRelics(),3);showRun()}else nextLevel()
+ if(run.phase==='starter')run.options.forEach(i=>grid.append(unitCard(i,()=>{
+  gainUnit(i);nextLevel();
  })));
- if(run.phase==='starter')selectPC(false);
- if(run.phase==='midPC')selectPC(true);
- if(run.phase==='midRelic')for(const k of run.options)grid.append(relicChoice(k,()=>{sound.play('reward');acquireRelic(k);advanceAfterRewards()}));
  if(run.phase==='route')run.routes.forEach((stage,j)=>{
   const b=button('',()=>chooseRoute(j),'routeCard route');
   b.dataset.map=terrainKey(stage.terrain);

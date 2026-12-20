@@ -777,6 +777,8 @@ function renderWallEvent(el,replay=false){
  const rewards=third?{broken:'wallMaster'}:second?{broken:'speedStar',point:'essentialism'}:{broken:'wallBreaker'};
  const farewell=['「次ィこそはぁぁあああもっともっと最強の壁ぇを用意してやるぅうううう！！！」',
   '「期待していろおおおお壁壊しぃいいいいい！！！！」','イッポンダタラは去っていった。','厄介な奴に目を付けられてしまったな。'];
+ const detour=['「壁ぇに恐れをなしてお帰りなさるかぁああああ！？」','「こんにゃく野郎ううううう！！！！！」',
+  '付き合いきれない。回り道をしよう。','次の戦闘の最初の1R、味方全員の行動値−10（最低1）。'];
  const endings=second?{
   broken:['「ヴぁ、ヴぁ、ヴぁかなぁあああああああああああ」','「うぉれの壁ェが速さでェええええ負けたあああああ」',
    ...farewell,'レリック獲得　'+relicBook.speedStar.join(' ／ ')],
@@ -785,7 +787,7 @@ function renderWallEvent(el,replay=false){
    '「うぉうぉれはいったいなんのためにいいいいいいいい」','壁以外に使い道はあるかもな。',
    '「ははは恥の上塗りいいいいい！！壁があったら入りたいいいいい！！！」',
    ...farewell,'レリック獲得　'+relicBook.essentialism.join(' ／ ')],
-  detour:['「壁ぇに恐れをなしてお帰りなさるかぁああああ！？」','「こんにゃく野郎ううううう！！！！！」','付き合いきれない。回り道をしよう。','報酬なし']
+  detour
  }:{
   broken:['「うぉれの壁がぁああああああああ！！！！」',
    '「次ィこそはぁぁあああもっともっと最強の壁ぇを用意してやるぅうううう！！！」',
@@ -795,13 +797,11 @@ function renderWallEvent(el,replay=false){
   fight:['「うぉ、うぉれを狙うつもりかぁああああ破廉恥野郎ううううう！！！！！」',
    '「うぉれが簡単に屈すると思うなぁああああああ！！！！」','「壁の建材にしてやるぅううううう！！！！」',
    '次の戦闘は全ルートで工業地帯のイッポンダタラ5体と対決。'],
-  detour:['「壁ぇに恐れをなしてお帰りなさるかぁああああ！？」','「こんにゃく野郎ううううう！！！！！」',
-   '付き合いきれない。回り道をしよう。','次の戦闘の最初の1R、味方全員の行動値−10（最低1）。']
+  detour
  };
  if(third){
   const battle='次の戦闘は全ルートで工業地帯のイッポンダタラ10体と対決。';
   endings.fight[3]=battle;
-  endings.detour[3]='報酬なし';
   endings.broken=['「くっ…認めざるを得ないぃぃぃい」','「うぉれの最強の壁は最強じゃなかったことに！！！」',
    '「うぉまえらが最強だ！！！！」','レリック：壁マスターを取得。','「つまりぃいいいい！！！！」',
    '「うぉまえらを壁に埋め込めば最強の壁だあああああああああああああ！！！！！！！！」',
@@ -818,7 +818,7 @@ function renderWallEvent(el,replay=false){
    else if(!third)run.wallOutcome=outcome;
    const key=rewards[outcome];
    if(key&&!owns(key))acquireRelic(key);
-   if(!third&&!second&&outcome==='detour')run.wallDetour=true;
+   if(outcome==='detour')run.wallDetour=true;
   }
   if(outcome==='broken')sound.play('hit');
   draw();
