@@ -240,7 +240,7 @@ const relicBook={
  raider:['世紀末覇者エンブレム','開戦時、世紀末覇者の汎用ユニットをランダムに1体召喚。']
 };
 function traits(u){
- if(u.type==='marina')return {faction:'アンノウン',species:'人間',ability:'アンノウン'};
+ if(u.type==='marina')return {faction:'マトリカリア',affiliations:['フリーランス'],species:'人間',ability:'クリエイター'};
  if(isDuo(u))return {faction:'アンノウン',species:'人間？',ability:'アンノウン'};
  if(u.type==='ia')return {faction:'フリーランス',affiliations:['コーディネーター'],species:'人間',ability:'クリエイター'};
  if(u.type==='cherry')return {faction:'フリーランス',affiliations:['コーディネーター'],species:'人間',ability:'サイキッカー'};
