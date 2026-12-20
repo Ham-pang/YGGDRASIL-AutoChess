@@ -186,7 +186,7 @@ templates.push({name:'ソルト・レイン',type:'salt',category:'pc',squad:'LU
 templates.push({name:'靉翁',type:'aiou',category:'pc',squad:'LUNA隊',p:[2,1,10,6,18,8,2],atk:[4,0],power:[4,0],unarmed:[1,0],range:1,srange:1,skill:'none',rage:24,spec:4,accuracy:12});
 templates.push({name:'ヒイラギ・タクト',type:'tact',category:'pc',p:[5,4,6,12,12,2,6],atk:[5,0],power:[5,0],unarmed:[1,0],range:6,srange:6,skill:'none',rage:34,spec:3,accuracy:12});
 templates.push({name:'ハムセル・デュシャン',type:'hamcel',category:'pc',p:[5,14,6,12,8,2,2],atk:[2,5],power:[2,5],unarmed:[2,5],range:1,srange:1,skill:'none',rage:37,spec:3,accuracy:10});
-templates.push({name:'ゲルハムト・リヒター',type:'richter',category:'pc',p:[5,2,6,10,12,4,2],atk:[5,1],power:[5,1],unarmed:[5,1],range:6,srange:6,skill:'none',rage:32,spec:3,accuracy:15});
+templates.push({name:'ゲルハムト・リヒター',type:'richter',category:'pc',p:[5,2,10,12,12,4,2],atk:[5,1],power:[5,1],unarmed:[5,1],range:6,srange:6,skill:'none',rage:32,spec:3,accuracy:15});
 templates.push({name:'遠見 訟',type:'tomi',category:'pc',squad:'遠見家',p:[2,1,8,6,12,2,16],atk:[3,0],power:[3,0],range:1,srange:1,skill:'none',rage:29,spec:6,accuracy:9});
 templates.push({name:'高松次郎',type:'jiro',category:'pc',p:[1,1,14,18,3,8,2],atk:[2,5],power:[2,5],range:6,srange:6,skill:'none',rage:35,spec:4,accuracy:10});
 const pomTemplate={name:'ポムポムボム',type:'pom',category:'summon',normal:true,p:[1,1,1,1,1,1,1],atk:[5,6],power:[5,6],range:1,srange:1,skill:'none',rage:0,spec:0,accuracy:0};
@@ -196,7 +196,7 @@ templates.push({name:'カガミ・カスレフティス',type:'kagami',category:
 templates.push({name:'イッポンダタラ',type:'ippon',category:'generic',p:[2,12,2,2,18,1,2],atk:[2,4],power:[2,4],unarmed:[1,0],range:1,srange:1,skill:'none',rage:30,spec:3,accuracy:10});
 templates.push({name:'エレクトロラット',type:'electroRat',category:'generic',p:[3,4,6,2,8,8,2],atk:[1,6],power:[1,6],range:6,srange:3,skill:'none',rage:50,spec:2,accuracy:5});
 templates.push({name:'バッドアスエレクトロラット',type:'badassElectroRat',category:'pc',p:[5,6,8,4,10,10,4],atk:[2,6],power:[4,6],range:6,srange:3,skill:'none',rage:70,spec:4,accuracy:7});
-templates.push({name:'クロ',type:'kuro',category:'pc',p:[7,12,6,12,6,12,6],atk:[6,0],power:[6,0],range:1,srange:1,skill:'none',rage:60,spec:6,accuracy:6});
+templates.push({name:'クロ',type:'kuro',category:'pc',squad:'ブラック・ワン',p:[7,12,6,12,6,12,6],atk:[6,0],power:[6,0],range:1,srange:1,skill:'none',rage:60,spec:6,accuracy:6});
 templates.push({name:'グリゴリシリーズ（名無し）',type:'grigori',category:'generic',normal:true,p:[1,1,2,2,8,8,6],atk:[1,0],unarmed:[1,0],power:[2,1],range:6,srange:1,skill:'none',rage:14,spec:0,accuracy:5});
 templates.push({name:'GR-0040-PJ',type:'pj',category:'pc',p:[1,1,2,2,8,8,6],atk:[1,0],power:[2,5],range:2,srange:2,skill:'none',cost:5,rage:35,spec:6,accuracy:12});
 const nekoTemplate={name:'ねこ',type:'neko',category:'summon',p:[0,0,0,0,0,0,0],atk:[2,5],power:[2,5],range:1,srange:1,skill:'none',rage:0,spec:6,accuracy:12};
@@ -227,18 +227,21 @@ const relicBook={
  raider:['世紀末覇者エンブレム','開戦時、世紀末覇者の汎用ユニットをランダムに1体召喚。']
 };
 function traits(u){
+ if(u.type==='cherry')return {faction:'フリーランス',affiliations:['コーディネーター','ツクヨミシリーズ'],species:'人間',ability:'サイキッカー'};
+ if(u.type==='meta')return {faction:'グングニル',affiliations:['グレイプニル','フリーランス','コーディネーター'],species:'人間',ability:'クリエイター'};
+ if(u.type==='totori')return {faction:'テセウス',affiliations:['コーディネーター'],species:'人間',ability:'クリエイター'};
  if(u.type==='grigori'||u.type==='pj')return {faction:'スヴァルトアルフ',affiliations:['コーディネーター','グリゴリシリーズ'],species:'人間',ability:u.type==='pj'?'エスパー':'ノーマル'};
  if(u.type==='neko')return {faction:'召喚体',species:'情報生命体',ability:'エスパー'};
- if(u.type==='kuro')return {faction:'無所属',ability:'トランサー'};
+ if(u.type==='kuro')return {faction:'フリーランス',species:'ハイブリッド',ability:'トランサー'};
  if(isElectricRat(u))return {faction:'無所属',species:'動物',ability:'サイキッカー'};
  if(u.type==='ippon')return {faction:'モーターソグニル',affiliations:['フリーランス'],species:'ロボット',ability:'トランサー'};
  if(u.type==='jiro')return {faction:'ルーン企業連',species:'人間',ability:'エスパー'};
  if(u.type==='kagami')return {faction:'スヴァリン職員',affiliations:['ラインゴールド工作員','元フラメル被検体'],species:'スフィンクス',ability:'サイキッカー'};
  if(u.type==='tomi')return {faction:'グングニル',species:'人間',ability:'アンノウン'};
  if(u.type==='pom')return {faction:'召喚体',species:'幽霊爆弾',ability:'―'};
- const faction=u.type==='hamcel'?'ルーン企業連':['mom','aaron','zeed'].includes(u.type)?'世紀末覇者':u.type==='kuon'?'フラメル':['ydf','officer','viznar','salt','aiou'].includes(u.type)||u.weapon==='nightstick'?'YDF':['mohawk','clap'].includes(u.type)?'世紀末覇者':['richter','tact','courier','saki','cherry','waku','meta'].includes(u.type)?'フリーランス':'テセウス';
- const species=u.type==='viznar'?'動物':hammerBearer(u)?'サイボーグ':u.type==='clap'?'ロボット':u.type==='cherry'?'人間（クローン）':'人間';
- const ability=({richter:'クリエイター',hamcel:'トランサー',tact:'トランサー',aiou:'エスパー',salt:'クリエイター',mom:'アンノウン',aaron:'アンノウン',kuon:'アンノウン',courier:'サイキッカー',saki:'クリエイター',doe:'クリエイター',cherry:'サイキッカー',yagi:'サイキッカー',omerta:'エスパー',totori:'クリエイター',meta:'クリエイター',waku:'アンノウン'})[u.type]||'ノーマル';
+ const faction=u.type==='hamcel'?'ルーン企業連':['mom','aaron','zeed'].includes(u.type)?'世紀末覇者':u.type==='kuon'?'フラメル':['ydf','officer','viznar','salt','aiou'].includes(u.type)||u.weapon==='nightstick'?'YDF':['mohawk','clap'].includes(u.type)?'世紀末覇者':['richter','tact','courier','saki','waku'].includes(u.type)?'フリーランス':'テセウス';
+ const species=u.type==='viznar'?'動物':hammerBearer(u)?'サイボーグ':u.type==='clap'?'ロボット':'人間';
+ const ability=({richter:'クリエイター',hamcel:'トランサー',tact:'トランサー',aiou:'エスパー',salt:'クリエイター',mom:'アンノウン',aaron:'アンノウン',kuon:'アンノウン',courier:'サイキッカー',saki:'クリエイター',doe:'クリエイター',yagi:'サイキッカー',omerta:'エスパー',waku:'アンノウン'})[u.type]||'ノーマル';
  return {faction,species,ability};
 }
 function nativeAffiliations(u){
@@ -1460,6 +1463,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   section('SPE／カルマ');addAction('悪運','戦闘不能時、1回だけHPを2D6回復して復活');
   addAction('破壊者','初回の投擲から毎回50％でダメージ＋2D6＋10。戦闘中1回');
   section('汎用AE');addAction('命中ブーストLv1','投擲時80％でPP3を消費し、命中＋1D6');
+  addAction('命中ブーストLv2','PP6 ／ 投擲時に50％で発動 ／ 命中＋2D6。Lv1と別に抽選し、同時発動時はLv3（PP9、命中＋3D6）');
  }else if(u.type==='jiro'){
   addAction('友情の証（虚構の関係）','PP5 ／ 遠距離精神攻撃。SSで判定し、命中した対象に操作を付与。刀で戦った記憶を事後的に上書きする。');
   section('パッシブ能力');
@@ -1963,6 +1967,13 @@ function robotConcentrate(u,check){
  spendPP(u,3);log(team(u)+' '+check+'コンセLv3（PP3消費）');
  return has(u,'言語異常')&&odd()?0:3;
 }
+function rollBoostLevel(u,lv1Chance){
+ const lv1=rng()<lv1Chance,lv2=rng()<.5;
+ const level=Number(lv1)+2*Number(lv2);
+ // If both trigger, use the highest affordable roll unless the blessing can pay for Lv3.
+ if(level===3&&u.pp<9&&!creationAvailable(u,9))return u.pp>=6?2:1;
+ return level;
+}
 function boost(u,check){if(u.type==='kuro'||isElectricRat(u))return 0;if(u.type==='ippon'&&check!=='回避')return 0;if(['kagami','jiro','tomi','richter','pom'].includes(u.type))return 0;
  if(['hamcel','tact','aiou','salt','viznar'].includes(u.type))return 0;
  if(['aaron','kuon'].includes(u.type))return 0;
@@ -1975,12 +1986,8 @@ function boost(u,check){if(u.type==='kuro'||isElectricRat(u))return 0;if(u.type=
  if(u.type==='omerta'||u.type==='ham'||(u.type==='cherry'||u.type==='meta')&&check!=='回避')return 0;
  let level=1;
  if(u.type==='pj'&&check==='回避'){
-  const lv1=rng()<.75,lv2=rng()<.5;
-  level=Number(lv1)+2*Number(lv2);
-  if(!level)return 0;
-  // If both trigger, use the highest affordable roll unless the blessing can pay for Lv3.
-  if(level===3&&u.pp<9&&!creationAvailable(u,9))level=u.pp>=6?2:1;
-  if(!activationReady(u,level*3))return 0;
+  level=rollBoostLevel(u,.75);
+  if(!level||!activationReady(u,level*3))return 0;
  }else if(!activationReady(u,3,boostChance(u)))return 0;
  log(team(u)+' '+check+'ブーストLv'+level+'（PP'+level*3+'消費）');
  spendPP(u,level*3);
@@ -2270,7 +2277,7 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
  const aimCon=ssCheck||forced||guaranteed?0:opposedAE(t,robotConcentrate(u,'命中'));
  const evadeCon=noReaction||ssCheck||forced?0:opposedAE(u,robotConcentrate(t,'回避'));
  const leoDice=!noReaction&&t.leo?3:0;if(leoDice)t.leo=false;
- let attackDice=s.dice+opposedAE(t,Number(mods.includes('bombAim')||mods.includes('missileAim')))+(kind==='rocket'?3:0)+(!guaranteed&&!ssCheck&&!forced?allyYell(u,'命中',yellChecks):0)+(mods.includes('pisces')?3:0)+(time<u.spiritUntil?2:0)+Number(kind==='forcePunch')+shura(u)+checkBonusDice(u)+hitBonus+Number(!ssCheck&&equipped(u,'hitDie'));
+ let attackDice=s.dice+opposedAE(t,(kind==='richterBomb'?mods.filter(m=>m==='bombAim').length:Number(mods.includes('missileAim'))))+(kind==='rocket'?3:0)+(!guaranteed&&!ssCheck&&!forced?allyYell(u,'命中',yellChecks):0)+(mods.includes('pisces')?3:0)+(time<u.spiritUntil?2:0)+Number(kind==='forcePunch')+shura(u)+checkBonusDice(u)+hitBonus+Number(!ssCheck&&equipped(u,'hitDie'));
  let defenseDice=ts.dice+leoDice+(time<t.spiritUntil?2:0)+(t.type==='courier'&&!ssCheck?2:0)+(!noReaction&&!ssCheck&&!forced?allyYell(t,'回避',yellChecks):0)+shura(t)+checkBonusDice(t)+evadeBonus+Number(!ssCheck&&equipped(t,'evadeDie'));
  if(time<u.foreseenUntil)attackDice=Math.max(1,attackDice-3);
  if(time<t.foreseenUntil)defenseDice=Math.max(1,defenseDice-3);
@@ -3295,7 +3302,14 @@ function throwRichterBomb(u,t){
  const combo=u.rageNow>=60&&u.pp>=11;
  spendPP(u,combo?11:4);if(!u.hp)return;
  let bonus=combo?20:0;const mods=[];
- if(activationReady(u,3,.8)){spendPP(u,3);if(!u.hp)return;if(!(has(u,'言語異常')&&odd()))mods.push('bombAim')}
+ // Roll once per throw. All targets share the same boost.
+ const level=rollBoostLevel(u,.8);
+ if(level&&activationReady(u,level*3)){
+  log(team(u)+' 命中ブーストLv'+level+'（PP'+level*3+'消費）');
+  spendPP(u,level*3);if(!u.hp)return;
+  if(has(u,'言語異常')&&odd())log(team(u)+' 言語異常：AE不発');
+  else for(let i=0;i<level;i++)mods.push('bombAim');
+ }
  if(!u.destroyerUsed&&rng()<.5){u.destroyerUsed=true;bonus+=damage([2,10]);log(team(u)+' 破壊者')}
  u.facing=Math.sign(t.x-u.x)||u.facing;u.throwUntil=time+.32;
  grenades.push({owner:u,kind:'richterBomb',from:{x:u.x,y:u.y},x:t.x,y:t.y,start:time,bonus,mods});
