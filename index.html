@@ -355,23 +355,47 @@ function openPosition(side,list){
 }
 const ratEncounter='ユグドラ民は電気鼠の夢を見るか';
 const dollEncounter='人形部隊';
-function tuneEncounter(stage,level){
- if(stage.ydfStop)return stage; // The inspection always has exactly ten officers.
- // Both leaders summon their own reinforcements at battle start.
- if(stage.name===ratEncounter||stage.name===dollEncounter)return stage;
- if(stage.wallAmbush||stage.cartAmbush||stage.socrates){stage.terrain='factory';return stage}
- if(stage.balanceRevision===118)return stage;
- const ids=stage.ids;
- if(level===5&&ids.length===7)ids.splice(6);
- if(level===6&&ids.length===10){
-  if(ids.includes(byKey.mohawk))stage.ids=[...ids.slice(0,3),...ids.slice(4,6),...ids.slice(7,9)];
-  else stage.ids=[...ids.slice(0,3),...ids.slice(5,8)];
+const bomberEncounter='爆弾魔';
+// Fixed lineups are the deployed units, before start-of-battle summons.
+const stageLineups={
+ 6:{
+  'YDF軍団':{officer:4,nightstick:4,blaster:1,ydf:1},
+  'モヒカン軍団':{mohawk:8,flamer:6},
+  'ロボット軍団':{clap:3,nightstick:4,ippon:3}
+ },
+ 7:{
+  [ratEncounter]:{badassElectroRat:1,electroRat:5},
+  'YDF鎮圧部隊':{ydf:4,blaster:3},
+  '炎の女神':{flamer:6,cherry:1},
+  [bomberEncounter]:{richter:1,pom:7} // G-BoM. adds the eighth.
+ },
+ 8:{
+  'アワー・ファミリー':{totori:1,family:6},
+  'テセウス殴り込み部隊':{ham:1,omerta:1,yagi:1,enforcer:2},
+  '何でも屋':{meta:1,waku:1,cherry:1,jiro:1},
+  'LUNA隊':{viznar:1,salt:1,aiou:1,officer:1,nightstick:3}
  }
- if(level===7&&ids.length===8)stage.ids=[...ids.slice(0,3),...ids.slice(4,7)];
- if(level===7&&ids.length===9)stage.ids=[...ids.slice(0,5),byKey.cherry];
- if(mode==='rogue'&&level>=2&&level<=8){
-  const allies={'YDF軍団':'officer','モヒカン軍団':'mohawk','ロボット軍団':'nightstick','YDF鎮圧部隊':'ydf','炎の女神':'flamer','アワー・ファミリー':'family','テセウス殴り込み部隊':'enforcer','何でも屋':'courier','LUNA隊':'officer'};
-  stage.ids=[...stage.ids,allies[stage.name]?byKey[allies[stage.name]]:pick(basics)];
+};
+function lineupIds(counts){
+ return Object.entries(counts).flatMap(([key,count])=>Array(count).fill(byKey[key]));
+}
+function tuneEncounter(stage,level){
+ if(stage.ydfStop)return stage;
+ if(stage.wallAmbush||stage.cartAmbush||stage.socrates){stage.terrain='factory';return stage}
+ if(stage.name===dollEncounter)return stage;
+ const lineup=stageLineups[level]?.[stage.name];
+ if(lineup){
+  if(stage.balanceRevision!==177){
+   stage.ids=lineupIds(lineup);
+   stage.balanceRevision=177;
+  }
+  if(stage.name===bomberEncounter)stage.terrain='factory';
+  return stage;
+ }
+ if(stage.balanceRevision===118)return stage;
+ if(level===5&&stage.ids.length===7)stage.ids.splice(6);
+ if(mode==='rogue'&&level>=2&&level<=5){
+  stage.ids.push(pick(basics));
   stage.balanceRevision=118;
  }
  return stage;
@@ -389,19 +413,17 @@ for(const [key,map] of Object.entries(battleMaps)){
 function terrainKey(key){return Object.hasOwn(battleMaps,key)?key:'roof'}
 function currentTerrain(){return terrainKey(mode==='rogue'?run?.stage?.terrain:$('terrain').value)}
 function encounterOptions(level){
- const repeat=(key,n)=>Array(n).fill(byKey[key]);
- const named={
-  6:[['YDF軍団',[...repeat('officer',3),...repeat('nightstick',3)]],['モヒカン軍団',[...repeat('mohawk',4),...repeat('flamer',3),...repeat('clap',3)]],['ロボット軍団',[...repeat('clap',5),...repeat('nightstick',5)]]],
-  7:[
-   [ratEncounter,[byKey.badassElectroRat,...repeat('electroRat',5)]],
-   ['YDF鎮圧部隊',[...repeat('ydf',4),...repeat('blaster',4)]],
-   ['炎の女神',[...repeat('flamer',8),byKey.cherry]]
-  ],
-  8:[['アワー・ファミリー',[byKey.totori,...repeat('family',3)]],['テセウス殴り込み部隊',['ham','omerta','yagi'].map(k=>byKey[k])],['何でも屋',['meta','waku','cherry'].map(k=>byKey[k])],['LUNA隊',['viznar','salt','aiou'].map(k=>byKey[k])]]};
- if(level===6||level===7)named[level].push([dollEncounter,[byKey.pj]]);
- const fixed=named[level]?sample(named[level],3):[];
+ const named=Object.keys(stageLineups[level]||{});
+ if(level===6||level===7)named.push(dollEncounter);
+ const fixed=sample(named,3);
  const shapes=sample([0,1,2],3);
  const terrains=sample(Object.keys(battleMaps),shapes.length);
+ // Keep the three terrain choices distinct when the bomb stage is drawn.
+ const bomber=fixed.indexOf(bomberEncounter);
+ if(bomber>=0){
+  const factory=terrains.indexOf('factory');
+  [terrains[bomber],terrains[factory]]=[terrains[factory],terrains[bomber]];
+ }
  const mixed=sample([true,false,pick([true,false])],3);
  return shapes.map((shape,j)=>{
   let name='遭遇戦',ids=[];
@@ -411,7 +433,8 @@ function encounterOptions(level){
    else{name='モヒ示録戦争｛モヒカリプス｝';const pool=basics.filter(i=>hasAffiliation(templates[i],'世紀末覇者'));ids=[byKey.mom,byKey.zeed,...Array.from({length:4},()=>pick(pool))]}
   }
   else if(fixed.length){
-   [name,ids]=fixed[j%fixed.length];
+   name=fixed[j];
+   if(name===dollEncounter)ids=[byKey.pj];
   }
   else if(level===9){name='固有PC部隊';ids=sample(pcs,5)}
   else{
@@ -424,7 +447,7 @@ function encounterOptions(level){
   if(name===dollEncounter){
    // Roll escorts once when creating the route. Tama summons another 0–2 at battle start.
    const escorts=level>=7?4+F(rng()*3):level-3+F(rng()*2);
-   ids.push(...repeat('grigori',escorts));
+   ids.push(...Array(escorts).fill(byKey.grigori));
   }
   return tuneEncounter({name,ids,shape,terrain:terrains[j]},level);
  });
@@ -853,6 +876,7 @@ function formationPanel(grid){
  grid.className='runGrid formation';
  const enemy=node('div',undefined,'enemySummary');
  enemy.append(node('strong','敵編成 '+run.stage.ids.length+'体'));
+ if(run.stage.name===bomberEncounter)enemy.append(node('small','開幕召喚でボム計8体 ／ 赤ドラム缶×5'));
  for(const [i,n] of countNames(run.stage.ids)){
   const item=node('span');item.append(face(i,run.stage),node('span',templates[i].name+(n>1?' ×'+n:'')));enemy.append(item);
  }
@@ -931,7 +955,7 @@ function showRun(animateRecruit=false){
   b.dataset.map=terrainKey(stage.terrain);
   const map=battleMaps[b.dataset.map];
   b.style.setProperty('--map','url("'+map.art.src+'")');
-  b.append(node('small','ルート '+['A','B','C'][j]+' ／ '+deploymentNames[stage.shape]),node('h2',stage.name),node('small',map.name+(map.note?' ／ '+map.note:'')));
+  b.append(node('small','ルート '+['A','B','C'][j]+' ／ '+deploymentNames[stage.shape]),node('h2',stage.name),node('small',map.name+(stage.name===bomberEncounter?' ／ 赤ドラム缶×5・開幕にボム＋1':map.note?' ／ '+map.note:'')));
   for(const [i,n] of countNames(stage.ids)){const row=node('div',undefined,'enemyEntry');row.append(face(i,stage),node('span',stage.socrates?socratesName:templates[i].name),node('b','×'+n));b.append(row)}
   const action=node('span','このステージに進む','cardAction');
   action.append(ui.icon('forward'));b.append(action);
@@ -2855,6 +2879,10 @@ $('terrain').onchange=()=>{updateUI();draw()};
 function placeDrums(){
  drums=[];
  if(!isFactory())return;
+ if(mode==='rogue'&&run.stage.name===bomberEncounter){
+  for(let i=0;i<5;i++)drums.push({drum:true,x:(i%2?6.2:4.4)+rng()*.4,y:.1+i*1.2});
+  return;
+ }
  // The strip between the two deployment zones is always clear at the opening.
  for(let i=0;i<2;i++)drums.push({drum:true,x:3.9+rng()*3.2,y:i*2.65+.2+rng()*2.15});
 }
