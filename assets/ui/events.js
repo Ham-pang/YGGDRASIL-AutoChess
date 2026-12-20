@@ -11,7 +11,7 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
  {id:'wall',title:'最強の壁①',render:renderWallEvent},
  {id:'wall2',title:'最強の壁②',after:'wall',render:renderWallEvent},
  {id:'ydfStop',title:ydfStopTitle,render:renderYdfStop,
-  canStart:()=>run.level<9&&run.relics.length>0&&!run.owned.includes(byKey.aiou)},
+  canStart:()=>run.level<9&&!run.owned.includes(byKey.aiou)},
  {id:'wall3',title:'最強の壁③',after:'wall2',render:renderWallEvent},
  {id:'fallenAngel',title:'駄目駄目な天使、駄天使',canStart:()=>!run.owned.includes(byKey.marina),render:renderFallenAngel}];
 
@@ -1014,21 +1014,71 @@ function renderWallEvent(el,replay=false){
  draw();
 }
 
+const ydfExemptRelics=new Set(['hp','pp','rage']); // マグタフ、EX、Z。ブラックは対象。
+const ydfRelicLines={
+ // 隊員章と依頼書
+ ydf:'「うちの隊員章じゃねぇか。……で、これで来る奴は俺とお前、どっちの味方なんだ？」',
+ free:'「『厄介な奴に絡まれた。至急応援を頼む』……おい、今ここで書いたろ」',
+ raider:'「そいつを掲げりゃ子分が一人来るんだろ？　呼んでみろよ。手錠が一つ余ってんだ」',
+ // 薬と飲み物
+ revive:'「マグタフなら構わねぇよ。……おい、黒いのまで戻していいとは言ってねぇぞ」',
+ max:'「『市販の気付け薬です』ってか。……お前、いつの話をしてんだ？　回収だよ、回収」',
+ box:'「……臨界薬か。こいつで助かった奴の話なら聞いた。燃え尽きた奴は、俺が片付けた」',
+ drug:'「一回しか打ってねぇ？　そりゃそうだろうな。こいつなら一回で二回分だ」',
+ // 最強の壁
+ wallBreaker:'「壁壊し１級ねぇ。……昨日、交番にでっけぇ裏口ができたんだ。心当たりは？」',
+ speedStar:'「俺が最初に『停まれ』っつったの、あの信号んとこだぞ。……いや、そっから三つ向こうだ」',
+ essentialism:'「『任意なら断っていいんだな』？　……そいつを置いてから、もういっぺん言ってみろ」',
+ wallMaster:'「壁にゃ傷ひとつねぇ。なのに中の金庫に弾が一発。……ようやく謎が解けたぜ」',
+ // 道中の出会い
+ birth:'「……卵だよな、これ。おい、なんで孵る前から殻の外に羽が生えてんだ？」',
+ creation:'「……鶏の首だけか？　じゃあ、さっき俺の手ぇ蹴ったのは何だ？」',
+ socrates:'「……カバの汗はピンク色。……あ？　俺ぁ今、お前の名前を聞こうとしたんだぞ？」',
+ cursedFace:'「……おい、この面、裏返してもこっち向いてんだけどよ。お前にもそう見えるか？」',
+ // 装備と試作機
+ melee:'「これ着て、軽く肩を叩いたらどうなる？　……ああ、俺が着るんだ。お前はそこに立て」',
+ evadeDie:'「……さっきから素直に両手を上げてんのは偽物か。おい、本物も見習えよ」',
+ ranged:'「『スコープしか入ってません』ねぇ。……で、銃の方はどいつの鞄だ？」',
+ hit:'「へぇ、こんな小せぇ音まで拾うのか。……今、後ろで安全装置を外した奴、前に出ろ」',
+ ability:'「ほぉ、そいつで俺に勝てる確率でも計算してんのか？　……こっちにあと九人足して、もういっぺんだ」',
+ hitDie:'「『ちゃんと両手は上げてる』だぁ？　じゃあ、その三本目は今、何を掴もうとした？」',
+ evade:'「こいつは便利だなぁ。押収品の棚から消えても、誰も気づきゃしねぇ」',
+ speed:'「さっきの検問、どうやって抜けた？　道は塞いでたはずだぞ。……ああ、上か」',
+ nav:'「『この先、ＹＤＦの取り締まりがあります』……ちっとばかし遅かったな」',
+ scout:'「俺の脈が速いって？　お前が抵抗してくれりゃ、もっと上がるぜ？」',
+ luck:'「奇数なら押収、偶数なら俺が預かる。ほら、好きな目ぇ出してみな」',
+};
 function renderYdfStop(el,replay=false){
- const ev=replay?{line:0,relic:'hp'}:run.event;
- // A saved handover may have removed the player's last relic already.
- if(!replay&&!ev.result&&(!this.canStart()||(ev.relic&&!owns(ev.relic))))return finishInterlude();
- const key=ev.relic??=pick(run.relics);
- const [name,effect]=relicBook[key];
+ const ev=replay?{line:0,relic:'box'}:run.event;
  const intro=[
   '「おい、そこのお前ら……停まれ」',
   '「随分大所帯だな。こんなところで何をしてる？　荷物を見せてみろ」',
-  'どうやら職務質問に出くわしてしまったようだ……。',
+  'どうやら職務質問に出くわしてしまったようだ……。'
+ ];
+ if(!replay&&!ev.result){
+  if(!this.canStart())return finishInterlude();
+  const candidates=run.relics.filter(k=>!ydfExemptRelics.has(k));
+  if(!candidates.includes(ev.relic)){
+   // Resume old saves at the search if the pending item is now exempt.
+   if(ev.relic)ev.line=Math.min(ev.line,intro.length);
+   ev.relic=candidates.length?pick(candidates):null;
+  }
+ }
+ const key=ev.relic;
+ const [name,effect]=key?relicBook[key]:[];
+ if(key)intro.push(
   '「……おい、なんだこれは？」',
   'YDFは荷物の中から【'+name+'】を取り出した。',
-  '「こいつの所持・携帯にあたって届は出してるのか？　見過ごせねぇなぁ。調べさせてもらうぜ」',
+  ydfRelicLines[key]??'「こいつの所持・携帯にあたって届は出してるのか？　見過ごせねぇなぁ。調べさせてもらうぜ」',
   'YDFに渡せば【'+name+'】は帰ってこないだろう……。'
- ];
+ );
+ else intro.push(
+  'YDFは荷物をひと通り改めた。……同じポケットを探るのは、これで三度目だ。',
+  '「……チッ。シロかよ」',
+  '……今、舌打ちしなかったか？',
+  '「あぁ？　『よし』っつったんだよ。ほら、行きな」',
+  '何も没収されずに済んだ。あなたたちは荷物を受け取り、その場を後にした……。'
+ );
  const endings={
   handover:[
    'YDFはニヤリと笑みを浮かべると、他の荷物も改めた。',
@@ -1047,11 +1097,15 @@ function renderYdfStop(el,replay=false){
  };
  const scene=node('section',undefined,'alleyScene ydfStop');
  const art=node('div',undefined,'alleyArt'),actor=node('div',undefined,'ydfOfficer');
- const item=node('div',undefined,'ydfItem'),panel=node('div',undefined,'alleyPanel');
+ const item=key?node('div',undefined,'ydfItem'):null;
+ const panel=node('div',undefined,'alleyPanel');
  panel.setAttribute('aria-live','polite');
- item.append(ui.relicIcon(key),node('strong',name));
- item.title=effect;
- art.append(actor,node('h1',this.title),item);
+ art.append(actor,node('h1',this.title));
+ if(item){
+  item.append(ui.relicIcon(key),node('strong',name));
+  item.title=effect;
+  art.append(item);
+ }
  scene.append(art,panel);
  el.append(scene);
 
@@ -1069,12 +1123,12 @@ function renderYdfStop(el,replay=false){
   if(!replay)saveInterlude();
   const outcome=ev.result?.outcome;
   const lines=outcome?endings[outcome]:intro;
-  const line=lines[ev.line],last=outcome&&ev.line===lines.length-1;
+  const line=lines[ev.line],last=(!!outcome||!key)&&ev.line===lines.length-1;
   const talk=line?.startsWith('「');
   actor.dataset.face=outcome==='handover'?'smug':outcome==='fight'&&ev.line>=2?'laugh':'stern';
   actor.classList.toggle('talking',!!talk);
   actor.classList.toggle('dodge',outcome==='fight'&&ev.line===1);
-  item.hidden=!!outcome||ev.line<4;
+  if(item)item.hidden=!!outcome||ev.line<4;
   panel.replaceChildren();
   if(!line){
    const give=button('【'+name+'】を渡す',()=>resolve('handover'));
@@ -1090,7 +1144,7 @@ function renderYdfStop(el,replay=false){
   };
   const text=button('',next,'alleyLine');
   const title=node('b',last?'イベント結果':talk?'YDF':'市街地');
-  if(last)title.prepend(ui.relicIcon(key));
+  if(last&&key)title.prepend(ui.relicIcon(key));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
  }
