@@ -78,7 +78,7 @@ function createGameInterface($, sound) {
   lights('reflection', [[810,784],[1356,827],[1555,737],[784,764],[1172,850],[1033,830],[1444,797],[953,814],[1235,840],[1525,760]]);
 
   // Keep the release effect alive even when a menu is replaced on the same click.
-  function flash(target, event, major) {
+  function flash(target, event = {}, major = false) {
     const box = target.getBoundingClientRect();
     if (!box.width || !box.height || reduced.matches) return;
     const x = event.detail ? event.clientX - box.left : box.width / 2;
@@ -162,7 +162,7 @@ function createGameInterface($, sound) {
     }
     return row;
   }
-  return {icon, screen, stages};
+  return {icon, screen, stages, flash};
 }
 
 // Names are laid out in the same 1200 x 600 coordinates as the battlefield.
@@ -174,19 +174,19 @@ function paintNameplates(ctx, units) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '16px DotGothic16, sans-serif';
-  for (const {p, unit, hp, pp, offset, active} of units) {
+  for (const {p, unit, hp, pp, rage=0, offset, active} of units) {
     const name = unit.name.replace('（通常）', '');
-    const color = unit.side ? '#ff8c9e' : '#6bdcff';
+    const color = unit.transformed ? '#df8cff' : unit.side ? '#ff8c9e' : '#6bdcff';
     const edge = active ? '#ffda79' : color;
     const w = Math.min(168, Math.max(80, Math.ceil(ctx.measureText(name).width) + 14));
-    const h = 34, top = p.y - offset;
+    const h = 40, top = p.y - offset;
     let x = p.x, y = top - h/2 - 7;
     const side = p.x < 600 ? -1 : 1;
     const outward=w/2+50;
     const shifts = [[0,0],[side*39,0],[-side*39,0],
-      [side*outward,26],[-side*outward,26],[0,-39],[0,-77],
+      [side*outward,26],[-side*outward,26],[0,-45],[0,-90],
       [side*outward,-14],[-side*outward,-14],[side*72,-42],[-side*72,-42],
-      [side*outward,67],[-side*outward,67],[0,-115],[side*outward,-80],[-side*outward,-80]];
+      [side*outward,67],[-side*outward,67],[0,-135],[side*outward,-80],[-side*outward,-80]];
     for (const [dx,dy] of shifts) {
       const tx = Math.round(Math.min(1196-w/2, Math.max(4+w/2, p.x+dx)));
       const ty = Math.round(top-h/2-7+dy);
@@ -194,13 +194,14 @@ function paintNameplates(ctx, units) {
       x=tx; y=ty; break;
     }
     x = Math.round(Math.min(1196-w/2,Math.max(4+w/2,x)));
-    y = Math.max(21,Math.round(y));
+    y = Math.max(24,Math.round(y));
     used.push({x,y,w,h});
     if (Math.abs(x-p.x)>6 || top-y>32) {
       ctx.strokeStyle=edge+'aa';ctx.lineWidth=1;
       ctx.beginPath();ctx.moveTo(p.x,top);ctx.lineTo(x,y);ctx.stroke();
     }
     const left=Math.round(x-w/2);
+    y-=3;
     ctx.fillStyle='#040b22';
     ctx.fillRect(left+2,y-17,w-4,h);
     ctx.fillRect(left,y-15,w,h-4);
@@ -215,6 +216,11 @@ function paintNameplates(ctx, units) {
     ctx.fillStyle='#38c890';ctx.fillRect(left+4,y+4,health,6);
     ctx.fillStyle='#9efabe';ctx.fillRect(left+4,y+4,health,2);
     ctx.fillStyle='#69baff';ctx.fillRect(left+4,y+12,power,3);
+    // 0–150%, with the critical threshold marked at 100%.
+    ctx.fillStyle='#293751';ctx.fillRect(left+4,y+17,width,4);
+    ctx.fillStyle=rage>=100?'#ff455e':'#ffab47';
+    ctx.fillRect(left+4,y+17,Math.round(width*Math.min(150,Math.max(0,rage))/150),4);
+    ctx.fillStyle='#ffedcf';ctx.fillRect(left+4+Math.round(width*2/3),y+17,1,4);
     ctx.fillStyle='#07132799';
     for(let j=1;j<5;j++)ctx.fillRect(left+4+Math.round(width*j/5),y+4,1,6);
     if(active){

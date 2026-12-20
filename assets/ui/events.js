@@ -69,11 +69,14 @@ const faceReplies=['「なぜ撃ってほしい？」','「意味が解らない
 // Capture before the scene replaces its own buttons. Only text can be advanced this way.
 document.addEventListener('click',event=>{
  if(event.defaultPrevented||event.button!==0||$('unitPanel').open)return;
- if(event.target.closest('button,a,input,select,textarea,label,summary,details,.topbar,.guideHead,.alleyArt,#runStrip,[role="button"]'))return;
+ if(event.target.closest('button,a,input,select,textarea,label,summary,details,.topbar,.guideHead,#runStrip,[role="button"]'))return;
  const root=$('guide').open?$('guide'):$('journey');
  if(root.hidden||(root===$('guide')&&!root.contains(event.target)))return;
  const next=root.querySelector('.alleyLine:enabled');
- if(next)next.click();
+ if(!next)return;
+ // A forwarded click skips native button feedback. Flash the current line before it is replaced.
+ if(event.isTrusted)ui.flash(next);
+ next.click();
 },true);
 
 function openEventGuide(){
@@ -114,7 +117,6 @@ function renderFaceEvent(el,replay=false){
   save();
   actor.className='alleyActor '+ev.ending;
   panel.replaceChildren();
-  art.onclick=null;
   setTimeout(draw,shot?480:320);
  }
  function draw(){
@@ -128,7 +130,6 @@ function renderFaceEvent(el,replay=false){
   actor.hidden=!!ev.ending;
   actor.classList.toggle('talking',!!talking);
   panel.replaceChildren();
-  art.onclick=null;
   if(line){
    const last=!!ev.ending&&ev.line===lines.length-1;
    const next=()=>{
@@ -140,7 +141,6 @@ function renderFaceEvent(el,replay=false){
    const text=button('',next,'alleyLine');
    text.append(node('b',talking?'モヒカン':last?'イベント結果':'路地裏'),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
    panel.append(text);
-   art.onclick=next;
    return;
   }
   const ready=replay||run.owned.some(i=>templates[i].range>=3||templates[i].srange>=3);
@@ -288,7 +288,6 @@ function renderCartEvent(el,replay=false){
  function draw(){
   panel.replaceChildren();
   panel.classList.remove('cartSelect');
-  art.onclick=null;
   const result=ev.result;
   const direction=ev.target==='men'?'rush reverse':'rush';
   const ending=district?'hero':factory?'ambush':'stopped';
@@ -322,7 +321,6 @@ function renderCartEvent(el,replay=false){
   const text=button('',next,'alleyLine');
   text.append(node('b',speaker||(district?'ニュー・ハムセル・デュシャン地区':factory?'工業地帯':'街中')),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
-  art.onclick=next;
  }
  draw();
 }
@@ -411,15 +409,20 @@ function ownsAffiliation(tag){
 function eventDice(skill,preview){
  return !preview&&['知識','閃き'].includes(skill)&&owns('socrates')?3:1;
 }
+function eventSkillValue(unit,skill,replay){
+ const value=derive(unit).exploration?.checks[skill];
+ // Events allow the entire owned roster. Replays only simulate the selected actor.
+ return value+grigoriBonus(unit,replay?[unit]:run.owned.map(i=>templates[i]));
+}
 function rollEventSkill(slot,skill,previewUnit=null){
  const unit=previewUnit??templates[run.owned[slot]];
- const value=derive(unit).exploration?.checks[skill];
+ const value=eventSkillValue(unit,skill,previewUnit!=null);
  if(!Number.isFinite(value))return null;
  const boost=unit.type==='kagami'&&['力技','俊敏'].includes(skill)&&(previewUnit||nextDeployment(slot).pp>=5);
  if(boost&&!previewUnit)unitCondition(slot).ppMissing+=5;
  const bonus=boost?12:0;
  const faces=[];
- const dice=eventDice(skill,previewUnit);
+ const dice=eventDice(skill,previewUnit)+facelessDie(unit);
  let rolled=0;
  const parts=[];
  for(let i=0;i<dice;i++){
@@ -539,7 +542,6 @@ function renderEggChicken(el,replay=false){
   }
   if(!replay)saveInterlude();
   panel.replaceChildren();
-  art.onclick=null;
   const [speaker,line]=lines[ev.line]||[];
   scene.dataset.speaker=speaker||'';
   if(!line){
@@ -563,7 +565,6 @@ function renderEggChicken(el,replay=false){
   if(gift)title.prepend(ui.icon('relic'));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
-  art.onclick=next;
  }
  draw();
 }
@@ -595,7 +596,6 @@ function renderSkillScene(el,replay,event,story){
  function draw(){
   if(!replay)saveInterlude();
   panel.replaceChildren();
-  art.onclick=null;
   const r=ev.result;
   const lines=r?[...(r.report?[r.report]:[]),...story.ending(r),r.reward]:intro;
   const line=lines[ev.line];
@@ -614,8 +614,8 @@ function renderSkillScene(el,replay,event,story){
    const select=node('select');
    select.setAttribute('aria-label',skill+'判定を行うユニット');
    pool.forEach((i,slot)=>{
-    const unit=templates[i],value=derive(unit).exploration?.checks[skill];
-    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+'＋'+dice+'D6',slot));
+    const unit=templates[i],value=eventSkillValue(unit,skill,replay);
+    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+'＋'+(dice+facelessDie(unit))+'D6',slot));
    });
    const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;
@@ -635,7 +635,6 @@ function renderSkillScene(el,replay,event,story){
   const text=button('',next,'alleyLine');
   text.append(node('b',speaker),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
-  art.onclick=next;
  }
  draw();
 }

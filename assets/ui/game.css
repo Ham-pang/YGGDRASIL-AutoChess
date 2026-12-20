@@ -618,7 +618,7 @@ body[data-screen=run] #journey{padding-top:clamp(12px,2vh,24px)}
  #runStrip>span{font-size:12px}
  #runIcons .unitIcon{--face:32px}
 }
-#blueIcons{background:linear-gradient(90deg,#17466c,#0e203e);border-bottom:2px solid #399ec5}
+#blueTeam{background:linear-gradient(90deg,#17466c,#0e203e);border-bottom:2px solid #399ec5}
 #redIcons{background:linear-gradient(90deg,#201c3c,#562743);border-bottom:2px solid #c85a7a;justify-content:flex-end}
 .unitStrip .unitIcon{
  --face:clamp(35px,2.65vw,42px);width:var(--face);height:calc(var(--face) + 4px);min-height:0;padding:3px 3px 7px;
@@ -642,34 +642,34 @@ body[data-screen=run] #journey{padding-top:clamp(12px,2vh,24px)}
 #unitTitle:not([data-contact=""])::after{content:attr(data-contact);display:block;color:#ffb182;font-size:13px}
 #unitPanel #unitTitle{flex-wrap:wrap}
 #unitPanel #unitTitle::after{flex-basis:100%}
-#tacticOptions{margin:7px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
-#tacticOptions button{white-space:nowrap;padding:6px 3px 9px;gap:4px;font-size:clamp(12px,1vw,15px);letter-spacing:0}
-#tacticOptions .icon{width:16px;height:16px}
-#tacticOptions [data-tactic="auto"]{grid-column:1/-1}
+:is(#tacticOptions,#teamOptions){margin:7px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+:is(#tacticOptions,#teamOptions) button{white-space:nowrap;padding:6px 3px 9px;gap:4px;font-size:clamp(12px,1vw,15px);letter-spacing:0}
+:is(#tacticOptions,#teamOptions) .icon{width:16px;height:16px}
+:is(#tacticOptions,#teamOptions) [data-tactic="auto"]{grid-column:1/-1}
 [data-tactic="auto"],[data-plan="auto"]{--accent:#ffdf74;--shade:#ffbd46;--deep:#975014}
 [data-tactic="rush"],[data-plan="rush"]{--accent:#ff9476;--shade:#e8613a;--deep:#8d321e}
 [data-tactic="range"],[data-plan="range"]{--accent:#6feaff;--shade:#36bffe;--deep:#146ba5}
 [data-tactic="hold"],[data-plan="hold"]{--accent:#78f6ad;--shade:#3ed78f;--deep:#157353}
 [data-tactic="flee"],[data-plan="flee"]{--accent:#ddafff;--shade:#c396ff;--deep:#7746b2}
-#tacticOptions button[aria-pressed=true]{
+:is(#tacticOptions,#teamOptions) button[aria-pressed=true]{
  --frame:var(--accent);--lip:#ffffffbe;--edge-dark:var(--deep);--base:var(--deep);
  --metal:linear-gradient(var(--accent) 50%,var(--shade) 50%);
  background:var(--accent);color:#06132c;text-shadow:0 1px #ffffff70
 }
-#tacticOptions button[aria-pressed=true] .icon{
+:is(#tacticOptions,#teamOptions) button[aria-pressed=true] .icon{
  background:currentColor;
  clip-path:polygon(0 44%,22% 44%,22% 60%,38% 60%,38% 44%,53% 44%,53% 28%,69% 28%,69% 12%,100% 12%,100% 35%,84% 35%,84% 51%,69% 51%,69% 67%,53% 67%,53% 84%,38% 84%,38% 100%,22% 100%,22% 84%,0 84%)
 }
-#tacticOptions button:focus-visible{background:#fff7bb}
+:is(#tacticOptions,#teamOptions) button:focus-visible{background:#fff7bb}
 #tacticHelp{font-size:13px;color:#d6e4ff;line-height:1.5}
-@media(max-width:1020px){#tacticOptions button{font-size:14px;min-height:45px}}
+@media(max-width:1020px){:is(#tacticOptions,#teamOptions) button{font-size:14px;min-height:45px}}
 @media(max-width:740px){
  .unitStrip>div{padding:3px;gap:2px}
  .unitStrip .unitIcon{--face:clamp(26px,calc(20% - 1.7px),34px);height:38px}
  .unitIcon .icon{width:10px;height:10px}
  .recruitNote{padding:8px 10px;font-size:14px;gap:7px}
 }
-@media(max-width:360px){#tacticOptions button{font-size:12px}}
+@media(max-width:360px){:is(#tacticOptions,#teamOptions) button{font-size:12px}}
 
 /* Unit dossier */
 .inspector{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow-y:auto;scrollbar-width:thin;padding:0}
@@ -735,6 +735,8 @@ body:has(dialog[open]){overflow:hidden}
 #guideBody{padding:clamp(14px,2vw,26px)}
 .guideDetail{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:25px}
 .guidePreview{align-self:start;position:sticky;top:92px;background:linear-gradient(#0c1c3077,#07122240),url("../images/backgrounds/arena.png") center/cover;border:2px solid #6786b3;box-shadow:0 0 0 2px var(--ink);overflow:hidden;image-rendering:pixelated}
+.guidePreview .grigoriLooks{position:relative;display:flex;justify-content:center;gap:10px;padding:7px;background:#07152ae6}
+.guidePreview .grigoriLooks .unitIcon{--face:44px;height:44px;padding:3px}
 .guidePreview canvas{display:block;position:relative;width:100%;height:auto;aspect-ratio:7/6}
 .guidePreview figcaption{color:#ffe1a4;position:relative;text-align:center;background:var(--heading);border-top:2px solid #8eb9df;font-weight:700;letter-spacing:.1em;padding:12px}
 .collectionTools{margin-bottom:19px}
@@ -1208,4 +1210,21 @@ body:has(dialog[open]){overflow:hidden}
  12%{transform:translateX(var(--opening,-25%))}
  40%{transform:translateX(-50%)}
  62%{transform:translateX(var(--reply,-75%))}
+}
+
+#blueTeam{align-items:center}
+#blueIcons{display:flex;flex:1;flex-wrap:wrap;gap:2px;min-width:0}
+.teamOrder{flex:none;min-height:36px;padding:5px 7px 8px;gap:4px;font-size:13px;letter-spacing:0;white-space:nowrap;color:var(--accent)}
+.teamOrder .icon{width:16px;height:16px}
+#teamPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max-height:94dvh;padding:16px;color:#eff7ff;background:#101e3c}
+#teamPanel::backdrop{background:#03091db3}
+#teamPanel header{display:flex;align-items:center;justify-content:space-between;color:var(--gold)}
+#teamPanel p{margin:10px 0 14px;line-height:1.6;color:#d6e4ff;font-size:14px}
+#closeTeam{min-width:36px;min-height:36px;padding:4px}
+#teamOptions button{min-height:44px}
+@media(max-width:680px){
+ #blueTeam{flex-wrap:nowrap}
+ .teamOrder{padding:4px 5px 7px;font-size:12px}
+ .teamOrder .icon{display:none}
+ #blueIcons .unitIcon{--face:30px;height:34px}
 }
