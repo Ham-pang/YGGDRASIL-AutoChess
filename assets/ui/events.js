@@ -791,7 +791,6 @@ function renderWallEvent(el,replay=false){
   const r=ev.result,lines=r?[...(r.report?[r.report]:[]),...endings[r.outcome]]:intro;
   const line=lines[ev.line],talk=line?.startsWith('「'),broken=r?.outcome==='broken';
   art.classList.toggle('broken',broken);
-  actor.classList.toggle('proud',!r&&ev.line>=5);
   actor.hidden=r?broken&&ev.line>=lines.length-5:ev.line<2;
   actor.classList.toggle('talking',!!talk);
   if(!line){choices();return}

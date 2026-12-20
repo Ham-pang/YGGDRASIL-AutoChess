@@ -1236,6 +1236,5 @@ body:has(dialog[open]){overflow:hidden}
  .wallBuilder.talking{animation:builderTalk .46s steps(2,end) infinite alternate}
  .wallEvent .broken{animation:wallBreak .32s ease-out}
 }
- .wallBuilder.proud{background-image:url('../images/wall-proud.png')}
 @keyframes builderTalk{to{transform:translateY(-2%)}}
 @keyframes wallBreak{from{filter:brightness(2.6)}40%{transform:translateX(5px)}70%{transform:translateX(-4px)}}
