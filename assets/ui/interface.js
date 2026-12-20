@@ -22,6 +22,8 @@ function createGameInterface($, sound, eventAdvanceTarget) {
     return atlasIcon('icon-' + name, tiles.indexOf(name), 8, 5);
   }
   function relicIcon(key) {
+    if (key === 'speedStar') return icon('star');
+    if (key === 'essentialism') return icon('book');
     const slot = relicTiles.indexOf(key);
     return slot < 0 ? icon('relic') : atlasIcon('relicIcon relic-' + key, slot, 5, 6);
   }

@@ -1247,3 +1247,21 @@ body:has(dialog[open]){overflow:hidden}
 }
 @keyframes builderTalk{to{transform:translateY(-2%)}}
 @keyframes wallBreak{from{filter:brightness(2.6)}40%{transform:translateX(5px)}70%{transform:translateX(-4px)}}
+.eventList button[data-event="wall2"]{background:linear-gradient(90deg,#0a1635ee 10%,#10203e55),url('../images/blocks.png') center/cover}
+.wallEvent.blockWall .alleyArt{background-image:url('../images/blocks.png')}
+.wallEvent.blockWall .dodged{background-image:url('../images/blocks-dodge.png')}
+.wallEvent.blockWall .broken{background-image:url('../images/blocks-broken.png')}
+.blockWall .blockBand{position:absolute;inset:0;background:inherit;pointer-events:none}
+.blockWall :is(.broken,.dodged) .blockBand{display:none}
+.blockBand.upper{clip-path:inset(28% 22% 61% 23%);--shift:4%;--delay:-.9s}
+.blockBand.middle{clip-path:inset(45% 19% 42% 21%);--shift:-5%;--delay:-.4s}
+.blockBand.lower{clip-path:inset(62% 26% 26% 17%);--shift:6%;--delay:-1.7s}
+@media(prefers-reduced-motion:no-preference){
+ .blockWall .blockBand{animation:wallShift 2.4s steps(3,end) var(--delay) infinite}
+ .blockWall .dodged{animation:wallDodge .32s steps(4,end)}
+}
+@keyframes wallShift{
+ 0%,34%,83%,100%{transform:none;filter:none}
+ 40%,65%{transform:translateX(var(--shift));filter:drop-shadow(0 5px 3px #031d38aa)}
+}
+@keyframes wallDodge{from{filter:brightness(2.1) blur(3px)}to{filter:none}}

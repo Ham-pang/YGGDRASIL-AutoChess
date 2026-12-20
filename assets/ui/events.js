@@ -7,7 +7,8 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
  {id:'wisdom',title:'知恵の試練',canStart:()=>!run.owned.includes(byKey.kagami),render:renderWisdom},
  {id:'socrates',title:'全てを知りし者',render:renderSocrates},
  {id:'eggChicken',title:'卵が先か鶏が先か',render:renderEggChicken},
- {id:'wall',title:'最強の壁①',render:renderWallEvent}];
+ {id:'wall',title:'最強の壁①',render:renderWallEvent},
+ {id:'wall2',title:'最強の壁②',after:'wall',render:renderWallEvent}];
 
 function eventPool(events,seen){
  const pool=[];
@@ -16,6 +17,7 @@ function eventPool(events,seen){
   if(e.after){
    if(!seen.includes(e.after))continue;
    if(e.after==='wall'&&run.wallOutcome!=='broken')continue;
+   if(e.after==='wall2'&&!['broken','point'].includes(run.wall2Outcome))continue;
    pool.push(e); // A continuation gets two tickets in total.
   }
   pool.push(e);
@@ -419,6 +421,7 @@ function ownsAffiliation(tag){
 
 // Call once on committing an event check, never when rendering choices.
 function eventDice(skill,preview){
+ if(!preview&&skill==='話術'&&owns('essentialism'))return 2;
  return !preview&&['知識','閃き'].includes(skill)&&owns('socrates')?3:1;
 }
 function eventSkillValue(unit,skill,replay){
@@ -705,17 +708,43 @@ function renderSocrates(el,replay=false){
  });
 }
 
+function wallHitStats(unit,slot,replay){
+ const stats=derive(unit);
+ if(!replay)prepareBattleStats({...unit,slot,side:0},stats);
+ const rate=replay?unit.rage:nextDeployment(slot).rage;
+ const allies=replay?[unit]:run.owned.map(i=>templates[i]);
+ const value=stats.hit+grigoriBonus(unit,allies)+(isReactionType(unit)?enhanced(rate):0);
+ const dice=(stats.hitDice??stats.dice)+checkBonusDice(unit,rate)+Number(!replay&&owns('hitDie'));
+ return {value,dice,lucky:!replay&&owns('luck')};
+}
 function renderWallEvent(el,replay=false){
+ const second=this.id==='wall2';
  const ev=replay?{line:0}:run.event;
  const pool=replay?[...basics,...pcs]:run.owned;
  const scene=node('section',undefined,'alleyScene cartScene wallEvent');
  const art=node('div',undefined,'alleyArt'),actor=node('div',undefined,'wallBuilder');
+ if(second){
+  scene.classList.add('blockWall');
+  for(const band of ['upper','middle','lower'])art.append(node('div',undefined,'blockBand '+band));
+ }
  const panel=node('div',undefined,'alleyPanel');
  panel.setAttribute('aria-live','polite');
  art.append(actor,node('h1',this.title));
  scene.append(art,panel);
  el.append(scene);
- const intro=[
+ const intro=second?[
+  '道を歩いていると、行き止まりに突き当たった。','またか……',
+  '「うぉれの壁ぇはユグドラシィル一ぃぃいいぃぃい！！！」',
+  'イッポンダタラが壁を作っていた。','またお前か',
+  '「よぉぉぉく来たな壁壊しぃいいいいここで会ったが100年目ぇええええ！！！」',
+  '「ユグドラシルで壁を作り続けて100年目ぇえええええええ！！！」',
+  '「いくらぁああ壁壊しでもぉおおこの壁は突破できなぃいいいい！！！！」',
+  '「こんどこそ最強の壁だぁぁあああああああ！！！！！」',
+  'どんな壁なんだ？','「うぉうぉうぉおおおおおおうぉれの壁が気になるかああああ！？！？」',
+  '「壁ヴぁかかああああ！？」','「うぉれの壁は壊せないいいいい！！！」',
+  '「なぜならぁぁぁぁあああ！！！攻撃がぁ！当たらなぁあいい！！」',
+  '「当たらなければぁぁ！壊れなぁぁい！！最強おおおおおお！！」'
+ ]:[
   '道を歩いていると、行き止まりに突き当たった。',
   'ここは行き止まりじゃなかったと思うけど……',
   '「うぉれの壁ぇはユグドラシィル一ぃぃいいぃぃい！！！」',
@@ -725,7 +754,19 @@ function renderWallEvent(el,replay=false){
   '「無駄だぁぁあああ！！うぉまえのようなこんにゃく野郎には壁は突破できなぃいいいい！！！！」',
   '「うぉれの壁は最強の壁だぁぁあああああああ！！！！！」'
  ];
- const endings={
+ const rewards=second?{broken:'speedStar',point:'essentialism'}:{broken:'wallBreaker'};
+ const farewell=['「次ィこそはぁぁあああもっともっと最強の壁ぇを用意してやるぅうううう！！！」',
+  '「期待していろおおおお壁壊しぃいいいいい！！！！」','イッポンダタラは去っていった。','厄介な奴に目を付けられてしまったな。'];
+ const endings=second?{
+  broken:['「ヴぁ、ヴぁ、ヴぁかなぁあああああああああああ」','「うぉれの壁ェが速さでェええええ負けたあああああ」',
+   ...farewell,'レリック獲得　'+relicBook.speedStar.join(' ／ ')],
+  point:['避ける壁は壁の役目を果たしているのか？','「…………」','「！！！！！！！！！！！！！！！！！！！！！！！！！」',
+   '「かかか壁をこ越えた壁は壁じゃなくなっちまったああああああああああああ」',
+   '「うぉうぉれはいったいなんのためにいいいいいいいい」','壁以外に使い道はあるかもな。',
+   '「ははは恥の上塗りいいいいい！！壁があったら入りたいいいいい！！！」',
+   ...farewell,'レリック獲得　'+relicBook.essentialism.join(' ／ ')],
+  detour:['「壁ぇに恐れをなしてお帰りなさるかぁああああ！？」','「こんにゃく野郎ううううう！！！！！」','付き合いきれない。回り道をしよう。','報酬なし']
+ }:{
   broken:['「うぉれの壁がぁああああああああ！！！！」',
    '「次ィこそはぁぁあああもっともっと最強の壁ぇを用意してやるぅうううう！！！」',
    '「期待していろおおおお壁壊しぃいいいいい！！！！」',
@@ -742,15 +783,35 @@ function renderWallEvent(el,replay=false){
   ev.result={outcome,report};
   ev.line=0;
   if(!replay){
-   run.wallOutcome=outcome;
-   if(outcome==='broken'&&!owns('wallBreaker'))acquireRelic('wallBreaker');
-   if(outcome==='detour')run.wallDetour=true;
+   if(second)run.wall2Outcome=outcome;
+   else run.wallOutcome=outcome;
+   const key=rewards[outcome];
+   if(key&&!owns(key))acquireRelic(key);
+   if(!second&&outcome==='detour')run.wallDetour=true;
   }
   if(outcome==='broken')sound.play('hit');
   draw();
  }
  function attempt(slot){
   const unit=templates[pool[slot]];
+  if(second){
+   if(ev.miss||ev.result)return;
+   const {value,dice,lucky}=wallHitStats(unit,slot,replay);
+   const parts=[];
+   let total=value;
+   for(let i=0;i<dice;i++){
+    const record={faces:[]};
+    total+=roll(1,lucky,record);
+    const label=record.critical?'クリティカル！':record.faces.some(n=>n<0)?'ファンブル！':'';
+    parts.push(label+record.faces.map((n,j)=>n<0?'−'+(-n):j?'＋'+n:n).join(''));
+   }
+   if(!replay&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;
+   const report=unit.name+'　命中 '+value+'＋'+dice+'D6（'+parts.join('、')+'）＝ '+total+' ／ 難易度30';
+   if(total>=30)return resolve('broken',report+'　破壊成功！');
+   ev.miss=report+'　壁に避けられた！';
+   ev.line=0;
+   return draw();
+  }
   let total,report,success;
   if(ev.action==='force'){
    const r=rollEventSkill(slot,'力技',replay?unit:null);
@@ -766,6 +827,26 @@ function renderWallEvent(el,replay=false){
  }
  function choose(action){ev.action=action;draw()}
  function choices(){
+  if(second){
+   const point=button('指摘する。',()=>resolve('point'));
+   const back=button('引き返す。',()=>resolve('detour'));
+   if(ev.miss){panel.append(point,back);return}
+   if(!ev.action){panel.append(button('壁を壊す。',()=>choose('method')),point,back);return}
+   if(ev.action==='method'){
+    panel.append(button('命中判定【30】',()=>choose('hit')),point,button('戻る',()=>choose(null)));
+    return;
+   }
+   const select=node('select');
+   select.setAttribute('aria-label','命中判定を行うユニット');
+   pool.forEach((i,slot)=>{
+    const unit=templates[i],{value,dice}=wallHitStats(unit,slot,replay);
+    select.add(new Option((slot+1)+'. '+unit.name+'　命中 '+value+'＋'+dice+'D6',slot));
+   });
+   panel.classList.add('cartSelect');
+   panel.append(node('b','命中　難易度【30】 ／ 挑戦は1回だけ'),select,
+    button('戻る',()=>choose('method')),button('命中判定',()=>attempt(Number(select.value)),'primary'));
+   return;
+  }
   if(!ev.action){
    panel.append(button('壁を壊す。',()=>choose('method')),button('イッポンダタラを壊す。',()=>resolve('fight')),button('引き返す。',()=>resolve('detour')));
   }else if(ev.action==='method'){
@@ -791,10 +872,11 @@ function renderWallEvent(el,replay=false){
   if(!replay)saveInterlude();
   panel.replaceChildren();
   panel.classList.remove('cartSelect');
-  const r=ev.result,lines=r?[...(r.report?[r.report]:[]),...endings[r.outcome]]:intro;
+  const r=ev.result,lines=r?[...(r.report?[r.report]:[]),...endings[r.outcome]]:ev.miss?[ev.miss]:intro;
   const line=lines[ev.line],talk=line?.startsWith('「'),broken=r?.outcome==='broken';
   art.classList.toggle('broken',broken);
-  actor.hidden=r?broken&&ev.line>=lines.length-5:ev.line<2;
+  art.classList.toggle('dodged',second&&(r?.outcome==='point'||!!ev.miss));
+  actor.hidden=r?!!rewards[r.outcome]&&ev.line>=lines.length-(second?3:5):!ev.miss&&ev.line<2;
   actor.classList.toggle('talking',!!talk);
   if(!line){choices();return}
   const last=r&&ev.line===lines.length-1;
@@ -802,10 +884,10 @@ function renderWallEvent(el,replay=false){
    if(last)return replay?openEventGuide():finishInterlude();
    ev.line++;draw();
   };
-  const speaker=last?'イベント結果':r?.report===line?'判定結果':talk?'イッポンダタラ':'工業地帯';
+  const speaker=last?'イベント結果':(r?.report===line||ev.miss===line)?'判定結果':talk?'イッポンダタラ':'工業地帯';
   const text=button('',next,'alleyLine');
   const title=node('b',speaker);
-  if(last&&broken)title.prepend(ui.relicIcon('wallBreaker'));
+  if(last&&rewards[r.outcome])title.prepend(ui.relicIcon(rewards[r.outcome]));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
  }
