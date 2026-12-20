@@ -1,19 +1,32 @@
 'use strict';
-// Registration order sets the fixed encounters until all nine gaps can be filled.
+// Registration order is used only by the event guide.
 const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent},
  {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',impactDice:3,cartHP:10,render:renderCartEvent},
  {id:'factoryCart',after:'cart',title:'恐怖！暴走人食いトロッコ！！②',impactDice:4,cartHP:15,render:renderCartEvent},
  {id:'districtCart',after:'factoryCart',title:'恐怖！暴走人食いトロッコ！！③',canStart:()=>!run.owned.includes(byKey.hamcel),impactDice:5,cartHP:20,render:renderCartEvent},
  {id:'wisdom',title:'知恵の試練',canStart:()=>!run.owned.includes(byKey.kagami),render:renderWisdom},
  {id:'socrates',title:'全てを知りし者',render:renderSocrates},
- {id:'eggChicken',title:'卵が先か鶏が先か',render:renderEggChicken}];
+ {id:'eggChicken',title:'卵が先か鶏が先か',render:renderEggChicken},
+ {id:'wall',title:'最強の壁①',render:renderWallEvent}];
+
+function eventPool(events,seen){
+ const pool=[];
+ for(const e of events){
+  if(seen.includes(e.id)||e.canStart&&!e.canStart())continue;
+  if(e.after){
+   if(!seen.includes(e.after))continue;
+   if(e.after==='wall'&&run.wallOutcome!=='broken')continue;
+   pool.push(e); // A continuation gets two tickets in total.
+  }
+  pool.push(e);
+ }
+ return pool;
+}
 
 function advanceAfterRewards(){
  const seen=run.seenEvents??=[];
- const eligible=e=>!seen.includes(e.id)&&(!e.canStart||e.canStart());
- const event=journeyEvents.length>=9
-  ? pick(journeyEvents.filter(e=>eligible(e)&&(!e.after||seen.includes(e.after))))
-  : journeyEvents.slice(run.level-1,run.level).find(eligible);
+ const pool=eventPool(journeyEvents,seen);
+ const event=pool.length?pick(pool):null;
  if(event){
   seen.push(event.id);
   run.event={id:event.id,block:0,line:0};
@@ -29,7 +42,8 @@ function saveInterlude(){
 function finishInterlude(){
  const {id,result}=run.event||{};
  const ambush=id==='factoryCart'&&result?.success?'factoryCart':
-  id==='socrates'&&result?.success===false?'socrates':null;
+  id==='socrates'&&result?.success===false?'socrates':
+  id==='wall'&&result?.outcome==='fight'?'wall':null;
  delete run.event;
  run.level++;
  nextLevel(ambush);
@@ -686,4 +700,111 @@ function renderSocrates(el,replay=false){
    'モヒカンが襲い掛かってきた。'
   ]
  });
+}
+
+function renderWallEvent(el,replay=false){
+ const ev=replay?{line:0}:run.event;
+ const pool=replay?[...basics,...pcs]:run.owned;
+ const scene=node('section',undefined,'alleyScene cartScene wallEvent');
+ const art=node('div',undefined,'alleyArt'),actor=node('div',undefined,'wallBuilder');
+ const panel=node('div',undefined,'alleyPanel');
+ panel.setAttribute('aria-live','polite');
+ art.append(actor,node('h1',this.title));
+ scene.append(art,panel);
+ el.append(scene);
+ const intro=[
+  '道を歩いていると、行き止まりに突き当たった。',
+  'ここは行き止まりじゃなかったと思うけど……',
+  '「うぉれの壁ぇはユグドラシィル一ぃぃいいぃぃい！！！」',
+  'よく見るとイッポンダタラが壁を作っていた。',
+  '道をふさがれると迷惑だ。',
+  '「うぉまえ！？うぉれが壁を作ることを邪魔する気かぁあああああ！？！？」',
+  '「無駄だぁぁあああ！！うぉまえのようなこんにゃく野郎には壁は突破できなぃいいいい！！！！」',
+  '「うぉれの壁は最強の壁だぁぁあああああああ！！！！！」'
+ ];
+ const endings={
+  broken:['「うぉれの壁がぁああああああああ！！！！」',
+   '「次ィこそはぁぁあああもっともっと最強の壁ぇを用意してやるぅうううう！！！」',
+   '「期待していろおおおお壁壊しぃいいいいい！！！！」',
+   'イッポンダタラは去っていった。','やれやれ、これで通れる。','………','あいつ次こそはつったか？？？',
+   'レリック獲得　'+relicBook.wallBreaker.join(' ／ ')],
+  fight:['「うぉ、うぉれを狙うつもりかぁああああ破廉恥野郎ううううう！！！！！」',
+   '「うぉれが簡単に屈すると思うなぁああああああ！！！！」','「壁の建材にしてやるぅううううう！！！！」',
+   '次の戦闘は全ルートで工業地帯のイッポンダタラ5体と対決。'],
+  detour:['「壁ぇに恐れをなしてお帰りなさるかぁああああ！？」','「こんにゃく野郎ううううう！！！！！」',
+   '付き合いきれない。回り道をしよう。','次の戦闘の最初の1R、味方全員の行動値−10（最低1）。']
+ };
+ function resolve(outcome,report=''){
+  if(ev.result)return;
+  ev.result={outcome,report};
+  ev.line=0;
+  if(!replay){
+   run.wallOutcome=outcome;
+   if(outcome==='broken'&&!owns('wallBreaker'))acquireRelic('wallBreaker');
+   if(outcome==='detour')run.wallDetour=true;
+  }
+  if(outcome==='broken')sound.play('hit');
+  draw();
+ }
+ function attempt(slot){
+  const unit=templates[pool[slot]];
+  let total,report,success;
+  if(ev.action==='force'){
+   const r=rollEventSkill(slot,'力技',replay?unit:null);
+   total=r.total;success=total>=12;
+   report='力技 '+r.value+(r.bonus?'＋'+r.bonus:'')+'＋1D6（'+r.detail+'）＝ '+total+' ／ 難易度12';
+  }else{
+   const [dice,bonus]=strongestAttack(unit);
+   const rolls=Array.from({length:dice},die);
+   total=rolls.reduce((a,b)=>a+b,bonus);success=total>=20;
+   report='攻撃 '+rolls.join('＋')+(bonus?'＋'+bonus:'')+' ＝ '+total+'ダメージ ／ 必要20';
+  }
+  resolve(success?'broken':'detour',unit.name+'　'+report+(success?'　破壊成功！':'　破壊失敗…'));
+ }
+ function choose(action){ev.action=action;draw()}
+ function choices(){
+  if(!ev.action){
+   panel.append(button('壁を壊す。',()=>choose('method')),button('イッポンダタラを壊す。',()=>resolve('fight')),button('引き返す。',()=>resolve('detour')));
+  }else if(ev.action==='method'){
+   panel.append(button('力技判定【12】',()=>choose('force')),button('攻撃【20ダメージ】',()=>choose('attack')),button('戻る',()=>choose(null)));
+  }else{
+   const force=ev.action==='force',select=node('select');
+   select.setAttribute('aria-label','壁を壊すユニット');
+   pool.forEach((i,slot)=>{
+    const unit=templates[i],value=eventSkillValue(unit,'力技',replay);
+    if(force&&!Number.isFinite(value))return;
+    const [n,b]=strongestAttack(unit);
+    const extra=unit.type==='kagami'&&(replay||nextDeployment(slot).pp>=5)?'＋12（PP5）':'';
+    const stat=force?'力技 '+value+extra+'＋1D6':'攻撃 '+n+'D6'+(b?'＋'+b:'');
+    select.add(new Option((slot+1)+'. '+unit.name+'　'+stat,slot));
+   });
+   const go=button(force?'力技判定':'攻撃する',()=>attempt(Number(select.value)),'primary');
+   go.disabled=!select.length;
+   panel.classList.add('cartSelect');
+   panel.append(node('b',(force?'力技　難易度12':'攻撃　20ダメージ以上')+' ／ 失敗すると引き返す'),select,button('戻る',()=>choose('method')),go);
+  }
+ }
+ function draw(){
+  if(!replay)saveInterlude();
+  panel.replaceChildren();
+  panel.classList.remove('cartSelect');
+  art.onclick=null;
+  const r=ev.result,lines=r?[...(r.report?[r.report]:[]),...endings[r.outcome]]:intro;
+  const line=lines[ev.line],talk=line?.startsWith('「'),broken=r?.outcome==='broken';
+  art.classList.toggle('broken',broken);
+  actor.hidden=r?broken&&ev.line>=lines.length-5:ev.line<2;
+  actor.classList.toggle('talking',!!talk);
+  if(!line){choices();return}
+  const last=r&&ev.line===lines.length-1;
+  const next=()=>{
+   if(last)return replay?openEventGuide():finishInterlude();
+   ev.line++;draw();
+  };
+  const speaker=last?'イベント結果':r?.report===line?'判定結果':talk?'イッポンダタラ':'工業地帯';
+  const text=button('',next,'alleyLine');
+  text.append(node('b',speaker),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
+  panel.append(text);
+  art.onclick=next;
+ }
+ draw();
 }

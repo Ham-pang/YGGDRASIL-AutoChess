@@ -1228,3 +1228,13 @@ body:has(dialog[open]){overflow:hidden}
  .teamOrder .icon{display:none}
  #blueIcons .unitIcon{--face:30px;height:34px}
 }
+.eventList button[data-event="wall"]{background:linear-gradient(90deg,#0c1732 6%,#0b213966),url('../images/wall-intact.png') center/cover}
+.wallEvent .alleyArt{background:center/cover url('../images/wall-intact.png')}
+.wallEvent .alleyArt.broken{background-image:url('../images/wall-broken.png')}
+.wallBuilder{position:absolute;inset:5% 2% 3% 59%;background:center bottom/contain no-repeat url('../images/wall-builder.png');transform:scaleX(-1);filter:drop-shadow(0 5px 4px #031120aa)}
+@media(prefers-reduced-motion:no-preference){
+ .wallBuilder.talking{animation:builderTalk .46s steps(2,end) infinite alternate}
+ .wallEvent .broken{animation:wallBreak .32s ease-out}
+}
+@keyframes builderTalk{to{transform:translateY(-2%) scaleX(-1)}}
+@keyframes wallBreak{from{filter:brightness(2.6)}40%{transform:translateX(5px)}70%{transform:translateX(-4px)}}

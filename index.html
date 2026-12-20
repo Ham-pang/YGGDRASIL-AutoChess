@@ -213,6 +213,7 @@ const genericTypes=new Set(['mohawk','clap']);
 function unitCategory(unit){return unit.category||(genericTypes.has(unit.type)?'generic':'pc')}
 function hasFixedRage(u){return unitCategory(u)==='boss'&&u.type!=='chikira'}
 const relicBook={
+ wallBreaker:['壁壊し1級','味方の攻撃が壁に当たると、残りHPにかかわらず即座に破壊する。'],
  birth:['誕生の祝福','味方全滅時、戦場の味方全員が復活し、HP・PP・暴走率と状態異常を完全回復する。発動後に消滅。'],
  creation:['創造の祝福','戦闘ごとに味方それぞれが1回、PP不足時に自動でPPを全回復する。'],
  socrates:['ソクラテスの無駄知識','知識・閃きの技能判定に＋2D6。'],
@@ -350,7 +351,7 @@ const dollEncounter='人形部隊';
 function tuneEncounter(stage,level){
  // Both leaders summon their own reinforcements at battle start.
  if(stage.name===ratEncounter||stage.name===dollEncounter)return stage;
- if(stage.cartAmbush||stage.socrates){stage.terrain='factory';return stage}
+ if(stage.wallAmbush||stage.cartAmbush||stage.socrates){stage.terrain='factory';return stage}
  if(stage.balanceRevision===118)return stage;
  const ids=stage.ids;
  if(level===5&&ids.length===7)ids.splice(6);
@@ -529,7 +530,7 @@ function takeReward(kind){
  run.joined=i;run.autoRecruit=!random;run.phase='joined';
  showRun(true);
 }
-const eventRelics=new Set(['birth','creation','cursedFace','socrates']);
+const eventRelics=new Set(['birth','creation','cursedFace','socrates','wallBreaker']);
 function availableRelics(){return Object.keys(relicBook).filter(k=>!eventRelics.has(k)&&!run.relics.includes(k))}
 function beginRun(){
  run={phase:'starter',level:1,losses:0,owned:[],party:[],relics:[],positions:{},options:sample(pcs,3)};
@@ -538,7 +539,11 @@ function beginRun(){
 function nextLevel(ambush){
  run.phase='route';run.losses=0;
  run.routes=encounterOptions(run.level);
- if(ambush==='socrates'){
+ if(ambush==='wall'){
+  run.routes=run.routes.map(({shape})=>({
+   shape,terrain:'factory',name:'最強の壁',ids:Array(5).fill(byKey.ippon),wallAmbush:true
+  }));
+ }else if(ambush==='socrates'){
   run.routes=run.routes.map(({shape})=>({
    shape,terrain:'factory',name:'全てを知りし者',ids:[byKey.mohawk],socrates:true
   }));
@@ -664,6 +669,7 @@ function afterBattle(winner){
   run.notice='敗北：出撃ユニットの状態を戦闘開始前に戻しました。';
  }else settleBattle(winner===0);
  delete run.fatigue;
+ delete run.wallDetour;
  run.phase='result';run.won=winner===0;
  if(winner===1)run.losses++;
  storeRun();$('runResult').hidden=false;
@@ -767,7 +773,7 @@ function rogueMode(){
   const repeats=(run.routes||[]).filter(stage=>stage.ids.includes(byKey.mom));
   if(repeats.length===2)Object.assign(repeats[1],duoEncounter());
  }
- if(run?.level===10&&run.routes?.length&&!run.routes.some(stage=>stage.cartAmbush||stage.socrates||stage.ids.includes(byKey.mom)))run.routes=encounterOptions(10);
+ if(run?.level===10&&run.routes?.length&&!run.routes.some(stage=>stage.wallAmbush||stage.cartAmbush||stage.socrates||stage.ids.includes(byKey.mom)))run.routes=encounterOptions(10);
  if(run?.phase){if(run.phase==='result'){enterRewards();return}showRun()}else beginRun();
 }
 function addFormationStats(card,select,slot,unit){
@@ -937,6 +943,7 @@ function showRun(animateRecruit=false){
   const report=node('details');report.append(node('summary','前戦の睡眠休憩・獲得因子'));
   for(const line of run.restReport)report.append(node('p',line));el.append(report);
  }
+ if(run.wallDetour)el.append(node('p','回り道：次の戦闘の最初の1R、味方全員の行動値−10（最低1）。','runNotice'));
  if(run.fatigue)el.append(node('p','疲労：次の戦闘の最初の1R、味方全員の行動値−5。','runNotice'));
  if(run.notice)el.append(node('p',run.notice,'runNotice'));
  inventory(el);
@@ -2321,6 +2328,7 @@ const grigoriWeapons={
  pomBlast:{name:'また逢う日まで',power:[5,0]}
 };
 function attackPower(u,t,ability,kind,charge,mods){
+ if(equipped(u,'wallBreaker')&&iceWalls.includes(t))return t.hp;
  // MoM's reaction bonus applies to opposed rolls, not weapon damage.
  const powerBoost=u.type==='mom'?0:enhancement(u);
  const weapon=u.type==='grigori'?grigoriWeapons[kind]:null;
@@ -3226,7 +3234,9 @@ const grenadeFlight=.6;
 let trains=[];
 function railSpeed(u){
  const fatigue=mode==='rogue'&&run?.fatigue&&u.side===0&&time<roundSeconds?5:0;
- return piola(u)-fatigue+4*kagamiStage(u)+(isSensory(u)?enhanced(u.rageNow):0)+(time<u.speedUntil?u.speedBonus:0)+(time<u.leadUntil?8:0);
+ const bonus=piola(u)-fatigue+4*kagamiStage(u)+(isSensory(u)?enhanced(u.rageNow):0)+(time<u.speedUntil?u.speedBonus:0)+(time<u.leadUntil?8:0);
+ if(mode==='rogue'&&run?.wallDetour&&u.side===0&&time<roundSeconds)return Math.max(1-(u.s??baseStats(u,settings())).agi,bonus-10);
+ return bonus;
 }
 function cooldownSpeed(u){
  if(!railSpeed(u))return 1;
