@@ -437,21 +437,31 @@ function eventSkillValue(unit,skill,replay){
  // Events allow the entire owned roster. Replays only simulate the selected actor.
  return value+grigoriBonus(unit,replay?[unit]:run.owned.map(i=>templates[i]));
 }
+function eventLuck(unit,slot,preview,lucky=false){
+ if(unit.type!=='marina'||preview)return luckTier(unit,lucky);
+ return luckTier({...unit,...nextDeployment(slot)},lucky);
+}
+function revelation(unit,skill,slot,preview){
+ return unit.type==='marina'&&['幸運','閃き'].includes(skill)&&(preview||nextDeployment(slot).pp>=3);
+}
 function rollEventSkill(slot,skill,previewUnit=null){
  const unit=previewUnit??templates[run.owned[slot]];
  const value=eventSkillValue(unit,skill,previewUnit!=null);
  if(!Number.isFinite(value))return null;
  const boost=unit.type==='kagami'&&['力技','俊敏'].includes(skill)&&(previewUnit||nextDeployment(slot).pp>=5);
  if(boost&&!previewUnit)unitCondition(slot).ppMissing+=5;
- const bonus=boost?12:0;
+ const inspired=revelation(unit,skill,slot,!!previewUnit);
+ if(inspired&&!previewUnit)unitCondition(slot).ppMissing+=3;
+ const bonus=boost?12:inspired?6:0;
+ const luck=eventLuck(unit,slot,!!previewUnit);
  const faces=[];
  const dice=eventDice(skill,previewUnit);
  let rolled=0;
  const parts=[];
  for(let i=0;i<dice;i++){
   faces.length=0;
-  rolled+=roll(1,false,{faces});
-  const outcome=faces[0]===6?'クリティカル！':faces[0]===1?'ファンブル！':'';
+  rolled+=roll(1,luck,{faces});
+  const outcome=faces[0]>=6-luck?'クリティカル！':faces[0]<=1+luck?'ファンブル！':'';
   parts.push(outcome+faces.map((n,i)=>n<0?'−'+(-n):i?'＋'+n:n).join(''));
  }
  if(!previewUnit&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;
@@ -609,9 +619,9 @@ function renderSkillScene(el,replay,event,story){
   let report='',success=false;
   if(slot!==undefined){
    const unit=templates[pool[slot]],skill=ev.skill||skills[0];
-   const {value,total,detail,dice}=rollEventSkill(slot,skill,replay?unit:null);
+   const {value,bonus,total,detail,dice}=rollEventSkill(slot,skill,replay?unit:null);
    success=total>=difficulty;
-   report=unit.name+'　'+skill+' '+value+' ＋ '+dice+'D6（'+detail+'）＝ '+total+' ／ 難易度'+difficulty+'　'+(success?'成功！':'失敗');
+   report=unit.name+'　'+skill+' '+value+(bonus?'＋'+bonus+'（天啓！ PP3）':'')+' ＋ '+dice+'D6（'+detail+'）＝ '+total+' ／ 難易度'+difficulty+'　'+(success?'成功！':'失敗');
   }
   ev.result={success,report,...story.resolve(success,pool)};
   ev.line=0;
@@ -639,7 +649,7 @@ function renderSkillScene(el,replay,event,story){
    select.setAttribute('aria-label',skill+'判定を行うユニット');
    pool.forEach((i,slot)=>{
     const unit=templates[i],value=eventSkillValue(unit,skill,replay);
-    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+'＋'+dice+'D6',slot));
+    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+(revelation(unit,skill,slot,replay)?'＋6（天啓！ PP3）':'')+'＋'+dice+'D6',slot));
    });
    const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;
@@ -832,7 +842,7 @@ function renderWallEvent(el,replay=false){
    let total=value;
    for(let i=0;i<dice;i++){
     const record={faces:[]};
-    total+=roll(1,lucky,record);
+    total+=roll(1,eventLuck(unit,slot,replay,lucky),record);
     const label=record.critical?'クリティカル！':record.faces.some(n=>n<0)?'ファンブル！':'';
     parts.push(label+record.faces.map((n,j)=>n<0?'−'+(-n):j?'＋'+n:n).join(''));
    }
