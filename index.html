@@ -352,6 +352,7 @@ function openPosition(side,list){
 const ratEncounter='ユグドラ民は電気鼠の夢を見るか';
 const dollEncounter='人形部隊';
 function tuneEncounter(stage,level){
+ if(stage.ydfStop)return stage; // The inspection always has exactly ten officers.
  // Both leaders summon their own reinforcements at battle start.
  if(stage.name===ratEncounter||stage.name===dollEncounter)return stage;
  if(stage.wallAmbush||stage.cartAmbush||stage.socrates){stage.terrain='factory';return stage}
@@ -543,7 +544,12 @@ function beginRun(){
 function nextLevel(ambush){
  run.phase='route';run.losses=0;
  run.routes=encounterOptions(run.level);
- if(ambush==='wall'){
+ if(ambush==='ydfStop'){
+  run.routes=run.routes.map(({shape})=>({
+   shape,terrain:'city',name:ydfStopTitle,ydfStop:true,
+   ids:['aiou','officer','officer','officer','ydf','ydf','blaster','blaster','nightstick','nightstick'].map(k=>byKey[k])
+  }));
+ }else if(ambush==='wall'){
   run.routes=run.routes.map(({shape})=>({
    shape,terrain:'factory',name:'最強の壁',ids:Array(5).fill(byKey.ippon),wallAmbush:true
   }));
@@ -575,6 +581,17 @@ function acquireRelic(key){
  discover('relics',key);
  if(key==='max'&&!run.relics.includes(key))run.owned.forEach((_,i)=>{const c=unitCondition(i);c.hpMissing+=10;c.ppMissing+=10});
  run.relics.push(key);
+}
+function confiscateRelic(key){
+ const index=run.relics.indexOf(key);
+ if(index<0)return;
+ run.relics.splice(index,1);
+ // Like acquisition, changing the cap preserves current HP/PP up to the new maximum.
+ if(key==='max'&&!run.relics.includes(key))run.owned.forEach((_,i)=>{
+  const c=unitCondition(i);
+  c.hpMissing=Math.max(0,c.hpMissing-10);
+  c.ppMissing=Math.max(0,c.ppMissing-10);
+ });
 }
 function initialFactor(u){return u.type==='kuro'?6:['saki','zeed'].includes(u.type)?3:0}
 function unitCondition(slot){
@@ -675,6 +692,7 @@ function afterBattle(winner){
  delete run.fatigue;
  delete run.wallDetour;
  run.phase='result';run.won=winner===0;
+ if(run.won&&run.stage.ydfStop)run.notice='YDFを退け、レリックの没収を免れた。';
  if(winner===1)run.losses++;
  storeRun();$('runResult').hidden=false;
  const ending=runEnding();

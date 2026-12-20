@@ -1238,6 +1238,49 @@ body:has(dialog[open]){overflow:hidden}
  #blueIcons .unitIcon{--face:30px;height:34px}
 }
 .eventList button[data-event="wall"]{background:linear-gradient(90deg,#0c1732 6%,#0b213966),url('../images/wall-intact.png') center/cover}
+.eventList button[data-event="ydfStop"]{
+ background:linear-gradient(90deg,#080f29 5%,#12183377 70%,#090e28ce),url('../images/backgrounds/city.png') center 11%/cover
+}
+.ydfStop .alleyArt{container-type:size;isolation:isolate;background:#0f1931}
+.ydfStop .alleyArt::before{
+ content:"";position:absolute;inset:0 0 auto;height:220%;z-index:-1;
+ background:linear-gradient(#10122222,#050e2577 45%),center top/cover url('../images/backgrounds/city.png')
+}
+.ydfOfficer{
+ position:absolute;left:52%;bottom:-1%;translate:-50% 0;width:min(95cqh,88cqw);aspect-ratio:1;
+ background:left bottom/300% 100% no-repeat url('../images/ydf-questioning.png');
+ image-rendering:pixelated;transform-origin:center bottom;filter:drop-shadow(4px 3px 0 #07082180)
+}
+.ydfOfficer[data-face="smug"]{background-position:center bottom}
+.ydfOfficer[data-face="laugh"]{background-position:right bottom}
+.ydfStop .alleyArt:has(.ydfItem:not([hidden])) .ydfOfficer{left:60%}
+.ydfItem{
+ position:absolute;left:23%;top:58%;translate:-50% -50%;display:grid;justify-items:center;gap:8px;
+ width:min(36cqw,50cqh);padding:clamp(8px,2.6cqh,16px) 8px;
+ background:var(--dither),#0a1534f2;color:#fff4cb;text-align:center;text-shadow:0 2px #02071e;
+ border:2px solid #ffca75;box-shadow:0 0 0 3px #0b1129,inset 0 0 0 3px #835230,5px 6px 0 #080d27b0
+}
+.ydfItem .relicIcon{width:min(23cqh,20cqw);height:auto;aspect-ratio:1;filter:drop-shadow(2px 3px #02061b)}
+.ydfItem strong{font-size:clamp(12px,min(2.2cqw,4.5cqh),21px);text-wrap:balance}
+.ydfStop .alleyPanel button:not(.alleyLine){padding:12px;text-wrap:balance}
+.ydfStop .ydfRefuse{--frame:#ff9583;--lip:#ffe4b7;--edge-dark:#ac3c34;--metal:linear-gradient(#923d43 50%,#752735 50%)}
+.ydfRefuse small{color:#ffe2c7}
+@container (aspect-ratio < 8/5){
+ .ydfStop .alleyArt .ydfOfficer{left:59%;width:min(84cqh,84cqw)}
+ .ydfStop .alleyArt:has(.ydfItem:not([hidden])) .ydfOfficer{left:65%}
+ .ydfItem{left:21%;top:64%}
+}
+@media(prefers-reduced-motion:no-preference){
+ .ydfOfficer.talking{animation:ydfTalk .5s steps(3,end) infinite alternate}
+ .ydfOfficer.dodge{animation:ydfDodge .36s steps(7,end)}
+ .ydfOfficer[data-face="laugh"]{animation:ydfLaugh .32s steps(3,end) infinite alternate}
+ .ydfItem{animation:ydfReveal .22s steps(5,end)}
+}
+@keyframes ydfTalk{to{transform:scaleY(.985)}}
+@keyframes ydfDodge{36%{transform:translateX(42%) skewX(-8deg)}70%{transform:translateX(25%)}}
+@keyframes ydfLaugh{to{transform:scale(1.02) rotate(1deg)}}
+@keyframes ydfReveal{from{transform:translateY(14%) scale(.8);opacity:0}}
+
 .wallEvent .alleyArt{background:center/cover url('../images/wall-intact.png')}
 .wallEvent .alleyArt.broken{background-image:url('../images/wall-broken.png')}
 .wallBuilder{position:absolute;inset:5% 2% 3% 59%;background:center bottom/contain no-repeat url('../images/wall-tongs.png');filter:drop-shadow(0 5px 4px #031120aa)}

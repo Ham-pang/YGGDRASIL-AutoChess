@@ -1,4 +1,5 @@
 'use strict';
+const ydfStopTitle='YDFの職務質問';
 // Registration order is used only by the event guide.
 const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent},
  {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',impactDice:3,cartHP:10,render:renderCartEvent},
@@ -8,7 +9,9 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
  {id:'socrates',title:'全てを知りし者',render:renderSocrates},
  {id:'eggChicken',title:'卵が先か鶏が先か',render:renderEggChicken},
  {id:'wall',title:'最強の壁①',render:renderWallEvent},
- {id:'wall2',title:'最強の壁②',after:'wall',render:renderWallEvent}];
+ {id:'wall2',title:'最強の壁②',after:'wall',render:renderWallEvent},
+ {id:'ydfStop',title:ydfStopTitle,render:renderYdfStop,
+  canStart:()=>run.level<9&&run.relics.length>0&&!run.owned.includes(byKey.aiou)}];
 
 function eventPool(events,seen){
  const pool=[];
@@ -45,7 +48,7 @@ function finishInterlude(){
  const {id,result}=run.event||{};
  const ambush=id==='factoryCart'&&result?.success?'factoryCart':
   id==='socrates'&&result?.success===false?'socrates':
-  id==='wall'&&result?.outcome==='fight'?'wall':null;
+  (id==='wall'||id==='ydfStop')&&result?.outcome==='fight'?id:null;
  delete run.event;
  run.level++;
  nextLevel(ambush);
@@ -889,6 +892,89 @@ function renderWallEvent(el,replay=false){
   const text=button('',next,'alleyLine');
   const title=node('b',speaker);
   if(last&&rewards[r.outcome])title.prepend(ui.relicIcon(rewards[r.outcome]));
+  text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
+  panel.append(text);
+ }
+ draw();
+}
+
+function renderYdfStop(el,replay=false){
+ const ev=replay?{line:0,relic:'hp'}:run.event;
+ // A saved handover may have removed the player's last relic already.
+ if(!replay&&!ev.result&&(!this.canStart()||(ev.relic&&!owns(ev.relic))))return finishInterlude();
+ const key=ev.relic??=pick(run.relics);
+ const [name,effect]=relicBook[key];
+ const intro=[
+  '「おい、そこのお前ら……停まれ」',
+  '「随分大所帯だな。こんなところで何をしてる？　荷物を見せてみろ」',
+  'どうやら職務質問に出くわしてしまったようだ……。',
+  '「……おい、なんだこれは？」',
+  'YDFは荷物の中から【'+name+'】を取り出した。',
+  '「こいつの所持・携帯にあたって届は出してるのか？　見過ごせねぇなぁ。調べさせてもらうぜ」',
+  'YDFに渡せば【'+name+'】は帰ってこないだろう……。'
+ ];
+ const endings={
+  handover:[
+   'YDFはニヤリと笑みを浮かべると、他の荷物も改めた。',
+   '「……よし、今回はこいつだけ預かっとこう」',
+   '「ご協力感謝するぜ？」',
+   '厭味な眼差しに内心舌打ちしながら、あなたはその場を後にした……。',
+   '【'+name+'】を失った。'
+  ],
+  fight:[
+   'あなたは隙を見てYDFを攻撃した！',
+   'しかしYDFは、まるで最初からわかっていたかのようにそれを躱して見せる。',
+   '「自分が何をやってるのかわかってるのか？　公務執行妨害だ」',
+   '言葉と裏腹に、YDFは凶悪な笑みを浮かべている。',
+   '次のステージは全ルートで靉翁を含むYDF10体と戦闘。勝利すれば【'+name+'】は没収されない。'
+  ]
+ };
+ const scene=node('section',undefined,'alleyScene ydfStop');
+ const art=node('div',undefined,'alleyArt'),actor=node('div',undefined,'ydfOfficer');
+ const item=node('div',undefined,'ydfItem'),panel=node('div',undefined,'alleyPanel');
+ panel.setAttribute('aria-live','polite');
+ item.append(ui.relicIcon(key),node('strong',name));
+ item.title=effect;
+ art.append(actor,node('h1',this.title),item);
+ scene.append(art,panel);
+ el.append(scene);
+
+ function resolve(outcome){
+  if(ev.result)return;
+  ev.result={outcome};
+  ev.line=0;
+  if(!replay){
+   run.notice='';
+   if(outcome==='handover')confiscateRelic(key);
+  }
+  draw();
+ }
+ function draw(){
+  if(!replay)saveInterlude();
+  const outcome=ev.result?.outcome;
+  const lines=outcome?endings[outcome]:intro;
+  const line=lines[ev.line],last=outcome&&ev.line===lines.length-1;
+  const talk=line?.startsWith('「');
+  actor.dataset.face=outcome==='handover'?'smug':outcome==='fight'&&ev.line>=2?'laugh':'stern';
+  actor.classList.toggle('talking',!!talk);
+  actor.classList.toggle('dodge',outcome==='fight'&&ev.line===1);
+  item.hidden=!!outcome||ev.line<4;
+  panel.replaceChildren();
+  if(!line){
+   const give=button('【'+name+'】を渡す',()=>resolve('handover'));
+   const refuse=button('引き渡しを拒否する',()=>resolve('fight'),'ydfRefuse');
+   give.append(node('small','このレリックを失う'));
+   refuse.append(node('small','靉翁を含むYDF10体と戦闘'));
+   panel.append(give,refuse);
+   return;
+  }
+  const next=()=>{
+   if(last)return replay?openEventGuide():finishInterlude();
+   ev.line++;draw();
+  };
+  const text=button('',next,'alleyLine');
+  const title=node('b',last?'イベント結果':talk?'YDF':'市街地');
+  if(last)title.prepend(ui.relicIcon(key));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
  }
