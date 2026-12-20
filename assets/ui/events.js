@@ -15,7 +15,7 @@ function eventPool(events,seen){
  for(const e of events){
   if(seen.includes(e.id)||e.canStart&&!e.canStart())continue;
   if(e.after){
-   if(!seen.includes(e.after))continue;
+   if(!seen.includes(e.after)||run.skippedCartId===e.after)continue;
    if(e.after==='wall'&&run.wallOutcome!=='broken')continue;
    if(e.after==='wall2'&&!['broken','point'].includes(run.wall2Outcome))continue;
    pool.push(e); // A continuation gets two tickets in total.
@@ -280,6 +280,7 @@ function renderCartEvent(el,replay=false){
     if(!replay)unitCondition(slot).factor+=3;
    }
   }
+  if(!replay&&action==='skip')run.skippedCartId=ev.id;
   ev.result={success,report,reward};
   ev.line=0;
   delete ev.action;
