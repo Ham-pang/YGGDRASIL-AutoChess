@@ -12,7 +12,8 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
  {id:'wall2',title:'最強の壁②',after:'wall',render:renderWallEvent},
  {id:'ydfStop',title:ydfStopTitle,render:renderYdfStop,
   canStart:()=>run.level<9&&run.relics.length>0&&!run.owned.includes(byKey.aiou)},
- {id:'wall3',title:'最強の壁③',after:'wall2',render:renderWallEvent}];
+ {id:'wall3',title:'最強の壁③',after:'wall2',render:renderWallEvent},
+ {id:'fallenAngel',title:'駄目駄目な天使、駄天使',canStart:()=>!run.owned.includes(byKey.marina),render:renderFallenAngel}];
 
 function eventPool(events,seen){
  const pool=[];
@@ -444,6 +445,27 @@ function eventLuck(unit,slot,preview,lucky=false){
 function revelation(unit,skill,slot,preview){
  return unit.type==='marina'&&['幸運','閃き'].includes(skill)&&(preview||nextDeployment(slot).pp>=3);
 }
+function eventCheck(slot,dice,luck,preview){
+ const ev=!preview&&owns('halo')&&run.event;
+ const uses=ev&&(ev.haloUses??={});
+ const parts=[];
+ let total;
+ for(;;){
+  total=0;
+  let fumble=false;
+  for(let i=0;i<dice;i++){
+   const record={faces:[]};
+   total+=roll(1,luck,record);
+   fumble||=record.fumble;
+   const label=record.critical?'クリティカル！':record.fumble?'ファンブル！':'';
+   parts.push(label+record.faces.map((n,j)=>n<0?'−'+(-n):j?'＋'+n:n).join(''));
+  }
+  if(!fumble||!uses||uses[slot]>=2)break;
+  uses[slot]=(uses[slot]??0)+1;
+  parts.push('光輪で振り直し');
+ }
+ return {total,detail:parts.join('、')};
+}
 function rollEventSkill(slot,skill,previewUnit=null){
  const unit=previewUnit??templates[run.owned[slot]];
  const value=eventSkillValue(unit,skill,previewUnit!=null);
@@ -454,18 +476,10 @@ function rollEventSkill(slot,skill,previewUnit=null){
  if(inspired&&!previewUnit)unitCondition(slot).ppMissing+=3;
  const bonus=boost?12:inspired?6:0;
  const luck=eventLuck(unit,slot,!!previewUnit);
- const faces=[];
  const dice=eventDice(skill,previewUnit);
- let rolled=0;
- const parts=[];
- for(let i=0;i<dice;i++){
-  faces.length=0;
-  rolled+=roll(1,luck,{faces});
-  const outcome=faces[0]>=6-luck?'クリティカル！':faces[0]<=1+luck?'ファンブル！':'';
-  parts.push(outcome+faces.map((n,i)=>n<0?'−'+(-n):i?'＋'+n:n).join(''));
- }
+ const {total:rolled,detail}=eventCheck(slot,dice,luck,!!previewUnit);
  if(!previewUnit&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;
- return {value,bonus,roll:rolled,total:value+bonus+rolled,dice,detail:parts.join('、')};
+ return {value,bonus,roll:rolled,total:value+bonus+rolled,dice,detail};
 }
 function renderWisdom(el,replay=false){
  // An old save may predate the entry check. Preserve the ending if this trial just recruited Kagami.
@@ -603,6 +617,47 @@ function renderEggChicken(el,replay=false){
  draw();
 }
 
+function renderFallenAngel(el,replay=false){
+ const intro=[
+  '道の真ん中で項垂れている女性がいる。',
+  '「うぉぉ……マジでやっべぇ……」','「あ…！あの！！この辺で封筒みませんでした！？」',
+  'いや……見てないけど……','「だよねぇ……」',
+  '「………ぶしつけで悪いんですけど、探すの手伝ってくれません？」',
+  '「あれ無くしたらマジでやばくて…助けると思って！！おねがーい！！」'
+ ];
+ const help=['「やったー！！書類は見つかんねーけどいい人は見つけた！！」',
+  '「これくらいのB４の封筒なんですよ！勘だけどこの辺にあるはずなんです！！」',
+  '（なんか調子いいなこいつ……しかも勘って……）'];
+ const found=['「それだー！！！！！！」','「やったやった！！よかった～なんとかなった～！！！」',
+  '「……中身、見てないですよね？」','見てない見てない、良かったな。',
+  '「いや～これでコニーちゃんに怒られずに済む～！」','「あ！そうだ！お礼を上げます！！！」',
+  '女性が念じると、頭上に違和感が…光輪？','「それがあると運がよくなりますよー！！じゃ！私急いでるんで！！」',
+  '女性は早足で消えていった。'];
+ const goodbye=['「そんな～！！！」','「光輪仕事しろ～！！！！」','彼女はまだ探し続けているが、あとにした。'];
+ const missed=['「ひぃーん！見つかんないよー！！コニーちゃんに怒られる～！」','悪いけど、そろそろ行かないといけない。',...goodbye];
+ const ignored=['急いでるんで',...goodbye];
+ renderSkillScene(el,replay,this,{
+  intro,help,actorName:'女性',location:'オフィス街',skills:['観察眼','察知'],difficulty:10,
+  decline:'探すふり',relic:'halo',
+  ending:r=>r.success?found:r.ignored?ignored:missed,
+  expression(line,ev){
+   if(ev.result){
+    if(line===found[8]||line===ev.result.reward)return 'gone';
+    if(!ev.result.success||line===ev.result.report)return 'tears';
+    if(line===found[6])return 'happy blessing';
+    return line===found[2]||line===found[3]?'awkward':'happy';
+   }
+   if(ev.helping)return line===help[0]?'happy':'awkward';
+   return [intro[0],intro[1],intro[4]].includes(line)?'sad':'tears';
+  },
+  resolve(success){
+   if(!success)return {reward:'報酬なし'};
+   if(!replay&&!owns('halo'))acquireRelic('halo');
+   return {reward:'レリック獲得　'+relicBook.halo.join(' ／ ')};
+  }
+ });
+}
+
 function renderSkillScene(el,replay,event,story){
  const {intro,skills,difficulty}=story;
  const ev=replay?{line:0}:run.event;
@@ -623,7 +678,7 @@ function renderSkillScene(el,replay,event,story){
    success=total>=difficulty;
    report=unit.name+'　'+skill+' '+value+(bonus?'＋'+bonus+'（天啓！ PP3）':'')+' ＋ '+dice+'D6（'+detail+'）＝ '+total+' ／ 難易度'+difficulty+'　'+(success?'成功！':'失敗');
   }
-  ev.result={success,report,...story.resolve(success,pool)};
+  ev.result={success,report,ignored:!!story.help&&!ev.helping,...story.resolve(success,pool)};
   ev.line=0;
   draw();
  }
@@ -631,16 +686,21 @@ function renderSkillScene(el,replay,event,story){
   if(!replay)saveInterlude();
   panel.replaceChildren();
   const r=ev.result;
-  const lines=r?[...(r.report?[r.report]:[]),...story.ending(r),r.reward]:intro;
+  const lines=r?[...(r.report?[r.report]:[]),...story.ending(r),r.reward]:ev.helping?story.help:intro;
   const line=lines[ev.line];
-  if(event.id==='socrates'){
+  if(story.expression)actor.className=story.expression(line,ev);
+  else if(event.id==='socrates'){
    actor.className='alleyActor'+(line?.startsWith('「')?' talking':'');
    actor.hidden=!!r&&(r.success?ev.line>=lines.length-2:ev.line===lines.length-1);
   }else actor.className=!r&&ev.line===0?'empty':(!r?ev.line<4:!r.success&&ev.line>=lines.length-3)?'sleep':'awake';
   if(!line){
+   if(story.help&&!ev.helping){
+    panel.append(button('手伝う',()=>{ev.helping=true;ev.line=0;draw()}),button('無視する',()=>resolve()));
+    return;
+   }
    if(skills.length>1&&!ev.skill){
     panel.classList.remove('cartSelect');
-    for(const skill of skills)panel.append(button(skill+'判定【'+difficulty+'】',()=>{ev.skill=skill;draw()}));
+    for(const skill of skills)panel.append(button((story.help?'探す：'+skill:skill+'判定')+'【'+difficulty+'】',()=>{ev.skill=skill;draw()}));
     panel.append(button(story.decline,()=>resolve()));
     return;
    }
@@ -667,7 +727,7 @@ function renderSkillScene(el,replay,event,story){
   };
   const speaker=last?'イベント結果':r?.report===line?'判定結果':line.startsWith('「')?story.actorName:story.location;
   const text=button('',next,'alleyLine'),title=node('b',speaker);
-  if(last&&r.success&&event.id==='socrates')title.prepend(ui.relicIcon('socrates'));
+  if(last&&r.success&&story.relic)title.prepend(ui.relicIcon(story.relic));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
  }
@@ -702,7 +762,7 @@ const socratesFacts=[
 ];
 function renderSocrates(el,replay=false){
  renderSkillScene(el,replay,this,{
-  actorName:'ソクラテス',location:'路地裏',difficulty:10,
+  relic:'socrates',actorName:'ソクラテス',location:'路地裏',difficulty:10,
   skills:['知識','閃き'],decline:'お前に教える事はない。',
   intro:[
    '道を歩いていると、奇妙なモヒカンに話しかけられた。',
@@ -838,16 +898,10 @@ function renderWallEvent(el,replay=false){
   if(second){
    if(ev.miss||ev.result)return;
    const {value,dice,lucky}=wallHitStats(unit,slot,replay);
-   const parts=[];
-   let total=value;
-   for(let i=0;i<dice;i++){
-    const record={faces:[]};
-    total+=roll(1,eventLuck(unit,slot,replay,lucky),record);
-    const label=record.critical?'クリティカル！':record.faces.some(n=>n<0)?'ファンブル！':'';
-    parts.push(label+record.faces.map((n,j)=>n<0?'−'+(-n):j?'＋'+n:n).join(''));
-   }
+   const check=eventCheck(slot,dice,eventLuck(unit,slot,replay,lucky),replay);
+   const total=value+check.total;
    if(!replay&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;
-   const report=unit.name+'　命中 '+value+'＋'+dice+'D6（'+parts.join('、')+'）＝ '+total+' ／ 難易度'+hitDifficulty;
+   const report=unit.name+'　命中 '+value+'＋'+dice+'D6（'+check.detail+'）＝ '+total+' ／ 難易度'+hitDifficulty;
    if(total>=hitDifficulty)return resolve('broken',report+'　破壊成功！');
    ev.miss=report+'　壁に避けられた！';
    ev.line=0;
