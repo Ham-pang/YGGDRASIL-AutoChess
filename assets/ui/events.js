@@ -431,6 +431,7 @@ function rollEventSkill(slot,skill,previewUnit=null){
   const outcome=faces[0]===6?'クリティカル！':faces[0]===1?'ファンブル！':'';
   parts.push(outcome+faces.map((n,i)=>n<0?'−'+(-n):i?'＋'+n:n).join(''));
  }
+ if(!previewUnit&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;
  return {value,bonus,roll:rolled,total:value+bonus+rolled,dice,detail:parts.join('、')};
 }
 function renderWisdom(el,replay=false){
