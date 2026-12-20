@@ -544,6 +544,7 @@ function beginRun(){
 function nextLevel(ambush){
  run.phase='route';run.losses=0;
  run.routes=encounterOptions(run.level);
+ if(run.level===10)return showRun();
  if(ambush==='ydfStop'){
   run.routes=run.routes.map(({shape})=>({
    shape,terrain:'city',name:ydfStopTitle,ydfStop:true,
@@ -796,7 +797,15 @@ function rogueMode(){
   const repeats=(run.routes||[]).filter(stage=>stage.ids.includes(byKey.mom));
   if(repeats.length===2)Object.assign(repeats[1],duoEncounter());
  }
- if(run?.level===10&&run.routes?.length&&!run.routes.some(stage=>stage.wallAmbush||stage.cartAmbush||stage.socrates||stage.ids.includes(byKey.mom)))run.routes=encounterOptions(10);
+ // Restore the boss choice for older saves that rolled an event battle at stage 10.
+ if(run?.level===10&&['route','prep'].includes(run.phase)){
+  const replaced=s=>s&&(s.wallAmbush||s.cartAmbush||s.socrates||s.ydfStop);
+  if(run.routes?.some(replaced)||run.phase==='prep'&&replaced(run.stage)){
+   run.routes=encounterOptions(10);
+   run.phase='route';
+   delete run.stage;
+  }else if(run.routes?.length&&!run.routes.some(stage=>stage.ids.includes(byKey.mom)))run.routes=encounterOptions(10);
+ }
  if(run?.phase){if(run.phase==='result'){enterRewards();return}showRun()}else beginRun();
 }
 function addFormationStats(card,select,slot,unit){

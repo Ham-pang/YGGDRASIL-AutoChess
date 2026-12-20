@@ -48,6 +48,9 @@ function saveInterlude(){
  storeRun();
  updateRunIcons();
 }
+function battleNotice(replay,text){
+ return !replay&&run.level===9?'次はボス戦のため、戦闘の変更はありません。':text;
+}
 function finishInterlude(){
  const {id,result}=run.event||{};
  const ambush=id==='factoryCart'&&result?.success?'factoryCart':
@@ -316,7 +319,7 @@ function renderCartEvent(el,replay=false){
   const ending=district?'hero':factory?'ambush':'stopped';
   const rescue=district?districtSaved[ev.target]:saved;
   const lines=result?[...(result.report?[[result.report,direction,'判定結果']]:[]),
-    ...(result.success?rescue:missed),[result.reward,result.success?ending:'empty','イベント結果']]:intro;
+    ...(result.success?rescue:missed),[factory&&result.success?battleNotice(replay,result.reward):result.reward,result.success?ending:'empty','イベント結果']]:intro;
   const [line,pose,speaker]=lines[ev.line]||[null,district&&!ev.target?'split':direction];
   art.className='alleyArt '+pose;
   if(!line){
@@ -686,7 +689,7 @@ function renderSkillScene(el,replay,event,story){
   if(!replay)saveInterlude();
   panel.replaceChildren();
   const r=ev.result;
-  const lines=r?[...(r.report?[r.report]:[]),...story.ending(r),r.reward]:ev.helping?story.help:intro;
+  const lines=r?[...(r.report?[r.report]:[]),...story.ending(r),event.id==='socrates'&&!r.success?battleNotice(replay,r.reward):r.reward]:ev.helping?story.help:intro;
   const line=lines[ev.line];
   if(story.expression)actor.className=story.expression(line,ev);
   else if(event.id==='socrates'){
@@ -866,11 +869,11 @@ function renderWallEvent(el,replay=false){
    'レリック獲得　'+relicBook.wallBreaker.join(' ／ ')],
   fight:['「うぉ、うぉれを狙うつもりかぁああああ破廉恥野郎ううううう！！！！！」',
    '「うぉれが簡単に屈すると思うなぁああああああ！！！！」','「壁の建材にしてやるぅううううう！！！！」',
-   '次の戦闘は全ルートで工業地帯のイッポンダタラ5体と対決。'],
+   battleNotice(replay,'次の戦闘は全ルートで工業地帯のイッポンダタラ5体と対決。')],
   detour
  };
  if(third){
-  const battle='次の戦闘は全ルートで工業地帯のイッポンダタラ10体と対決。';
+  const battle=battleNotice(replay,'次の戦闘は全ルートで工業地帯のイッポンダタラ10体と対決。');
   endings.fight[3]=battle;
   endings.broken=['「くっ…認めざるを得ないぃぃぃい」','「うぉれの最強の壁は最強じゃなかったことに！！！」',
    '「うぉまえらが最強だ！！！！」','レリック：壁マスターを取得。','「つまりぃいいいい！！！！」',
