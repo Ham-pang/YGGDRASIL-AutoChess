@@ -95,7 +95,7 @@ const faceReplies=['「なぜ撃ってほしい？」','「意味が解らない
 
 // A click outside the message can advance text, never a choice or another control.
 function eventAdvanceTarget(event){
- if(event.defaultPrevented||event.button!==0||$('unitPanel').open)return;
+ if(event.defaultPrevented||event.button!==0||$('unitPanel').open||$('relicPanel').open)return;
  if(event.target.closest('button,a,input,select,textarea,label,summary,details,.topbar,.guideHead,#runStrip,[role="button"]'))return;
  const root=$('guide').open?$('guide'):$('journey');
  if(root.hidden||(root===$('guide')&&!root.contains(event.target)))return;
@@ -439,7 +439,8 @@ function eventDice(skill,preview){
 function eventSkillValue(unit,skill,replay){
  const value=derive(unit).exploration?.checks[skill];
  // Events allow the entire owned roster. Replays only simulate the selected actor.
- return value+grigoriBonus(unit,replay?[unit]:run.owned.map(i=>templates[i]));
+ const allies=replay?[unit]:run.owned.map(i=>templates[i]);
+ return value+grigoriBonus(unit,allies)+revolutionBonus(unit,allies);
 }
 function eventLuck(unit,slot,preview,lucky=false){
  if(unit.type!=='marina'||preview)return luckTier(unit,lucky);
@@ -479,7 +480,7 @@ function rollEventSkill(slot,skill,previewUnit=null){
  if(inspired&&!previewUnit)unitCondition(slot).ppMissing+=3;
  const bonus=boost?12:inspired?6:0;
  const luck=eventLuck(unit,slot,!!previewUnit);
- const dice=eventDice(skill,previewUnit);
+ const dice=eventDice(skill,previewUnit)+(previewUnit?0:frontEventYell(slot,unit));
  const {total:rolled,detail}=eventCheck(slot,dice,luck,!!previewUnit);
  if(!previewUnit&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;
  return {value,bonus,roll:rolled,total:value+bonus+rolled,dice,detail};
@@ -794,7 +795,7 @@ function wallHitStats(unit,slot,replay){
  if(!replay)prepareBattleStats({...unit,slot,side:0},stats);
  const rate=replay?unit.rage:nextDeployment(slot).rage;
  const allies=replay?[unit]:run.owned.map(i=>templates[i]);
- const value=stats.hit+grigoriBonus(unit,allies)+(isReactionType(unit)?enhanced(rate):0);
+ const value=stats.hit+grigoriBonus(unit,allies)+revolutionBonus(unit,allies)+(isReactionType(unit)?enhanced(rate):0);
  const dice=(stats.hitDice??stats.dice)+checkBonusDice(unit,rate)+Number(!replay&&owns('hitDie'));
  return {value,dice,lucky:!replay&&owns('luck')};
 }
@@ -900,7 +901,8 @@ function renderWallEvent(el,replay=false){
   const unit=templates[pool[slot]];
   if(second){
    if(ev.miss||ev.result)return;
-   const {value,dice,lucky}=wallHitStats(unit,slot,replay);
+   const {value,dice:baseDice,lucky}=wallHitStats(unit,slot,replay);
+   const dice=baseDice+(replay?0:frontEventYell(slot,unit));
    const check=eventCheck(slot,dice,eventLuck(unit,slot,replay,lucky),replay);
    const total=value+check.total;
    if(!replay&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;

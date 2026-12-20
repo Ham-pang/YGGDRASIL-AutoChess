@@ -48,7 +48,7 @@ small,.muted,.hint{color:var(--muted)}
   image-rendering:pixelated;background:url("icons.svg") no-repeat;background-size:800% 500%;
 }
 .relicIcon{background-image:url('relics.png');background-size:500% 600%;image-rendering:auto;width:32px;height:32px}
-.inventory .relicIcon,.actionItem .relicIcon,.runNotice .relicIcon{margin-right:8px}
+.actionItem .relicIcon,.runNotice .relicIcon{margin-right:8px}
 i[data-icon]{display:inline-flex;align-items:center;justify-content:center;line-height:1}
 button,input,select,summary{font:inherit;-webkit-tap-highlight-color:transparent}
 button,summary,select,label:has(input[type=radio]),label:has(input[type=checkbox]),input[type=range]{cursor:pointer;touch-action:manipulation}
@@ -499,9 +499,18 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .inventory h3{margin:0;font-size:16px;letter-spacing:.055em;display:flex;gap:8px;align-items:center}
 .inventory h3:nth-of-type(2){grid-area:1/2}
 .inventory>p{color:#c4d1e0}
-.inventory>details{grid-column:2;min-width:0}
-.inventory summary{display:flex;align-items:center}
-.inventory summary::before{flex:none}
+.relicStrip{display:flex;align-items:center;gap:3px;min-width:0;max-width:100%}
+.inventory .relicStrip{flex-wrap:wrap;align-content:start;gap:5px}
+.relicButton{
+ --lip:#ffd990;--frame:#c59757;--edge-dark:#805331;--base:#412c2b;
+ --metal:linear-gradient(#343557 50%,#1d2441 50%);
+ flex:none;width:38px;height:40px;min-height:0;padding:3px 3px 5px
+}
+.relicButton .icon{width:100%;height:auto;aspect-ratio:1}
+.inventory .relicButton{width:44px;height:46px}
+#relicName{display:flex;align-items:center;gap:10px;font-size:18px}
+#relicName .icon{width:48px;height:48px}
+#relicPanel p{margin-bottom:0;font-size:16px}
 .recruitCard{position:relative;isolation:isolate;align-items:center;justify-content:center;gap:12px;grid-column:1/-1;
   min-height:340px;padding:25px;background:var(--dither),#13305b;border:3px solid var(--gold);box-shadow:var(--panel-shadow)}
 .recruitCard img{width:166px;height:166px;object-fit:contain}
@@ -516,6 +525,8 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .missionStrip,.toolbar,.playback,.fileActions,#trainingStage{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .missionStrip:has(#runBrief:not([hidden])){justify-content:space-between;margin-bottom:11px}
 #runBrief{font-weight:800;letter-spacing:.05em;color:var(--gold)}
+#battleRelics{flex:1 1 145px;justify-content:safe center}
+#battleMain:not(.rogueBattle) #battleRelics{display:none}
 #runStatus{margin:0;font-size:13px}
 #runStatus[open]{width:100%}
 #runInventory .inventory{margin-top:12px}
@@ -607,20 +618,25 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .reward .recruitTag+.cardAction{margin-top:0}
 .unitStrip>div{display:flex;flex-wrap:wrap;gap:2px;min-width:0;padding:3px 5px;align-content:center}
 #runStrip{
- position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:center;gap:8px;
+ position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 18px;
  background:linear-gradient(#152e56,#0a1b39);border:0;border-bottom:2px solid #3c5981;
  padding:0 10px;box-shadow:0 2px #050c22
 }
-#runStrip>span{flex:none;font-size:13px;color:var(--gold);letter-spacing:.1em}
-#runIcons{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#6596be #061837;padding:5px 2px;gap:3px}
+#runParty{flex-wrap:nowrap;align-items:center;max-width:100%;gap:8px;padding:0}
+#runIcons{display:flex;min-width:0}
+#runIcons,#runRelics,#battleRelics{
+ flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#6596be #061837;padding:5px 2px;gap:3px
+}
 #runIcons .unitIcon{--face:clamp(33px,2.7vw,39px);height:calc(var(--face) + 4px);flex:none}
 #runIcons .reserve{--lip:#9687b6;--edge-dark:#443c69;--metal:linear-gradient(#403c65 50%,#242044 50%)}
 #runIcons .unitIcon:not(.reserve)+.reserve{margin-left:8px}
 #runIcons .unitIcon:focus-visible{outline:2px solid var(--gold)}
 body[data-screen=run] #journey{padding-top:clamp(12px,2vh,24px)}
 @media(max-width:600px){
- #runStrip{padding:0 5px;gap:4px}
- #runStrip>span{font-size:12px}
+ #runStrip{padding:0 5px;column-gap:10px}
+ #runParty{gap:4px}
+ .relicButton{width:34px;height:36px}
+ #battleRelics{justify-content:flex-start}
  #runIcons .unitIcon{--face:32px}
 }
 #blueTeam{background:linear-gradient(90deg,#17466c,#0e203e);border-bottom:2px solid #399ec5}
@@ -865,7 +881,6 @@ body:has(dialog[open]){overflow:hidden}
  .inventory{display:block;padding:14px}
  .inventory h3{margin-bottom:6px}
  .inventory h3:nth-of-type(2){margin-top:15px}
- .inventory>details{margin-top:5px}
  .teamSize{font-size:18px}
  .unitCategories span{font-size:13px}
  .teamBox .row button{padding-inline:12px}
@@ -1225,11 +1240,11 @@ body:has(dialog[open]){overflow:hidden}
 #blueIcons{display:flex;flex:1;flex-wrap:wrap;gap:2px;min-width:0}
 .teamOrder{flex:none;min-height:36px;padding:5px 7px 8px;gap:4px;font-size:13px;letter-spacing:0;white-space:nowrap;color:var(--accent)}
 .teamOrder .icon{width:16px;height:16px}
-#teamPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max-height:94dvh;padding:16px;color:#eff7ff;background:#101e3c}
-#teamPanel::backdrop{background:#03091db3}
-#teamPanel header{display:flex;align-items:center;justify-content:space-between;color:var(--gold)}
-#teamPanel p{margin:10px 0 14px;line-height:1.6;color:#d6e4ff;font-size:14px}
-#closeTeam{min-width:36px;min-height:36px;padding:4px}
+dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max-height:94dvh;padding:16px;color:#eff7ff;background:#101e3c}
+.compactPanel::backdrop{background:#03091db3}
+.compactPanel header{display:flex;align-items:center;justify-content:space-between;color:var(--gold)}
+.compactPanel p{margin:10px 0 14px;line-height:1.6;color:#d6e4ff;font-size:14px}
+.compactPanel header button{min-width:36px;min-height:36px;padding:4px}
 #teamOptions button{min-height:44px}
 @media(max-width:680px){
  #blueTeam{flex-wrap:nowrap}

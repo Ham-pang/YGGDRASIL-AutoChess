@@ -16,7 +16,7 @@ function createGameInterface($, sound, eventAdvanceTarget) {
     'melee', 'evadeDie', 'ranged', 'hit', 'ability',
     'hitDie', 'evade', 'speed', 'nav', 'scout',
     'drug', 'luck', 'ydf', 'free', 'raider',
-    'wallBreaker', 'speedStar', 'essentialism',
+    'wallBreaker', 'speedStar', 'essentialism', 'wallMaster',
   ];
   function icon(name) {
     return atlasIcon('icon-' + name, tiles.indexOf(name), 8, 5);

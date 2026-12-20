@@ -56,7 +56,7 @@ function duoSheet(u,live,section,action){
   action('ときどきピオラ','一定条件で行動値＋9。'+(live&&piola(u)?'（発動中）':''));
  }
  const res=u.releaseDice;
- action('異常耐性','解除判定に失敗するたび、その能力値による解除判定に戦闘中ずっと＋2D6。'+(live&&res?'（精神＋'+(res.mind||0)+'D6、耐久＋'+(res.end||0)+'D6）':''));
+ action('異常耐性','解除判定に失敗するたび、その能力値による解除判定に戦闘中ずっと＋2D6。'+(live&&res?'（精神＋'+(res.mind||0)+'D6、耐久＋'+(res.end||0)+'D6、筋力＋'+(res.str||0)+'D6）':''));
  section('汎用AE');
  action('カウンター','倍差回避時に追加行動。');
  if(!live)return;
@@ -199,7 +199,7 @@ function resolveDuoMove(u,cast){
  if(key==='birdCharge'){
   u.birdCharged=true;popup(u,'次撃×2','#ffdb81');battleFlash(u,'charge',145,.5,38);return;
  }
- const opponents=units.filter(v=>v.hp>0&&u.side!==v.side).map(decoyFor);
+ const opponents=units.filter(v=>v.hp>0&&!v.ambush&&u.side!==v.side).map(decoyFor);
  const t=opponents.find(v=>v.id===cast.target||v.ownerId===cast.target);
  if(key==='eggDance'){
   for(const v of opponents){
@@ -250,14 +250,16 @@ function resolveDuoMove(u,cast){
  if(u.hp>0&&targets[0]?.hp>0)resonate(u,targets[0]);
 }
 
-// Only real release rolls train resistance. The two attributes accumulate independently.
+// Only real release rolls train resistance. Each attribute accumulates independently.
 function releaseCheck(u,attribute,target,baseDice){
- const dice=baseDice+(u.releaseDice?.[attribute]||0);
- const value=u.p[attribute==='mind'?3:1]+checkModifier(u)+rollCheck(u,dice);
+ const dice=baseDice+(u.releaseDice?.[attribute]||0)+frontReleaseYell(u);
+ // Summons without parameters (Our Family) still get their escape die.
+ const base=attribute==='str'?(u.p[0]??0)+opposedModifier(u):u.p[attribute==='mind'?3:1]+checkModifier(u);
+ const value=base+rollCheck(u,dice);
  if(isDuo(u)&&value<target){
-  const gains=u.releaseDice??={mind:0,end:0};
-  gains[attribute]+=2;
-  log(team(u)+' 異常耐性：'+(attribute==='mind'?'精神':'耐久')+'の解除判定＋'+gains[attribute]+'D6');
+  const gains=u.releaseDice??={};
+  gains[attribute]=(gains[attribute]||0)+2;
+  log(team(u)+' 異常耐性：'+({mind:'精神',end:'耐久',str:'筋力'})[attribute]+'の解除判定＋'+gains[attribute]+'D6');
  }
  return value;
 }
