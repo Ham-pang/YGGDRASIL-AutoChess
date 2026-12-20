@@ -1308,3 +1308,19 @@ body:has(dialog[open]){overflow:hidden}
  40%,65%{transform:translateX(var(--shift));filter:drop-shadow(0 5px 3px #031d38aa)}
 }
 @keyframes wallDodge{from{filter:brightness(2.1) blur(3px)}to{filter:none}}
+
+.eventList button[data-event="wall3"]{background:linear-gradient(90deg,#0a1635ee 10%,#10203e55),url('../images/cat-house.png') center top/100% 200%}
+.wallEvent.catWall .alleyArt{background:url('../images/cat-house.png') center top/100% 200% no-repeat}
+.wallEvent.catWall .alleyArt.broken{background-position:center bottom}
+.catHole{position:absolute;left:46.9%;top:56%;width:6.9%;height:11.9%;overflow:hidden;border-radius:50% 50% 8% 8%}
+.catHole:nth-child(2){left:21%;top:9%;height:12%}
+.catHole:before{content:"";position:absolute;inset:0;background:center top/contain no-repeat url('../images/wall-cat.png')}
+.catHole:nth-child(2):before,.empty .catHole,.broken .catHole,.meow .catHole:nth-child(2){display:none}
+@media(prefers-reduced-motion:no-preference){
+ .catWall .alleyArt:not(.meow) .catHole:before{display:block;animation:catPeek 7s steps(6) infinite}
+ .catWall .alleyArt:not(.meow) .catHole:nth-child(2):before{animation-delay:-3.5s}
+}
+@keyframes catPeek{0%,31%,100%{transform:none}36%,93%{transform:translateY(105%)}}
+.catWall .alleyPanel.methods{display:grid;grid-template-columns:1fr 1fr auto;gap:5px;padding:8px}
+.catWall .methods button{font-size:clamp(12px,1.8vw,17px);min-height:38px;padding:5px}
+.catWall .methods button:last-child{grid-area:1/3/3/4}

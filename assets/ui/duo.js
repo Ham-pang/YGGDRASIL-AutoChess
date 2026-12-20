@@ -131,7 +131,7 @@ function duoPlan(u){
 function duoTurn(u,t,enemies,dt){
  const plan=duoPlan(u),move=duoMoves[plan.key];
  if(move.range){
-  const inReach=()=>distance(u,t)<=move.range&&(move.range>1||!blockedWall(u,t));
+  const inReach=()=>distance(u,t)<=move.range&&(move.range>1||!attackWall(u,t));
   if(!actionReady(u)||!inReach())steer(u,t,move.range,enemies,dt);
   if(!inReach())return;
  }
@@ -203,7 +203,7 @@ function resolveDuoMove(u,cast){
  const t=opponents.find(v=>v.id===cast.target||v.ownerId===cast.target);
  if(key==='eggDance'){
   for(const v of opponents){
-   if(v.ownerId!=null||distance(u,v)>2||blockedWall(u,v)||guardStatus(v,'混乱'))continue;
+   if(v.ownerId!=null||distance(u,v)>2||attackWall(u,v)||guardStatus(v,'混乱'))continue;
    v.confused=true;popup(v,'混乱','#edacff');battleFlash(v,'mind',95,.52,38);
   }
   return;
@@ -217,7 +217,7 @@ function resolveDuoMove(u,cast){
  let targets=t?[t]:[],origin=u;
  if(move.area==='target'){
   // The rock can be stopped by a wall before its area of impact is reached.
-  const wall=blockedWall(u,cast);
+  const wall=attackWall(u,cast);
   if(wall){wallDamage(wall,attackPower(u,wall,false,key,0,mods));return}
   origin=cast;targets=opponents.filter(v=>distance(cast,v)<=3);
   battleFlash(cast,'quake',240,.55,0);
@@ -233,9 +233,9 @@ function resolveDuoMove(u,cast){
   const arcs=targets.map(offset);
   cast.angle=initial+(Math.min(0,...arcs)+Math.max(0,...arcs))/2;
   u.facing=Math.sign(Math.cos(cast.angle))||u.facing;
-  if(key==='eggFire')igniteDrums(u,d=>distance(u,d)<=move.range&&!blockedWall(u,d)&&Math.cos(angle(d)-cast.angle)>=Math.cos(Math.PI/6));
+  if(key==='eggFire')igniteDrums(u,d=>distance(u,d)<=move.range&&!attackWall(u,d)&&Math.cos(angle(d)-cast.angle)>=Math.cos(Math.PI/6));
   effects.push({duoFan:key,x:u.x,y:u.y,angle:cast.angle,ttl:.54});
- }else if(key==='birdRush'&&t&&!blockedWall(u,t)){
+ }else if(key==='birdRush'&&t&&!attackWall(u,t)){
   const gap=distance(u,t),f=Math.max(0,1-.68/(gap||1));
   u.x+=(t.x-u.x)*f;u.y+=(t.y-u.y)*f;
  }

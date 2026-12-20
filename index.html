@@ -215,6 +215,7 @@ function hasFixedRage(u){return unitCategory(u)==='boss'}
 const relicBook={
  speedStar:['スピードスター','味方全員の命中・回避＋3。'],
  essentialism:['本質主義','話術の技能判定に＋1D6。'],
+ wallMaster:['壁マスター','味方の攻撃が壁をすり抜け、壁を壊さずに敵に届く。'],
  wallBreaker:['壁壊し1級','味方の攻撃が壁に当たると、残りHPにかかわらず即座に破壊する。'],
  birth:['誕生の祝福','味方全滅時、戦場の味方全員が復活し、HP・PP・暴走率と状態異常を完全回復する。発動後に消滅。'],
  creation:['創造の祝福','戦闘ごとに味方それぞれが1回、PP不足時に自動でPPを全回復する。'],
@@ -535,7 +536,7 @@ function takeReward(kind){
  run.joined=i;run.autoRecruit=!random;run.phase='joined';
  showRun(true);
 }
-const eventRelics=new Set(['birth','creation','cursedFace','socrates','wallBreaker','speedStar','essentialism']);
+const eventRelics=new Set(['birth','creation','cursedFace','socrates','wallBreaker','wallMaster','speedStar','essentialism']);
 function availableRelics(){return Object.keys(relicBook).filter(k=>!eventRelics.has(k)&&!run.relics.includes(k))}
 function beginRun(){
  run={phase:'starter',level:1,losses:0,owned:[],party:[],relics:[],positions:{},options:sample(pcs,3)};
@@ -549,9 +550,9 @@ function nextLevel(ambush){
    shape,terrain:'city',name:ydfStopTitle,ydfStop:true,
    ids:['aiou','officer','officer','officer','ydf','ydf','blaster','blaster','nightstick','nightstick'].map(k=>byKey[k])
   }));
- }else if(ambush==='wall'){
+ }else if(ambush==='wall'||ambush==='wall3'){
   run.routes=run.routes.map(({shape})=>({
-   shape,terrain:'factory',name:'最強の壁',ids:Array(5).fill(byKey.ippon),wallAmbush:true
+   shape,terrain:'factory',name:'最強の壁',ids:Array(ambush==='wall3'?10:5).fill(byKey.ippon),wallAmbush:true
   }));
  }else if(ambush==='socrates'){
   run.routes=run.routes.map(({shape})=>({
@@ -2386,7 +2387,7 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
  const mental=kind==='cradle'||kind==='friendship'||kind==='mental'||kind==='drugGun';
  const halfArea=!!duoMoves[kind]?.area||['cradle','discharge','richterBomb','pomBlast','rocket','pod','incinerate','metalBurst','grenade','tiger','gas','blizzard'].includes(kind);
  const contact=duoMoves[kind]?!!duoMoves[kind].contact:kind==='knife'||kind==='quickAttack'||(ability?u.srange:u.range)<=1;
- const wall=!mental&&blockedWall(origin,t);
+ const wall=!mental&&attackWall(u,t,origin);
  if(wall){
   if(!halfArea&&!revenge&&kind!=='train'&&contact)return;
   u.swingUntil=time+.38;u.facing=Math.sign(t.x-u.x)||u.facing;
@@ -2809,9 +2810,9 @@ function onShotLine(p,a,b){
  const k=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len));
  return Math.hypot(p.x-a.x-k*dx,p.y-a.y-k*dy)<=.34;
 }
-function igniteDrums(source,intersects){
+function igniteDrums(source,intersects,owner=source){
  if(!drums.length)return;
- const hit=drums.filter(d=>intersects(d)&&!blockedWall(source,d));
+ const hit=drums.filter(d=>intersects(d)&&!attackWall(owner,d,source));
  if(!hit.length)return;
  drums=drums.filter(d=>!hit.includes(d));
  for(const d of hit){
@@ -2827,7 +2828,7 @@ function igniteFan(u,group){
  const angle=v=>Math.atan2(v.y-u.y,v.x-u.x);
  const spread=(v,edge)=>(angle(v)-angle(edge)+Math.PI*2)%(Math.PI*2);
  const edge=group.find(e=>group.every(v=>spread(v,e)<=Math.PI/3+1e-9));
- if(edge)igniteDrums(u,d=>distance(u,d)<=u.range&&!blockedWall(u,d)&&spread(d,edge)<=Math.PI/3+1e-9);
+ if(edge)igniteDrums(u,d=>distance(u,d)<=u.range&&!attackWall(u,d)&&spread(d,edge)<=Math.PI/3+1e-9);
 }
 
 function buildWall(u,front=false){
@@ -2854,7 +2855,7 @@ function buildWall(u,front=false){
 function areaTargets(u,targets,ability,kind,charge=0,mods=[],origin=u){
  const cover=new Set();
  const exposed=targets.filter(t=>{
-  const w=blockedWall(origin,t);
+  const w=attackWall(u,t,origin);
   if(w)cover.add(w);
   return !w;
  });
@@ -2868,6 +2869,9 @@ function wallDamage(w,n){
  effects.push({impact:true,x:w.x,y:w.y,dx:1,dy:0,duration:.26,ttl:.26});
  log((w.iron?'鉄壁':'氷壁')+'に'+n+'ダメージ'+(w.hp?'（残りHP'+w.hp+'）':'・破壊'));
  if(!w.hp)iceWalls=iceWalls.filter(v=>v!==w);
+}
+function attackWall(u,t,origin=u){
+ return equipped(u,'wallMaster')?null:blockedWall(origin, t);
 }
 function blockedWall(a,b){
  if(a.x===b.x)return null;
@@ -2926,10 +2930,10 @@ function castIce(u,t,enemies){
  if(!ensurePP(u,cost)){passForPP(u);return}
  if(!area){
   if(rng()<.5){u.skateUntil=time+2*roundSeconds;log(team(u)+' アイス・スケート')}
-  else if(!blockedWall(u,t)&&!guardStatus(t,'スリップ・ゾーン')){t.slipUntil=time+2*roundSeconds;log(team(u)+' スリップ・ゾーン → '+t.name)}
+  else if(!attackWall(u,t)&&!guardStatus(t,'スリップ・ゾーン')){t.slipUntil=time+2*roundSeconds;log(team(u)+' スリップ・ゾーン → '+t.name)}
  }
  spendPP(u,cost);if(!u.hp)return;
- if(area)igniteDrums(u,d=>distance(d,u)<=u.srange&&!blockedWall(u,d));
+ if(area)igniteDrums(u,d=>distance(d,u)<=u.srange&&!attackWall(u,d));
  if(area)effects.push({frost:true,x:u.x,y:u.y,ttl:.55});
  for(const v of area?areaTargets(u,near,true,'blizzard'):[t])attack(u,v,true,area?'blizzard':'icicle');
  resonate(u,t);
@@ -2942,7 +2946,7 @@ function advanceFactor(u,target,dx,dy){
  const closing=dx*(target.x-u.x)+dy*(target.y-u.y)>0;
  const targetId=target.ownerId??target.id;
  u.heldUp=closing&&target.side!==u.side&&units.some(v=>
-  v.side===target.side&&v.id!==targetId&&v.hp>0&&distance(u,v)<=contactRadius&&!blockedWall(u,v));
+  v.side===target.side&&v.id!==targetId&&v.hp>0&&distance(u,v)<=contactRadius&&!attackWall(u,v));
  return u.heldUp?contactMultiplier:1;
 }
 function steer(u,target,range,enemies,dt){
@@ -3097,7 +3101,7 @@ function rodStrike(u,target,counter=false,counters=new Set()){
 }
 function counterStrike(u,target,counters){
  if(avoidRush(u)){
-  if(distance(u,target)>u.range||blockedWall(u,target))return;
+  if(distance(u,target)>u.range||attackWall(u,target))return;
   counters.add(u.id);rodStrike(u,target,true,counters);return true;
  }
  // Each defender can react once in the same attack chain.
@@ -3438,7 +3442,7 @@ function iaHealExit(u,t){
   }
  }
  // In a crowd the current spot may be the only place in reach.
- return distance(u,t)<=1&&!blockedWall(u,t)?{x:u.x,y:u.y}:null;
+ return distance(u,t)<=1&&!attackWall(u,t)?{x:u.x,y:u.y}:null;
 }
 function iaHealingPlan(u){
  if(!actionReady(u)||time+1e-8<(u.nextIaHealCheck??0))return null;
@@ -3530,7 +3534,7 @@ function grigoriAction(u,t,arm=false){
   log(team(u)+' また逢う日まで（3秒後に自爆）');
   return;
  }
- const kind=!u.knifeBroken&&(u.gunBroken||distance(u,t)<=1&&!blockedWall(u,t))?'knife':'pistol';
+ const kind=!u.knifeBroken&&(u.gunBroken||distance(u,t)<=1&&!attackWall(u,t))?'knife':'pistol';
  const weapon=grigoriWeapons[kind];
  u.weaponPose=kind;
  attack(u,t,false,kind,0,false,kind==='pistol'?['aim3']:[]);
@@ -3615,14 +3619,14 @@ function launchMissile(u,t){
 function landGrenades(){
  for(const g of grenades){
   if(time-g.start<grenadeFlight)continue;
-  const wall=blockedWall(g.from,g);
+  const wall=attackWall(g.owner,g,g.from);
   const kind=g.kind||'grenade',ability=kind==='richterBomb';
   if(wall){
    wallDamage(wall,attackPower(g.owner,wall,ability,kind,g.bonus||0,g.mods||[]));
    effects.push({explosion:true,x:wall.x,y:wall.y,ttl:.5});
    continue;
   }
-  igniteDrums(g.from,d=>distance(d,g)<=2||onShotLine(d,g.from,g));
+  igniteDrums(g.from,d=>distance(d,g)<=2||onShotLine(d,g.from,g),g.owner);
   effects.push({explosion:true,x:g.x,y:g.y,ttl:.5});
   const victims=units.filter(v=>v.hp>0&&(g.kind==='rocket'||v.side!==g.owner.side)&&distance(v,g)<=2);
   for(const v of areaTargets(g.owner,victims,ability,kind,g.bonus||0,g.mods||[],g.from))if(v.hp>0)attack(g.owner,v,ability,kind,g.bonus||0,false,g.mods||[],null,new Set(),g.from);
@@ -3700,16 +3704,16 @@ function tick(dt){const wallOrigins=iceWalls.length?units.map(u=>({u,x:u.x,y:u.y
    if(!loseMainAction(u)){tryRecoveryB(u);grigoriAction(u,t,true)}
    burnAfterAction(u);continue;
   }
-  if(u.gunBroken||!u.knifeBroken&&distance(u,t)<=1&&!blockedWall(u,t))range=1;
+  if(u.gunBroken||!u.knifeBroken&&distance(u,t)<=1&&!attackWall(u,t))range=1;
  }
  const globalSearch=(u.type==='salt'&&plan!=='hold')||lightReady(u);
  if(!healPlan&&(!globalSearch||plan)&&!dash&&kind!=='heal')steer(u,t,range,enemies,dt);
- if(u.type==='pom'){if(distance(u,t)<=1&&!blockedWall(u,t))explodePom(u);continue}
+ if(u.type==='pom'){if(distance(u,t)<=1&&!attackWall(u,t))explodePom(u);continue}
  if(hammerBearer(u)||u.type==='ippon'){
-  u.hammerReady=u.cd>0&&u.cd<=.22&&(u.type==='ippon'||u.pp>=5)&&distance(u,t)<=range&&!blockedWall(u,t);
+  u.hammerReady=u.cd>0&&u.cd<=.22&&(u.type==='ippon'||u.pp>=5)&&distance(u,t)<=range&&!attackWall(u,t);
   if(u.hammerReady)u.facing=Math.sign(t.x-u.x)||u.facing;
  }
- if(!healPlan&&!globalSearch&&!dash&&(distance(u,t)>range||(range<=1&&u.type!=='neko'&&blockedWall(u,t))))continue;if(!actionReady(u))continue;beginAction(u);if(loseMainAction(u)){burnAfterAction(u);continue}tryRecoveryB(u);
+ if(!healPlan&&!globalSearch&&!dash&&(distance(u,t)>range||(range<=1&&u.type!=='neko'&&attackWall(u,t))))continue;if(!actionReady(u))continue;beginAction(u);if(loseMainAction(u)){burnAfterAction(u);continue}tryRecoveryB(u);
  if(u.type==='ia'){iaAction(u,t,healPlan);burnAfterAction(u);continue}
  if(u.type==='kuro'){
   if(!ensurePP(u,crushingClawCost))passForPP(u);
