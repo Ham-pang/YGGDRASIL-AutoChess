@@ -211,7 +211,7 @@ templates.push(...duoTemplates);
 function isElectricRat(u){return u.type==='electroRat'||u.type==='badassElectroRat'}
 const genericTypes=new Set(['mohawk','clap']);
 function unitCategory(unit){return unit.category||(genericTypes.has(unit.type)?'generic':'pc')}
-function hasFixedRage(u){return unitCategory(u)==='boss'&&u.type!=='chikira'}
+function hasFixedRage(u){return unitCategory(u)==='boss'}
 const relicBook={
  wallBreaker:['壁壊し1級','味方の攻撃が壁に当たると、残りHPにかかわらず即座に破壊する。'],
  birth:['誕生の祝福','味方全滅時、戦場の味方全員が復活し、HP・PP・暴走率と状態異常を完全回復する。発動後に消滅。'],
@@ -505,6 +505,7 @@ function enemyRecruitPools(){
  const ids=[...new Set(run.stage.ids)];
  return [basics,randomRecruitPool()].map(group=>ids.filter(i=>group.includes(i))).filter(pool=>pool.length);
 }
+function relicNotice(key){return relicBook[key][0]+'を取得'}
 function takeReward(kind){
  if(run.phase!=='reward')return;
  const random=kind==='random';
@@ -516,7 +517,7 @@ function takeReward(kind){
  }else{
   if(kind==='relic'){
    acquireRelic(run.rewardRelic);
-   run.notice=relicBook[run.rewardRelic][0]+'を取得';
+   run.notice=relicNotice(run.rewardRelic);
   }else if(kind==='rest')fullRestReward();
   else return;
   // Choose the enemy category first, then the unit within that category.
@@ -733,7 +734,11 @@ function inventory(el){
  h.querySelector('h3').prepend(ui.icon('units'));
  h.querySelector('h3:nth-of-type(2)').prepend(ui.icon('relic'));
  if(!run.relics.length)h.append(node('p','なし'));
- for(const k of run.relics){const item=node('details');item.append(node('summary',relicBook[k][0]),node('p',relicBook[k][1]));h.append(item)}
+ for(const key of run.relics){
+  const [name,effect]=relicBook[key],item=node('details'),title=node('summary',name);
+  title.prepend(ui.relicIcon(key));
+  item.append(title,node('p',effect));h.append(item);
+ }
  el.append(h);
 }
 function view(where){
@@ -894,7 +899,7 @@ function showRun(animateRecruit=false){
  })));
  if(run.phase==='starter')selectPC(false);
  if(run.phase==='midPC')selectPC(true);
- if(run.phase==='midRelic')for(const k of run.options)grid.append(choice(relicBook[k][0],relicBook[k][1],()=>{sound.play('reward');acquireRelic(k);advanceAfterRewards()}));
+ if(run.phase==='midRelic')for(const k of run.options)grid.append(relicChoice(k,()=>{sound.play('reward');acquireRelic(k);advanceAfterRewards()}));
  if(run.phase==='route')run.routes.forEach((stage,j)=>{
   const b=button('',()=>chooseRoute(j),'routeCard route');
   b.dataset.map=terrainKey(stage.terrain);
@@ -918,13 +923,12 @@ function showRun(animateRecruit=false){
    note.append(ui.icon('recruit'),node('span','今回は勧誘できる敵がいないため、選んだ報酬のみ獲得します。'));
    el.insertBefore(note,grid);
   }
-  const relic=relicBook[run.rewardRelic];
   const remaining=randomRecruitPool().length;
-  const random=choice('ランダムな仲間',remaining?'未所持の固有PC '+remaining+'体からランダムに1体が加入します。':'すべての固有PCを所持しています。',()=>takeReward('random'));
+  const random=choice(ui.icon('random'),'ランダムな仲間',remaining?'未所持の固有PC '+remaining+'体からランダムに1体が加入します。':'すべての固有PCを所持しています。',()=>takeReward('random'));
   random.disabled=!remaining;
   if(remaining)random.insertBefore(node('small','固有PC確定','recruitTag'),random.lastChild);
-  const item=choice(relic[0],relic[1],()=>takeReward('relic'));
-  const rest=choice('全体回復','所持ユニット全員のHP・PP・暴走率を初期値に戻し、崩壊深度を1軽減',()=>takeReward('rest'));
+  const item=relicChoice(run.rewardRelic,()=>takeReward('relic'));
+  const rest=choice(ui.icon('heart'),'全体回復','所持ユニット全員のHP・PP・暴走率を初期値に戻し、崩壊深度を1軽減',()=>takeReward('rest'));
   for(const card of [item,rest]){
    if(pools.length)card.insertBefore(node('small','＋ 敵から1体勧誘','recruitTag'),card.lastChild);
    else card.disabled=!run.owned.length;
@@ -938,20 +942,24 @@ function showRun(animateRecruit=false){
   grid.append(card);
   el.append(button('次へ',()=>{if(run.phase==='joined'){delete run.joined;delete run.autoRecruit;rewardDone()}},'primary'));
  }
- if(run.phase==='lost'||run.phase==='clear')grid.append(choice('新しいラン','固有PCの選択から開始',beginRun));
+ if(run.phase==='lost'||run.phase==='clear')grid.append(choice(ui.icon('reset'),'新しいラン','固有PCの選択から開始',beginRun));
  if(run.restReport?.length){
   const report=node('details');report.append(node('summary','前戦の睡眠休憩・獲得因子'));
   for(const line of run.restReport)report.append(node('p',line));el.append(report);
  }
  if(run.wallDetour)el.append(node('p','回り道：次の戦闘の最初の1R、味方全員の行動値−10（最低1）。','runNotice'));
  if(run.fatigue)el.append(node('p','疲労：次の戦闘の最初の1R、味方全員の行動値−5。','runNotice'));
- if(run.notice)el.append(node('p',run.notice,'runNotice'));
+ if(run.notice){
+  const note=node('p',run.notice,'runNotice');
+  if(relicBook[run.rewardRelic]&&run.notice===relicNotice(run.rewardRelic))note.prepend(ui.relicIcon(run.rewardRelic));
+  el.append(note);
+ }
  inventory(el);
 }
-function choice(name,detail,action){
+function relicChoice(key,action){return choice(ui.relicIcon(key),...relicBook[key],action)}
+function choice(icon,name,detail,action){
  const b=button('',action,'routeCard reward');
- const kind=({'ランダムな仲間':'random','全体回復':'heart','新しいラン':'reset'})[name]||'relic';
- b.append(ui.icon(kind),node('strong',name),node('span',detail));
+ b.append(icon,node('strong',name),node('span',detail));
  const mark=node('span','選択','cardAction');mark.append(ui.icon('forward'));b.append(mark);
  return b;
 }
@@ -1395,7 +1403,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   el.append(row);
  }
  const rate=live?u.rageNow:carry?.rage??u.rage;
- const active=document.createElement('p');active.textContent=u.type==='eggra'?'回復型　暴走率40％固定':u.type==='pj'||u.type==='chikira'?'回復型　暴走率が50％・60％・70％を超えるたび、HPとPPを同じ1D6の出目だけ回復 ／ 判定＋'+checkBonusDice(u,rate)+'D6':isSensory(u)?'感覚型　行動値＋'+enhanced(rate)+' ／ 判定＋'+checkBonusDice(u,rate)+'D6':['meta','tact','richter'].includes(u.type)?'覚醒型　発動スペック＋'+enhanced(rate)+' ／ 判定＋'+checkBonusDice(u,rate)+'D6':isReactionType(u)?'反応型　命中・回避＋'+enhanced(rate)+' ／ 判定＋'+checkBonusDice(u,rate)+'D6':'増強型　与ダメージ＋'+enhanced(rate)+' ／ 被ダメージロール−'+enhanced(rate)+' ／ 判定＋'+checkBonusDice(u,rate)+'D6';
+ const active=document.createElement('p');active.textContent=isDuo(u)?'回復型　暴走率'+rate+'％固定 ／ 判定＋'+checkBonusDice(u,rate)+'D6':u.type==='pj'?'回復型　暴走率が50％・60％・70％を超えるたび、HPとPPを同じ1D6の出目だけ回復 ／ 判定＋'+checkBonusDice(u,rate)+'D6':isSensory(u)?'感覚型　行動値＋'+enhanced(rate)+' ／ 判定＋'+checkBonusDice(u,rate)+'D6':['meta','tact','richter'].includes(u.type)?'覚醒型　発動スペック＋'+enhanced(rate)+' ／ 判定＋'+checkBonusDice(u,rate)+'D6':isReactionType(u)?'反応型　命中・回避＋'+enhanced(rate)+' ／ 判定＋'+checkBonusDice(u,rate)+'D6':'増強型　与ダメージ＋'+enhanced(rate)+' ／ 被ダメージロール−'+enhanced(rate)+' ／ 判定＋'+checkBonusDice(u,rate)+'D6';
  if(u.type==='mom')active.textContent+=' ／ 暴走率'+rate+'％固定';
  if(u.type==='kuro')active.textContent+=' ／ 対抗判定＋'+facelessOpposedBonus+'（無貌の隷）';if(u.type!=='family'&&u.type!=='neko')el.append(active);
  if(live&&u.faint)el.append(node('p',faintLabel(u)+' ／ HP'+u.faint.hp+'で復帰'));
@@ -1405,7 +1413,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
  if(s.exploration)el.append(skillPanel(s.exploration,1,checkMod));
  if(live&&u.symptoms.length){const line=document.createElement('p');line.textContent='暴走侵蝕：'+u.symptoms.join('・');el.append(line)}
  const title=document.createElement('h3');title.textContent='アクション一覧';title.prepend(ui.icon('star'));el.append(title);
- const addAction=(name,detail)=>{const item=document.createElement('div'),heading=document.createElement('strong'),desc=document.createElement('div');item.className='actionItem';heading.textContent=name;desc.textContent=detail;item.append(heading,desc);el.append(item)};
+ const addAction=(name,detail,icon)=>{const item=document.createElement('div'),heading=document.createElement('strong'),desc=document.createElement('div');item.className='actionItem';heading.textContent=name;if(icon)heading.prepend(icon);desc.textContent=detail;item.append(heading,desc);el.append(item)};
  const section=text=>{const h=document.createElement('h4');h.textContent=text;el.append(h)};
  if(isDuo(u)){duoSheet(u,live,section,addAction);showBaseParameters(u,el);return}
  const showBoosts=()=>{
@@ -1718,7 +1726,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
  }
  if(u.type==='aaron')addAction('HP回復B','復活B直後、残りの全因子Dを消費して1個ごとにHPを1D6回復');
  if(canRevive(u))addAction('復活B','HP0で因子D3個、気絶時は2個消費 ／ HPを2D6回復して復活 ／ '+(live&&u.reviveUsed?'使用済み':'残り1回'));
- if(!guide&&equipped(u,'creation'))addAction(relicBook.creation[0],'PP不足時にPP全回復 ／ '+(live&&u.creationUsed?'使用済み':'残り1回'));
+ if(!guide&&equipped(u,'creation'))addAction(relicBook.creation[0],'PP不足時にPP全回復 ／ '+(live&&u.creationUsed?'使用済み':'残り1回'),ui.relicIcon('creation'));
  showBaseParameters(u,el);
 }
 function renderEditor(){let u=selectedUnit(),el=$('editor');updateTactics(u);const skillsOpen=el.querySelector(".skillPanel")?.open;el.replaceChildren();$('unitJump').hidden=!u;if(!u){$('unitTitle').textContent='ユニット設定';el.textContent='ユニットを追加・選択してください。';return}let live=state!=='setup',s=live?u.s:derive(u);if(!live)prepareBattleStats(u,s);
@@ -2688,7 +2696,7 @@ function addRage(u,n){
  if(hasFixedRage(u))return;
  const before=u.rageNow;
  u.rageNow=u.type==='zeed'?Math.min(100,before+n):before+n;
- if((u.type!=='pj'&&!isDuo(u))||u.hp<=0)return;
+ if(u.type!=='pj'||u.hp<=0)return;
  for(const mark of [50,60,70]){
   if(before>mark||u.rageNow<=mark)continue;
   const amount=die(),hp=Math.min(u.s.hp-u.hp,amount),pp=Number.isFinite(u.s.pp)?Math.min(u.s.pp-u.pp,amount):0;
@@ -2714,7 +2722,7 @@ function rage(u,cost,passive=false){
   if(u.type==='richter'&&[50,70,90].includes(mark)&&!(u.summonMarks||[]).includes(mark)){(u.summonMarks??=[]).push(mark);summonPom(u,'GX-BoM.')}
   if(mark===150){if(u.neko)clearNeko(u);u.hp=0;log(team(u)+' 150% 因子崩壊：戦闘から退場');popup(u,'因子崩壊','#ff7777');break}
   if(mark>=100){critical(u,mark);if(mark===100&&triggerRelic(u,'rage')){u.rageNow=70;u.symptoms=u.symptoms.filter(name=>70>=(u.symptomLevels?.[name]||90));break}continue}
-  if((u.type!=='pj'&&!isDuo(u))||mark>=80)
+  if(u.type!=='pj'||mark>=80)
    log(team(u)+' '+mark+'%活性：'+(mark<80?(isSensory(u)?'行動値＋':['richter','meta','tact'].includes(u.type)?'発動スペック＋':isReactionType(u)?'命中・回避＋':'増強＋')+enhanced(mark):'判定＋'+extraDice(mark,u)+'D6'));
   if(mark===60||mark===80)continue;
   if(mark===90){symptomRoll(u);continue}
@@ -4226,7 +4234,10 @@ $('relicGuide').onclick=function openRelics(){
  const body=guidePage('レリック図鑑');guideControls(body,'relics',openRelics);
  const rows=guideTable(body,['レリック','効果']);
  rows.parentElement.classList.add('relicList');
- for(const [key,[name,effect]] of Object.entries(relicBook)){const seen=discoveries.relics.includes(key),row=node('tr');const title=node('td',seen?name:'未開放');title.prepend(ui.icon(seen?'relic':'lock'));
+ for(const [key,[name,effect]] of Object.entries(relicBook)){
+  const seen=discoveries.relics.includes(key),row=node('tr'),title=node('td');
+  const label=node('span',seen?name:'未開放','relicLabel');
+  label.prepend(seen?ui.relicIcon(key):ui.icon('lock'));title.append(label);
  if(!seen)row.className='locked';
  row.append(title,node('td',seen?effect:'—'));rows.append(row)}
 };

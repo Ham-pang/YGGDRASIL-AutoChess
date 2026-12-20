@@ -47,6 +47,8 @@ small,.muted,.hint{color:var(--muted)}
   display:inline-block;width:20px;height:20px;flex:none;vertical-align:middle;pointer-events:none;
   image-rendering:pixelated;background:url("icons.svg") no-repeat;background-size:800% 500%;
 }
+.relicIcon{background-image:url('relics.png');background-size:500% 600%;image-rendering:auto;width:32px;height:32px}
+.inventory .relicIcon,.actionItem .relicIcon,.runNotice .relicIcon{margin-right:8px}
 i[data-icon]{display:inline-flex;align-items:center;justify-content:center;line-height:1}
 button,input,select,summary{font:inherit;-webkit-tap-highlight-color:transparent}
 button,summary,select,label:has(input[type=radio]),label:has(input[type=checkbox]),input[type=range]{cursor:pointer;touch-action:manipulation}
@@ -454,6 +456,7 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .enemyEntry:nth-last-child(2){margin-bottom:18px}
 .reward{padding-top:32px;min-height:295px}
 .reward>.icon{width:48px;height:48px;filter:drop-shadow(0 4px var(--ink))}
+.reward>.relicIcon{width:64px;height:64px;margin-block:-8px}
 .reward>span:not(.cardAction){font-weight:500;color:#cad5e1;line-height:1.75;margin-bottom:22px}
 
 
@@ -497,6 +500,8 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .inventory h3:nth-of-type(2){grid-area:1/2}
 .inventory>p{color:#c4d1e0}
 .inventory>details{grid-column:2;min-width:0}
+.inventory summary{display:flex;align-items:center}
+.inventory summary::before{flex:none}
 .recruitCard{position:relative;isolation:isolate;align-items:center;justify-content:center;gap:12px;grid-column:1/-1;
   min-height:340px;padding:25px;background:var(--dither),#13305b;border:3px solid var(--gold);box-shadow:var(--panel-shadow)}
 .recruitCard img{width:166px;height:166px;object-fit:contain}
@@ -768,7 +773,8 @@ body:has(dialog[open]){overflow:hidden}
 .relicList tr:nth-child(even){background:#192f53}
 .relicList th{color:var(--gold);font-size:15px;background:#091730}
 .relicList td:first-child{width:32%;font-weight:bold;color:#ffedc4}
-.relicList .icon{margin-right:10px;color:#ffd17b}
+.relicLabel{display:flex;align-items:center;gap:12px}
+.relicLabel .relicIcon{width:44px;height:44px}
 .relicList .locked td,.relicList .locked .icon{color:#95aabc}
 
 
@@ -898,10 +904,13 @@ body:has(dialog[open]){overflow:hidden}
  .enemyEntry img{width:31px;height:31px}
  .reward{padding-top:12px;min-height:154px}
  .reward>.icon{position:absolute;top:15px;width:29px;height:29px}
+ .reward>.relicIcon{width:36px;height:36px;top:11px;margin-block:0}
  .reward>strong{margin:5px 10px 9px 58px;font-size:18px}
  .reward>span:not(.cardAction){font-size:13px;line-height:1.65;margin-bottom:10px}
  .collectionTools button{min-height:38px;padding-inline:10px;font-size:13px}
- .relicList .icon{margin-right:4px}
+ .relicLabel{gap:6px}
+ .relicList tr:not(.locked) .relicLabel{flex-direction:column;text-align:center;text-wrap:balance}
+ .relicLabel .relicIcon{width:36px;height:36px}
  .topbar{padding:9px 12px;gap:6px}
  body:not([data-screen="title"]) .signature{display:none}
  .topbar #library{gap:6px}
@@ -1193,7 +1202,7 @@ body:has(dialog[open]){overflow:hidden}
  background:radial-gradient(ellipse closest-side,#05071aca 58%,transparent)
 }
 .debatePair canvas{display:block;width:400%;max-width:none;image-rendering:pixelated;filter:drop-shadow(2px 3px 0 #160e2780)}
-.eggDebate .alleyLine b{display:flex;align-items:center;gap:9px}
+.alleyLine b{display:flex;align-items:center;gap:9px}
 .eggDebate[data-speaker="モヒカン"] .alleyLine b{color:#ffab9e}
 .eggDebate[data-speaker="レリック獲得"] .alleyLine span{color:#fff2b6}
 .eggDebate .debateChoice{padding:12px 14px 16px;text-wrap:balance}

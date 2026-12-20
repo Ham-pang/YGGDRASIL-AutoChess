@@ -149,7 +149,9 @@ function renderFaceEvent(el,replay=false){
     draw();
    };
    const text=button('',next,'alleyLine');
-   text.append(node('b',talking?'モヒカン':last?'イベント結果':'路地裏'),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
+   const title=node('b',talking?'モヒカン':last?'イベント結果':'路地裏');
+   if(last&&shot)title.prepend(ui.relicIcon('cursedFace'));
+   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
    panel.append(text);
    return;
   }
@@ -573,7 +575,7 @@ function renderEggChicken(el,replay=false){
   }
   const text=button('',next,'alleyLine');
   const title=node('b',speaker);
-  if(gift)title.prepend(ui.icon('relic'));
+  if(gift)title.prepend(ui.relicIcon(key));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
  }
@@ -643,8 +645,9 @@ function renderSkillScene(el,replay,event,story){
    draw();
   };
   const speaker=last?'イベント結果':r?.report===line?'判定結果':line.startsWith('「')?story.actorName:story.location;
-  const text=button('',next,'alleyLine');
-  text.append(node('b',speaker),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
+  const text=button('',next,'alleyLine'),title=node('b',speaker);
+  if(last&&r.success&&event.id==='socrates')title.prepend(ui.relicIcon('socrates'));
+  text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
  }
  draw();
@@ -801,7 +804,9 @@ function renderWallEvent(el,replay=false){
   };
   const speaker=last?'イベント結果':r?.report===line?'判定結果':talk?'イッポンダタラ':'工業地帯';
   const text=button('',next,'alleyLine');
-  text.append(node('b',speaker),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
+  const title=node('b',speaker);
+  if(last&&broken)title.prepend(ui.relicIcon('wallBreaker'));
+  text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
  }
  draw();

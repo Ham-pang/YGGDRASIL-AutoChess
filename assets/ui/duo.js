@@ -2,8 +2,8 @@
 
 // Append, never insert, so roster and discovery indices from older saves stay valid.
 const duoTemplates=[
- {name:'エッグラ',type:'eggra',category:'boss',p:[3,6,10,6,18,4,14],atk:[3,5],power:[3,5],range:6,srange:3,skill:'none',rage:40,spec:6,accuracy:15},
- {name:'チキーラ',type:'chikira',category:'boss',p:[19,2,1,2,18,18,1],atk:[6,0],power:[6,0],range:1,srange:3,skill:'none',rage:41,spec:'∞',accuracy:10}
+ {name:'エッグラ',type:'eggra',category:'boss',p:[3,6,10,6,18,4,14],atk:[3,5],power:[3,5],range:6,srange:3,skill:'none',rage:80,spec:6,accuracy:15},
+ {name:'チキーラ',type:'chikira',category:'boss',p:[19,2,1,2,18,18,1],atk:[6,0],power:[6,0],range:1,srange:3,skill:'none',rage:80,spec:'∞',accuracy:10}
 ];
 function isDuo(u){return u.type==='eggra'||u.type==='chikira'}
 function duoEncounter(){return {name:'エッグラ＆チキーラ',ids:[byKey.eggra,byKey.chikira]}}

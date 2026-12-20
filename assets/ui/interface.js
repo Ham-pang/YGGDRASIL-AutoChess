@@ -9,12 +9,28 @@ function createGameInterface($, sound, eventAdvanceTarget) {
     'heart', 'recruit', 'lock', 'hit', 'evade', 'attack', 'defense', 'star',
     'energy', 'rage', 'factor', 'flag', 'units', 'trophy', 'gear', 'return',
   ];
+  // Each row corresponds to five 96 px cells in relics.png.
+  const relicTiles = [
+    'hp', 'pp', 'rage', 'revive', 'max',
+    'box', 'birth', 'creation', 'socrates', 'cursedFace',
+    'melee', 'evadeDie', 'ranged', 'hit', 'ability',
+    'hitDie', 'evade', 'speed', 'nav', 'scout',
+    'drug', 'luck', 'ydf', 'free', 'raider',
+    'wallBreaker',
+  ];
   function icon(name) {
-    const slot = tiles.indexOf(name);
+    return atlasIcon('icon-' + name, tiles.indexOf(name), 8, 5);
+  }
+  function relicIcon(key) {
+    const slot = relicTiles.indexOf(key);
+    return slot < 0 ? icon('relic') : atlasIcon('relicIcon relic-' + key, slot, 5, 6);
+  }
+  function atlasIcon(className, slot, columns, rows) {
     const tile = document.createElement('i');
-    tile.className = 'icon icon-' + name;
+    tile.className = 'icon ' + className;
     tile.setAttribute('aria-hidden', 'true');
-    tile.style.backgroundPosition = (slot % 8 * 100 / 7) + '% ' + (Math.floor(slot / 8) * 25) + '%';
+    const x = slot % columns, y = Math.floor(slot / columns);
+    tile.style.backgroundPosition = (x * 100 / (columns - 1)) + '% ' + (y * 100 / (rows - 1)) + '%';
     return tile;
   }
   for (const element of document.querySelectorAll('[data-icon]')) element.prepend(icon(element.dataset.icon));
@@ -167,7 +183,7 @@ function createGameInterface($, sound, eventAdvanceTarget) {
     }
     return row;
   }
-  return {icon, screen, stages, flash};
+  return {icon, relicIcon, screen, stages, flash};
 }
 
 // Names are laid out in the same 1200 x 600 coordinates as the battlefield.
