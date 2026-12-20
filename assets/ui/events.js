@@ -66,18 +66,14 @@ const faceDialogue=[
 ];
 const faceReplies=['「なぜ撃ってほしい？」','「意味が解らない」','「付き合いきれない」','「他をあたってくれ」'];
 
-// Capture before the scene replaces its own buttons. Only text can be advanced this way.
-document.addEventListener('click',event=>{
+// A click outside the message can advance text, never a choice or another control.
+function eventAdvanceTarget(event){
  if(event.defaultPrevented||event.button!==0||$('unitPanel').open)return;
  if(event.target.closest('button,a,input,select,textarea,label,summary,details,.topbar,.guideHead,#runStrip,[role="button"]'))return;
  const root=$('guide').open?$('guide'):$('journey');
  if(root.hidden||(root===$('guide')&&!root.contains(event.target)))return;
- const next=root.querySelector('.alleyLine:enabled');
- if(!next)return;
- // A forwarded click skips native button feedback. Flash the current line before it is replaced.
- if(event.isTrusted)ui.flash(next);
- next.click();
-},true);
+ return root.querySelector('.alleyLine:enabled');
+}
 
 function openEventGuide(){
  const body=guidePage('イベント図鑑');
@@ -422,7 +418,7 @@ function rollEventSkill(slot,skill,previewUnit=null){
  if(boost&&!previewUnit)unitCondition(slot).ppMissing+=5;
  const bonus=boost?12:0;
  const faces=[];
- const dice=eventDice(skill,previewUnit)+facelessDie(unit);
+ const dice=eventDice(skill,previewUnit);
  let rolled=0;
  const parts=[];
  for(let i=0;i<dice;i++){
@@ -616,7 +612,7 @@ function renderSkillScene(el,replay,event,story){
    select.setAttribute('aria-label',skill+'判定を行うユニット');
    pool.forEach((i,slot)=>{
     const unit=templates[i],value=eventSkillValue(unit,skill,replay);
-    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+'＋'+(dice+facelessDie(unit))+'D6',slot));
+    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+'＋'+dice+'D6',slot));
    });
    const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;

@@ -1,6 +1,6 @@
 'use strict';
 
-function createGameInterface($, sound) {
+function createGameInterface($, sound, eventAdvanceTarget) {
   // The atlas uses eight 16-pixel cells per row, in this order.
   const tiles = [
     'swords', 'target', 'book', 'relic', 'audio', 'silent', 'expand', 'shrink',
@@ -108,11 +108,16 @@ function createGameInterface($, sound) {
 
   const controls = 'button, summary, .unitCategories label';
   document.addEventListener('click', event => {
-    const target = event.target.closest(controls);
-    if (!event.isTrusted || !target || target.matches(':disabled') || event.target.matches('.unitCategories input')) return;
-    const major = target.matches('.primary, .mode, .routeCard, .unitChoice, #runResult');
-    flash(target, event, major);
-    sound.play(major ? 'uiConfirm' : 'uiTap');
+    const direct = event.target.closest(controls);
+    const target = direct || eventAdvanceTarget(event);
+    if (!target || target.matches(':disabled') || event.target.matches('.unitCategories input')) return;
+    // Give feedback once on the original click, before the message replaces itself.
+    if (event.isTrusted) {
+      const major = target.matches('.primary, .mode, .routeCard, .unitChoice, #runResult');
+      flash(target, direct ? event : undefined, major);
+      sound.play(major ? 'uiConfirm' : 'uiTap');
+    }
+    if (!direct) target.click();
   }, true);
 
   document.addEventListener('keydown', event => {
