@@ -788,10 +788,10 @@ function renderWallEvent(el,replay=false){
   if(!replay)saveInterlude();
   panel.replaceChildren();
   panel.classList.remove('cartSelect');
-  art.onclick=null;
   const r=ev.result,lines=r?[...(r.report?[r.report]:[]),...endings[r.outcome]]:intro;
   const line=lines[ev.line],talk=line?.startsWith('「'),broken=r?.outcome==='broken';
   art.classList.toggle('broken',broken);
+  actor.classList.toggle('proud',!r&&ev.line>=5);
   actor.hidden=r?broken&&ev.line>=lines.length-5:ev.line<2;
   actor.classList.toggle('talking',!!talk);
   if(!line){choices();return}
@@ -804,7 +804,6 @@ function renderWallEvent(el,replay=false){
   const text=button('',next,'alleyLine');
   text.append(node('b',speaker),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
-  art.onclick=next;
  }
  draw();
 }
