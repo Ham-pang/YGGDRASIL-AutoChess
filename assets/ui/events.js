@@ -718,7 +718,7 @@ function wallHitStats(unit,slot,replay){
  return {value,dice,lucky:!replay&&owns('luck')};
 }
 function renderWallEvent(el,replay=false){
- const second=this.id==='wall2';
+ const second=this.id==='wall2',hitDifficulty=20;
  const ev=replay?{line:0}:run.event;
  const pool=replay?[...basics,...pcs]:run.owned;
  const scene=node('section',undefined,'alleyScene cartScene wallEvent');
@@ -806,8 +806,8 @@ function renderWallEvent(el,replay=false){
     parts.push(label+record.faces.map((n,j)=>n<0?'−'+(-n):j?'＋'+n:n).join(''));
    }
    if(!replay&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;
-   const report=unit.name+'　命中 '+value+'＋'+dice+'D6（'+parts.join('、')+'）＝ '+total+' ／ 難易度30';
-   if(total>=30)return resolve('broken',report+'　破壊成功！');
+   const report=unit.name+'　命中 '+value+'＋'+dice+'D6（'+parts.join('、')+'）＝ '+total+' ／ 難易度'+hitDifficulty;
+   if(total>=hitDifficulty)return resolve('broken',report+'　破壊成功！');
    ev.miss=report+'　壁に避けられた！';
    ev.line=0;
    return draw();
@@ -833,7 +833,7 @@ function renderWallEvent(el,replay=false){
    if(ev.miss){panel.append(point,back);return}
    if(!ev.action){panel.append(button('壁を壊す。',()=>choose('method')),point,back);return}
    if(ev.action==='method'){
-    panel.append(button('命中判定【30】',()=>choose('hit')),point,button('戻る',()=>choose(null)));
+    panel.append(button('命中判定【'+hitDifficulty+'】',()=>choose('hit')),point,button('戻る',()=>choose(null)));
     return;
    }
    const select=node('select');
@@ -843,7 +843,7 @@ function renderWallEvent(el,replay=false){
     select.add(new Option((slot+1)+'. '+unit.name+'　命中 '+value+'＋'+dice+'D6',slot));
    });
    panel.classList.add('cartSelect');
-   panel.append(node('b','命中　難易度【30】 ／ 挑戦は1回だけ'),select,
+   panel.append(node('b','命中　難易度【'+hitDifficulty+'】 ／ 挑戦は1回だけ'),select,
     button('戻る',()=>choose('method')),button('命中判定',()=>attempt(Number(select.value)),'primary'));
    return;
   }
