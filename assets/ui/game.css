@@ -1341,6 +1341,20 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .catWall .methods button:last-child{grid-area:1/3/3/4}
 
 .eventList button[data-event="fallenAngel"]{background:linear-gradient(90deg,#0a1635ee 10%,#10203e55),url('../images/marina-office.png') center/cover}
+ .eventList button[data-event="lostCat"]{background:linear-gradient(90deg,#080f29ef,#14132e66),url('../images/lost-cat-street.png') center/cover}
+.lostCat .alleyArt{background:center/cover url('../images/lost-cat-street.png')}
+.lostCat .alleyArt>div{position:absolute;inset:0}
+.lostCat .alleyArt>div::before,.lostCat .alleyArt>div::after{content:'';position:absolute;aspect-ratio:1;filter:drop-shadow(0 5px 5px #130b2399)}
+.lostCat .alleyArt>div::before{height:98%;bottom:-3%;left:32%;transform:translateX(-50%);background:url('../images/lost-cat-hunter.png') 0 0/200% 200% no-repeat}
+.lostCat .alleyArt>div::after{height:34%;bottom:5%;right:13%;background:url('../images/lost-cat-kitten.png') 0 0/200% 200% no-repeat}
+.lostCat .alleyArt>.offer::before,.lostCat .alleyArt>.hiss::after{background-position:100% 0}
+.lostCat .alleyArt>.reach::before,.lostCat .alleyArt>.play::after{background-position:0 100%}
+.lostCat .alleyArt>.play::after{right:23%}
+.lostCat .alleyArt>.hug::before{background-position:100% 100%;left:50%;clip-path:inset(0 0 0 12%)}
+.lostCat .alleyArt>.flee::after{background-position:100% 100%;transform:scaleX(-1);animation:kittenRun .85s ease-in forwards}
+.lostCat .alleyArt>.gone,.lostCat .alleyArt>:is(.hug,.alone)::after{display:none}
+@keyframes kittenRun{to{right:-40%}}
+@media(prefers-reduced-motion:reduce){.lostCat .alleyArt>.flee::after{animation:none;right:1%}}
 .eventList button[data-event="picking"]{background:linear-gradient(90deg,#0a1635ee 10%,#10203e55),url('../images/picking-alley.png') center/cover}
 .picking .alleyArt{background:center/cover url('../images/picking-alley.png')}
 .picking .alleyArt>div{position:absolute;bottom:-3%;left:50%;transform:translateX(-50%);height:102%;aspect-ratio:1;background:url('../images/picking-cherry.png') 0 0/200% 200% no-repeat;filter:drop-shadow(0 5px 8px #130b23aa)}
@@ -1359,6 +1373,7 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .fallenAngel .alleyArt>.happy{background-position:0 100%}
 .fallenAngel .alleyArt>.awkward{background-position:100% 100%}
 .fallenAngel .alleyArt>.gone{display:none}
+.icon.fearsomeFaceIcon{background:#25152f url('../images/portraits/hakurato.png') 57% 10%/155% auto no-repeat;border-radius:50%}
 .icon.haloIcon{background:radial-gradient(ellipse 48% 23%,transparent 62%,#ffa019 65%,#fffcdc 73%,#ffe35d 86%,#ac5514 95%,transparent 100%);transform:rotate(-12deg);filter:drop-shadow(0 0 3px #ffac28)}
 .fallenAngel .blessing:after{content:'';position:absolute;inset:8% 30% 84%;border:5px solid #fff8ba;border-radius:50%;box-shadow:0 0 12px #ffb119,inset 0 0 10px #ffb119;opacity:0}
 @media(prefers-reduced-motion:no-preference){

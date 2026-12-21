@@ -232,6 +232,7 @@ const relicBook={
  wallBreaker:['壁壊し1級','味方の攻撃が壁に当たると、残りHPにかかわらず即座に破壊する。'],
  birth:['誕生の祝福','味方全滅時、戦場の味方全員が復活し、HP・PP・暴走率と状態異常を完全回復する。発動後に消滅。'],
  creation:['創造の祝福','戦闘ごとに味方それぞれが1回、PP不足時に自動でPPを全回復する。'],
+ fearsomeFace:['恐ろしい顔','威圧の判定結果が3倍になる。'],
  halo:['光輪','ファンブル時に判定を振り直す。味方1人につき各戦闘で2回、各イベントでも2回。'],
  socrates:['ソクラテスの無駄知識','知識・閃きの技能判定に＋2D6。'],
  cursedFace:['忌々しい顔','単体への倍差命中時、ボーナスダメージが1D6から2D6になる。'],
@@ -606,7 +607,7 @@ function takeReward(kind){
  run.joined=i;run.autoRecruit=!random;run.phase='joined';
  showRun(true);
 }
-const eventRelics=new Set(['birth','creation','cursedFace','socrates','wallBreaker','wallMaster','speedStar','essentialism','halo']);
+const eventRelics=new Set(['birth','creation','cursedFace','socrates','wallBreaker','wallMaster','speedStar','essentialism','halo','fearsomeFace']);
 function availableRelics(){return Object.keys(relicBook).filter(k=>!eventRelics.has(k)&&!run.relics.includes(k))}
 function beginRun(){
  run={phase:'starter',level:1,losses:0,owned:[],party:[],relics:[],positions:{},options:sample(pcs,3)};

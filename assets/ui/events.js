@@ -14,6 +14,7 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
   canStart:()=>run.level<9&&!run.owned.includes(byKey.aiou)},
  {id:'wall3',title:'最強の壁③',after:'wall2',render:renderWallEvent},
  {id:'fallenAngel',title:'駄目駄目な天使、駄天使',canStart:()=>!run.owned.includes(byKey.marina),render:renderFallenAngel},
+ {id:'lostCat',title:'猫ちゃん、こっちおいで！',canStart:()=>!run.owned.includes(byKey.hakurato),render:renderLostCat},
  {id:'picking',title:'ピッキング',render:renderPicking,
   canStart:()=>!run.owned.some(id=>{
    const unit=templates[id];
@@ -499,7 +500,7 @@ function rollEventSkill(slot,skill,previewUnit=null,difficulty=0){
   detail+=' → エキスパート再判定 '+retry.detail;
   rolled=retry.total;
  }
- const triple=unit.type==='hakurato'&&skill==='威圧';
+ const triple=triplesIntimidation(unit,skill,!!previewUnit);
  if(!previewUnit&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;
  return {value,bonus,roll:rolled,total:(value+bonus+rolled)*(triple?3:1),dice,detail,triple};
 }
@@ -712,6 +713,52 @@ function renderPicking(el,replay=false){
  });
 }
 
+function renderLostCat(el,replay=false){
+ const intro=['住宅街で、体の大きなハイブリッドを見かけた。',
+  '「うおおおおん！！！！猫ちゃん！！どうして来てくれねえんだ！！！！」',
+  '「俺様は依頼で迷子の猫ちゃんを見つけたのに俺様の顔が怖すぎて猫ちゃんが近寄って来てくれねえんだ！！！！」',
+  '「にゃーん。」','猫ちゃんは怯えているようだ...。','「あ！！！！！！！！」',
+  '「おい！！そこのアンタ！！頼みがある！！！！」',
+  '「あの猫ちゃんを怖がらせないようにあの猫ちゃんを捕まえてくれ！！！！」',
+  'ハイブリッドから猫ちゃんのおもちゃを渡された...。','なるべく猫ちゃんを威圧しないようにしなくては。'];
+ const ignored=['おもちゃを放り捨てた。','「あ！！！！親切な人だと思ったのに！！！！」',
+  '「こうなったら俺様の力でどうにかするしかないぜ！！！！」','「猫ちゃ～ん！！おやつですよ～～！！！！」',
+  'ハイブリッドはまだ頑張っているが、その場を去ることにした。'];
+ const fled=['「うにゃー！！」','猫ちゃんを怖がらせてしまったようだ！',
+  '猫ちゃんはこの場所が危険だと判断し、走り去ってしまった...。',
+  '「あー！！猫ちゃーん！！待ってくれ～！！！！」','ハイブリッドは猫ちゃんを追いかけて行った。'];
+ const saved=['「うにゃーん？」','うまく猫ちゃんの気を引けたようだ！',
+  '猫ちゃんは警戒心を解いておもちゃで遊んでいる...。','「今だ！！」',
+  'ハイブリッドは意外にもやさしい力加減で、猫ちゃんを抱き抱えた！','「みゃー。」',
+  '「やった！！逃げないぞ！！」','「アンタのおかげだ！！何かあったら呼んでくれ！！いつでも力を貸すぜ！！！！」'];
+ renderSkillScene(el,replay,this,{
+  intro,location:'住宅街',actorName:'ハクラト',skills:['威圧'],difficulty:5,below:true,decline:'無視する',
+  speaker:line=>[intro[3],fled[0],saved[0],saved[5]].includes(line)?'猫ちゃん':null,
+  ending:r=>r.skipped?ignored:r.success?saved:fled,
+  expression(line,ev){
+   const r=ev.result;
+   if(!r)return ev.line<5?'cry':'offer';
+   if(r.skipped)return ev.line<2?'cry':'reach';
+   if(line===r.report)return 'offer';
+   if(r.success)return ev.line>=5?'hug':ev.line===4?'reach play':ev.line===3?'offer play':'offer';
+   return ['','cry hiss','cry hiss','reach flee','reach alone'][ev.line]||'gone';
+  },
+  resolve(success,pool,attempted){
+   if(!attempted)return {skipped:true,reward:'報酬なし'};
+   if(success){
+    if(!replay&&!pool.includes(byKey.hakurato))gainUnit(byKey.hakurato);
+    return {reward:'固有PC ハクラトが仲間になった！'};
+   }
+   if(!replay&&!owns('fearsomeFace'))acquireRelic('fearsomeFace');
+   return {relic:'fearsomeFace',reward:'レリック獲得　'+relicBook.fearsomeFace.join(' ／ ')};
+  }
+ });
+}
+
+function triplesIntimidation(unit,skill,replay){
+ return skill==='威圧'&&(unit.type==='hakurato'||(!replay&&owns('fearsomeFace')));
+}
+
 function renderSkillScene(el,replay,event,story){
  const {intro,skills,difficulty}=story;
  const ev=replay?{line:0}:run.event;
@@ -728,9 +775,9 @@ function renderSkillScene(el,replay,event,story){
   let report='',success=false;
   if(slot!==undefined){
    const unit=templates[pool[slot]],skill=ev.skill||skills[0];
-   const {value,bonus,total,detail,dice}=rollEventSkill(slot,skill,replay?unit:null,difficulty);
-   success=total>=difficulty;
-   report=unit.name+'　'+skill+' '+value+(bonus?'＋'+bonus+(bonus===4?'（エキスパート）':'（天啓！ PP3）'):'')+' ＋ '+dice+'D6（'+detail+'）＝ '+total+' ／ 難易度'+difficulty+'　'+(success?'成功！':'失敗');
+   const {value,bonus,total,detail,dice,triple}=rollEventSkill(slot,skill,replay?unit:null,difficulty);
+   success=story.below?total<difficulty:total>=difficulty;
+   report=unit.name+'　'+skill+' '+(triple?'（':'')+value+(bonus?'＋'+bonus+(bonus===4?'（エキスパート）':'（天啓！ PP3）'):'')+' ＋ '+dice+'D6（'+detail+'）'+(triple?'）×3':'')+'＝ '+total+' ／ '+(story.below?difficulty+'未満で成功':'難易度'+difficulty)+'　'+(success?'成功！':'失敗');
   }
   ev.result={success,report,ignored:!!story.help&&!ev.helping,...story.resolve(success,pool,slot!==undefined)};
   ev.line=0;
@@ -763,13 +810,13 @@ function renderSkillScene(el,replay,event,story){
    select.setAttribute('aria-label',skill+'判定を行うユニット');
    pool.forEach((i,slot)=>{
     const unit=templates[i],value=eventSkillValue(unit,skill,replay);
-    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+(expertSkill(unit,skill)?'＋4（エキスパート）':revelation(unit,skill,slot,replay)?'＋6（天啓！ PP3）':'')+'＋'+dice+'D6',slot));
+    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+(expertSkill(unit,skill)?'＋4（エキスパート）':revelation(unit,skill,slot,replay)?'＋6（天啓！ PP3）':'')+'＋'+dice+'D6'+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''),slot));
    });
    const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;
    const back=skills.length>1?button('戻る',()=>{delete ev.skill;draw()}):button(story.decline,()=>resolve());
    panel.classList.add('cartSelect');
-   panel.append(node('b',skill+'判定　難易度【'+difficulty+'】'+(dice===3?'　ソクラテスの無駄知識＋2D6':'')),select,back,check);
+   panel.append(node('b',skill+'判定　【'+difficulty+'】'+(story.below?'未満で成功':'以上で成功')+(dice===3?'　ソクラテスの無駄知識＋2D6':'')),select,back,check);
    return;
   }
   panel.classList.remove('cartSelect');
@@ -779,9 +826,9 @@ function renderSkillScene(el,replay,event,story){
    ev.line++;
    draw();
   };
-  const speaker=last?'イベント結果':r?.report===line?'判定結果':line.startsWith('「')?story.actorName:story.location;
+  const speaker=last?'イベント結果':r?.report===line?'判定結果':line.startsWith('「')?(story.speaker?.(line)||story.actorName):story.location;
   const text=button('',next,'alleyLine'),title=node('b',speaker);
-  if(last&&r.success&&(r.relic||story.relic))title.prepend(ui.relicIcon(r.relic||story.relic));
+  if(last&&(r.relic||r.success&&story.relic))title.prepend(ui.relicIcon(r.relic||story.relic));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
  }
@@ -1027,7 +1074,7 @@ function renderWallEvent(el,replay=false){
     if(skill&&!Number.isFinite(value))return;
     const [n,b]=strongestAttack(unit);
     const extra=expertSkill(unit,skill)?'＋4（エキスパート）':unit.type==='kagami'&&(replay||nextDeployment(slot).pp>=5)?'＋12（PP5）':'';
-    const stat=skill?skill+' '+value+(force?extra:'')+'＋1D6'+(unit.type==='hakurato'&&skill==='威圧'?'（合計×3）':''):'攻撃 '+n+'D6'+(b?'＋'+b:'');
+    const stat=skill?skill+' '+value+(force?extra:'')+'＋1D6'+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''):'攻撃 '+n+'D6'+(b?'＋'+b:'');
     select.add(new Option((slot+1)+'. '+unit.name+'　'+stat,slot));
    });
    const go=button(skill?skill+'判定':'攻撃する',()=>attempt(Number(select.value)),'primary');
