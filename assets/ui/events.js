@@ -470,7 +470,10 @@ function eventCheck(slot,dice,luck,preview){
  }
  return {total,detail:parts.join('、')};
 }
-function rollEventSkill(slot,skill,previewUnit=null){
+function expertSkill(unit,skill){
+ return unit.type==='hakurato'&&['力技','察知'].includes(skill);
+}
+function rollEventSkill(slot,skill,previewUnit=null,difficulty=0){
  const unit=previewUnit??templates[run.owned[slot]];
  const value=eventSkillValue(unit,skill,previewUnit!=null);
  if(!Number.isFinite(value))return null;
@@ -478,12 +481,21 @@ function rollEventSkill(slot,skill,previewUnit=null){
  if(boost&&!previewUnit)unitCondition(slot).ppMissing+=5;
  const inspired=revelation(unit,skill,slot,!!previewUnit);
  if(inspired&&!previewUnit)unitCondition(slot).ppMissing+=3;
- const bonus=boost?12:inspired?6:0;
+ const expert=expertSkill(unit,skill);
+ const bonus=boost?12:inspired?6:expert?4:0;
  const luck=eventLuck(unit,slot,!!previewUnit);
  const dice=eventDice(skill,previewUnit)+(previewUnit?0:frontEventYell(slot,unit));
- const {total:rolled,detail}=eventCheck(slot,dice,luck,!!previewUnit);
+ const roll=()=>eventCheck(slot,dice,luck,!!previewUnit);
+ let {total:rolled,detail}=roll();
+ if(expert&&value+bonus+rolled<difficulty&&(previewUnit||!run.event.expertUsed?.[slot])){
+  if(!previewUnit)(run.event.expertUsed??={})[slot]=true;
+  const retry=roll();
+  detail+=' → エキスパート再判定 '+retry.detail;
+  rolled=retry.total;
+ }
+ const triple=unit.type==='hakurato'&&skill==='威圧';
  if(!previewUnit&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;
- return {value,bonus,roll:rolled,total:value+bonus+rolled,dice,detail};
+ return {value,bonus,roll:rolled,total:(value+bonus+rolled)*(triple?3:1),dice,detail,triple};
 }
 function renderWisdom(el,replay=false){
  // An old save may predate the entry check. Preserve the ending if this trial just recruited Kagami.
@@ -678,9 +690,9 @@ function renderSkillScene(el,replay,event,story){
   let report='',success=false;
   if(slot!==undefined){
    const unit=templates[pool[slot]],skill=ev.skill||skills[0];
-   const {value,bonus,total,detail,dice}=rollEventSkill(slot,skill,replay?unit:null);
+   const {value,bonus,total,detail,dice}=rollEventSkill(slot,skill,replay?unit:null,difficulty);
    success=total>=difficulty;
-   report=unit.name+'　'+skill+' '+value+(bonus?'＋'+bonus+'（天啓！ PP3）':'')+' ＋ '+dice+'D6（'+detail+'）＝ '+total+' ／ 難易度'+difficulty+'　'+(success?'成功！':'失敗');
+   report=unit.name+'　'+skill+' '+value+(bonus?'＋'+bonus+(bonus===4?'（エキスパート）':'（天啓！ PP3）'):'')+' ＋ '+dice+'D6（'+detail+'）＝ '+total+' ／ 難易度'+difficulty+'　'+(success?'成功！':'失敗');
   }
   ev.result={success,report,ignored:!!story.help&&!ev.helping,...story.resolve(success,pool)};
   ev.line=0;
@@ -713,7 +725,7 @@ function renderSkillScene(el,replay,event,story){
    select.setAttribute('aria-label',skill+'判定を行うユニット');
    pool.forEach((i,slot)=>{
     const unit=templates[i],value=eventSkillValue(unit,skill,replay);
-    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+(revelation(unit,skill,slot,replay)?'＋6（天啓！ PP3）':'')+'＋'+dice+'D6',slot));
+    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+(expertSkill(unit,skill)?'＋4（エキスパート）':revelation(unit,skill,slot,replay)?'＋6（天啓！ PP3）':'')+'＋'+dice+'D6',slot));
    });
    const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;
@@ -914,13 +926,13 @@ function renderWallEvent(el,replay=false){
   }
   let total,report,success;
   if(ev.action==='威圧'||ev.action==='技術'){
-   const skill=ev.action,r=rollEventSkill(slot,skill,replay?unit:null);
-   ev.cat={success:r.total>=10,report:unit.name+'　'+skill+' '+r.value+'＋1D6（'+r.detail+'）＝ '+r.total+' ／ 難易度10'};
+   const skill=ev.action,r=rollEventSkill(slot,skill,replay?unit:null,10);
+   ev.cat={success:r.total>=10,report:unit.name+'　'+skill+' '+(r.triple?'（':'')+r.value+'＋'+r.dice+'D6（'+r.detail+'）'+(r.triple?'）×3':'')+'＝ '+r.total+' ／ 難易度10'};
    ev.line=0;
    return choose('method');
   }
   if(ev.action==='force'){
-   const r=rollEventSkill(slot,'力技',replay?unit:null);
+   const r=rollEventSkill(slot,'力技',replay?unit:null,12);
    total=r.total;success=total>=12;
    report='力技 '+r.value+(r.bonus?'＋'+r.bonus:'')+'＋1D6（'+r.detail+'）＝ '+total+' ／ 難易度12';
   }else{
@@ -976,8 +988,8 @@ function renderWallEvent(el,replay=false){
     const unit=templates[i],value=skill&&eventSkillValue(unit,skill,replay);
     if(skill&&!Number.isFinite(value))return;
     const [n,b]=strongestAttack(unit);
-    const extra=unit.type==='kagami'&&(replay||nextDeployment(slot).pp>=5)?'＋12（PP5）':'';
-    const stat=skill?skill+' '+value+(force?extra:'')+'＋1D6':'攻撃 '+n+'D6'+(b?'＋'+b:'');
+    const extra=expertSkill(unit,skill)?'＋4（エキスパート）':unit.type==='kagami'&&(replay||nextDeployment(slot).pp>=5)?'＋12（PP5）':'';
+    const stat=skill?skill+' '+value+(force?extra:'')+'＋1D6'+(unit.type==='hakurato'&&skill==='威圧'?'（合計×3）':''):'攻撃 '+n+'D6'+(b?'＋'+b:'');
     select.add(new Option((slot+1)+'. '+unit.name+'　'+stat,slot));
    });
    const go=button(skill?skill+'判定':'攻撃する',()=>attempt(Number(select.value)),'primary');
