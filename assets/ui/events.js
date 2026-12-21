@@ -285,7 +285,7 @@ function renderCartEvent(el,replay=false){
     reward=owned?'ハムセル・デュシャンはすでに仲間です。':'固有PC ハムセル・デュシャンが仲間になった！';
     if(!replay&&!owned)gainUnit(byKey.hamcel);
    }else if(success&&factory){
-    reward='次のステージは全ルートでモヒカン（火炎放射器）1体と戦闘。';
+    reward='次の戦闘にモヒカン（火炎放射器）が敵として1体追加される。';
    }else if(success){
     reward=unit.name+' に因子＋3D';
     if(!replay)unitCondition(slot).factor+=3;
@@ -319,7 +319,7 @@ function renderCartEvent(el,replay=false){
   const ending=district?'hero':factory?'ambush':'stopped';
   const rescue=district?districtSaved[ev.target]:saved;
   const lines=result?[...(result.report?[[result.report,direction,'判定結果']]:[]),
-    ...(result.success?rescue:missed),[factory&&result.success?battleNotice(replay,result.reward):result.reward,result.success?ending:'empty','イベント結果']]:intro;
+    ...(result.success?rescue:missed),[result.reward,result.success?ending:'empty','イベント結果']]:intro;
   const [line,pose,speaker]=lines[ev.line]||[null,district&&!ev.target?'split':direction];
   art.className='alleyArt '+pose;
   if(!line){
@@ -690,7 +690,7 @@ function renderSkillScene(el,replay,event,story){
   if(!replay)saveInterlude();
   panel.replaceChildren();
   const r=ev.result;
-  const lines=r?[...(r.report?[r.report]:[]),...story.ending(r),event.id==='socrates'&&!r.success?battleNotice(replay,r.reward):r.reward]:ev.helping?story.help:intro;
+  const lines=r?[...(r.report?[r.report]:[]),...story.ending(r),r.reward]:ev.helping?story.help:intro;
   const line=lines[ev.line];
   if(story.expression)actor.className=story.expression(line,ev);
   else if(event.id==='socrates'){
@@ -775,7 +775,7 @@ function renderSocrates(el,replay=false){
    'どうやら頭がおかしいらしい。','この島はこんな奴らばかりだ。'
   ],
   resolve(success){
-   if(!success)return {reward:'次の戦闘は全ルートで工業地帯のソクラテス（モヒカン）1体と対決。'};
+   if(!success)return {reward:'次の戦闘にソクラテス（モヒカン）が敵として1体追加される。'};
    if(!replay&&!owns('socrates'))acquireRelic('socrates');
    return {fact:pick(socratesFacts),reward:'レリック獲得　'+relicBook.socrates.join(' ／ ')};
   },

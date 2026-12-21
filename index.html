@@ -206,8 +206,8 @@ const pomTemplate={name:'ポムポムボム',type:'pom',category:'summon',normal
 templates.push(pomTemplate);
 templates.push({name:'カガミ・カスレフティス',type:'kagami',category:'pc',p:[1,1,18,20,4,1,2],atk:[2,5],power:[2,5],unarmed:[1,0],range:6,srange:6,skill:'none',rage:35,spec:4,accuracy:12});
 templates.push({name:'イッポンダタラ',type:'ippon',category:'generic',p:[2,12,2,2,18,1,2],atk:[2,4],power:[2,4],unarmed:[1,0],range:1,srange:1,skill:'none',rage:30,spec:3,accuracy:10});
-templates.push({name:'エレクトロラット',type:'electroRat',category:'generic',p:[3,4,6,2,8,8,2],atk:[1,6],power:[1,6],range:6,srange:3,skill:'none',rage:50,spec:2,accuracy:5});
-templates.push({name:'バッドアスエレクトロラット',type:'badassElectroRat',category:'pc',p:[5,6,8,4,10,10,4],atk:[2,6],power:[4,6],range:6,srange:3,skill:'none',rage:70,spec:4,accuracy:7});
+templates.push({name:'エレクトロラット',type:'electroRat',category:'generic',p:[3,4,6,2,8,8,2],atk:[1,6],power:[1,6],range:6,srange:3,skill:'none',rage:25,spec:2,accuracy:5});
+templates.push({name:'バッドアスエレクトロラット',type:'badassElectroRat',category:'pc',p:[5,6,8,4,10,10,4],atk:[2,6],power:[4,6],range:6,srange:3,skill:'none',rage:35,spec:4,accuracy:7});
 const crushingClawCost=1;
 templates.push({name:'クロ',type:'kuro',category:'pc',squad:'ブラック・ワン',p:[7,12,6,12,6,12,6],atk:[6,0],power:[6,0],range:1,srange:1,skill:'none',rage:60,spec:6,accuracy:6});
 templates.push({name:'グリゴリシリーズ（名無し）',type:'grigori',category:'generic',normal:true,p:[1,1,2,2,8,8,6],atk:[1,0],unarmed:[1,0],power:[2,1],range:6,srange:1,skill:'none',rage:14,spec:0,accuracy:5});
@@ -392,8 +392,8 @@ const stageLineups={
   [bomberEncounter]:{richter:1,pom:7} // G-BoM. adds the eighth.
  },
  8:{
-  'アワー・ファミリー':{totori:1,family:6},
-  'テセウス殴り込み部隊':{ham:1,omerta:1,yagi:1,enforcer:2},
+  '女子会':{marina:1,saki:1,ia:1,pj:1},
+  'テセウス殴り込み部隊':{ham:1,omerta:1,yagi:1,enforcer:1,totori:1,family:6},
   '何でも屋':{meta:1,waku:1,cherry:1,jiro:1},
   'LUNA隊':{viznar:1,salt:1,aiou:1,officer:1,nightstick:3}
  }
@@ -405,11 +405,13 @@ function tuneEncounter(stage,level){
  if(stage.ydfStop)return stage;
  if(stage.wallAmbush||stage.cartAmbush||stage.socrates){stage.terrain='factory';return stage}
  if(stage.name===dollEncounter)return stage;
+ if(level===8&&stage.name==='アワー・ファミリー')stage.name='女子会';
  const lineup=stageLineups[level]?.[stage.name];
  if(lineup){
-  if(stage.balanceRevision!==177){
+  const revision=level===8?178:177;
+  if(stage.balanceRevision!==revision){
    stage.ids=lineupIds(lineup);
-   stage.balanceRevision=177;
+   stage.balanceRevision=revision;
   }
   if(stage.name===bomberEncounter)stage.terrain='factory';
   return stage;
@@ -475,6 +477,16 @@ function encounterOptions(level){
  });
 }
 const deploymentNames=['中央配置','上側配置','下側配置'];
+// Keep the event enemy separate from the fixed lineup and boss save migrations.
+function reinforcementId(stage){
+ return stage.reinforcement==='socrates'?byKey.mohawk:stage.reinforcement==='factoryCart'?byKey.flamer:null;
+}
+function enemyEntries(stage){
+ const rows=countNames(stage.ids).map(([i,n])=>[i,n,stage.socrates?socratesName:templates[i].name]);
+ const extra=reinforcementId(stage);
+ if(extra!=null)rows.push([extra,1,'増援：'+(stage.reinforcement==='socrates'?socratesName:templates[extra].name)]);
+ return rows;
+}
 function addEnemyFormation(stage,level){
  const lanes=[[2,3,1,4,0,5],[0,1,2,3,4,5],[5,4,3,2,1,0]][stage.shape];
  const ranks=[0,0,0],looks=enemyLooks(stage,'grigori'),members=enemyLooks(stage,'frontMember');
@@ -487,6 +499,12 @@ function addEnemyFormation(stage,level){
   const n=ranks[rank]++;
   const x=[8,9.5,11][rank]+(n>=6?(rank===2?-.7:.7):0);
   roster.push({...unit,name:stage.socrates?socratesName:unit.name,x,y:lanes[n%6],boss:level===10,side:1,id:nextId++});
+ }
+ const extra=reinforcementId(stage);
+ if(extra!=null){
+  const unit=clone(templates[extra]);
+  if(stage.reinforcement==='socrates')unit.name=socratesName;
+  roster.push({...unit,...openPosition(1,roster),side:1,id:nextId++,boss:false});
  }
 }
 function resizeTraining(side,count){
@@ -553,7 +571,7 @@ function randomRecruitPool(){
 }
 function enemyRecruitPools(){
  // One entry per template, even if the enemy fielded several copies.
- const ids=[...new Set(run.stage.ids)];
+ const ids=[...new Set(enemyEntries(run.stage).map(([i])=>i))];
  return [basics,randomRecruitPool()].map(group=>ids.filter(i=>group.includes(i))).filter(pool=>pool.length);
 }
 function relicNotice(key){return relicBook[key][0]+'を取得'}
@@ -591,6 +609,9 @@ function beginRun(){
 function nextLevel(ambush){
  run.phase='route';run.losses=0;
  run.routes=encounterOptions(run.level);
+ if(ambush==='socrates'||ambush==='factoryCart'){
+  for(const stage of run.routes)stage.reinforcement=ambush;
+ }
  if(run.level===10)return showRun();
  if(ambush==='ydfStop'){
   run.routes=run.routes.map(({shape})=>({
@@ -600,14 +621,6 @@ function nextLevel(ambush){
  }else if(ambush==='wall'||ambush==='wall3'){
   run.routes=run.routes.map(({shape})=>({
    shape,terrain:'factory',name:'最強の壁',ids:Array(ambush==='wall3'?10:5).fill(byKey.ippon),wallAmbush:true
-  }));
- }else if(ambush==='socrates'){
-  run.routes=run.routes.map(({shape})=>({
-   shape,terrain:'factory',name:'全てを知りし者',ids:[byKey.mohawk],socrates:true
-  }));
- }else if(ambush==='factoryCart'){
-  run.routes=run.routes.map(({shape})=>({
-   shape,terrain:'factory',name:'白線上のモヒカン',ids:[byKey.flamer],cartAmbush:true
   }));
  }
  showRun();
@@ -672,17 +685,28 @@ function settleBattle(won){
  const lost=[],report=[];
  for(const u of field){
   const {maxHP,maxPP,c}=nextDeployment(u.slot);
-  const recovery=F((u.p[1]||0)/3)+die()+die();
-  const rested=Math.max(0,u.rageNow-F((u.p[3]||0)/3)-die()-die());
-  c.hpMissing=Math.max(0,maxHP-Math.max(1,u.faint?.hp??u.hp)-recovery);
-  c.ppMissing=Math.max(0,maxPP-u.pp-recovery);
+  const hpRoll=die(),ppRoll=die(),rageRoll=die();
+  const rested=Math.max(0,u.rageNow-rageRoll);
+  c.hpMissing=Math.max(0,maxHP-Math.max(1,u.faint?.hp??u.hp)-hpRoll);
+  c.ppMissing=Math.max(0,maxPP-u.pp-ppRoll);
   const halo=won&&u.type==='hamcel'?field.length:0;
   c.factor=u.factorD+(won?(u===best?3:1):0)+halo;
   c.bonus=nextRageBonus(rested);
   if(rested>=100)c.depth++;
   if(c.depth>=5){lost.push(u.slot);report.push(u.name+'：深度5・ロスト');continue}
-  report.push(u.name+'：'+(u.hp<=0?'復帰・':'')+'HP '+(maxHP-c.hpMissing)+'／PP '+(maxPP-c.ppMissing)+'　休憩後 '+rested+'% → 次戦 '+(u.rage+c.bonus)+'%　深度 '+c.depth+'　因子 '+c.factor+'D'+(won?(u===best?'（最多ダメージ・＋3D）':'（＋1D）'):'')+(halo?'　ヘイロー＋'+halo+'D':''));
+  report.push('シーン回復　'+u.name+'：'+(u.hp<=0?'復帰・':'')+'HP '+(maxHP-c.hpMissing)+'／PP '+(maxPP-c.ppMissing)+'　休憩後 '+rested+'% → 次戦 '+(u.rage+c.bonus)+'%　深度 '+c.depth+'　因子 '+c.factor+'D'+(won?(u===best?'（最多ダメージ・＋3D）':'（＋1D）'):'')+(halo?'　ヘイロー＋'+halo+'D':''));
  }
+ const deployed=new Set(field.map(u=>u.slot));
+ run.owned.forEach((i,slot)=>{
+  if(deployed.has(slot))return;
+  const u=templates[i],{maxHP,maxPP,rage,c}=nextDeployment(slot);
+  const recovery=F(u.p[1]/3)+die()+die();
+  const rested=Math.max(0,rage-F(u.p[3]/3)-die()-die());
+  c.hpMissing=Math.max(0,c.hpMissing-recovery);
+  c.ppMissing=Math.max(0,c.ppMissing-recovery);
+  c.bonus=nextRageBonus(rested);
+  report.push('睡眠回復　'+u.name+'：HP '+(maxHP-c.hpMissing)+'／PP '+(maxPP-c.ppMissing)+'　休憩後 '+rested+'% → 次戦 '+(u.rage+c.bonus)+'%');
+ });
  removeLostSlots(lost);
  run.restReport=report;
 }
@@ -931,10 +955,10 @@ function addFormationStats(card,select,slot,unit){
 function formationPanel(grid){
  grid.className='runGrid formation';
  const enemy=node('div',undefined,'enemySummary');
- enemy.append(node('strong','敵編成 '+run.stage.ids.length+'体'));
+ enemy.append(node('strong','敵編成 '+(run.stage.ids.length+Number(reinforcementId(run.stage)!=null))+'体'));
  if(run.stage.name===bomberEncounter)enemy.append(node('small','開幕召喚でボム計8体 ／ 赤ドラム缶×5'));
- for(const [i,n] of countNames(run.stage.ids)){
-  const item=node('span');item.append(face(i,run.stage),node('span',templates[i].name+(n>1?' ×'+n:'')));enemy.append(item);
+ for(const [i,n,name] of enemyEntries(run.stage)){
+  const item=node('span');item.append(face(i,run.stage),node('span',name+(n>1?' ×'+n:'')));enemy.append(item);
  }
  const deployed=node('div',undefined,'lineup'),bench=node('div',undefined,'lineup');
  const hint=node('p','出撃中のユニットを選ぶと控えに戻せます。');
@@ -1012,7 +1036,7 @@ function showRun(animateRecruit=false){
   const map=battleMaps[b.dataset.map];
   b.style.setProperty('--map','url("'+map.art.src+'")');
   b.append(node('small','ルート '+['A','B','C'][j]+' ／ '+deploymentNames[stage.shape]),node('h2',stage.name),node('small',map.name+(stage.name===bomberEncounter?' ／ 赤ドラム缶×5・開幕にボム＋1':map.note?' ／ '+map.note:'')));
-  for(const [i,n] of countNames(stage.ids)){const row=node('div',undefined,'enemyEntry');row.append(face(i,stage),node('span',stage.socrates?socratesName:templates[i].name),node('b','×'+n));b.append(row)}
+  for(const [i,n,name] of enemyEntries(stage)){const row=node('div',undefined,'enemyEntry');row.append(face(i,stage),node('span',name),node('b','×'+n));b.append(row)}
   const action=node('span','このステージに進む','cardAction');
   action.append(ui.icon('forward'));b.append(action);
   grid.append(b);
@@ -1050,7 +1074,7 @@ function showRun(animateRecruit=false){
  }
  if(run.phase==='lost'||run.phase==='clear')grid.append(choice(ui.icon('reset'),'新しいラン','固有PCの選択から開始',beginRun));
  if(run.restReport?.length){
-  const report=node('details');report.append(node('summary','前戦の睡眠休憩・獲得因子'));
+  const report=node('details');report.append(node('summary','前戦のシーン回復・睡眠回復・獲得因子'));
   for(const line of run.restReport)report.append(node('p',line));el.append(report);
  }
  if(run.wallDetour)el.append(node('p','回り道：次の戦闘の最初の1R、味方全員の行動値−10（最低1）。','runNotice'));
