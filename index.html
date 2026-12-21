@@ -232,6 +232,7 @@ const relicBook={
  wallBreaker:['壁壊し1級','味方の攻撃が壁に当たると、残りHPにかかわらず即座に破壊する。'],
  birth:['誕生の祝福','味方全滅時、戦場の味方全員が復活し、HP・PP・暴走率と状態異常を完全回復する。発動後に消滅。'],
  creation:['創造の祝福','戦闘ごとに味方それぞれが1回、PP不足時に自動でPPを全回復する。'],
+ collector:['取り立て人','戦闘勝利後の基本因子報酬が1Dから2Dになる。'],
  fearsomeFace:['恐ろしい顔','威圧の判定結果が3倍になる。'],
  halo:['光輪','ファンブル時に判定を振り直す。味方1人につき各戦闘で2回、各イベントでも2回。'],
  socrates:['ソクラテスの無駄知識','知識・閃きの技能判定に＋2D6。'],
@@ -607,7 +608,7 @@ function takeReward(kind){
  run.joined=i;run.autoRecruit=!random;run.phase='joined';
  showRun(true);
 }
-const eventRelics=new Set(['birth','creation','cursedFace','socrates','wallBreaker','wallMaster','speedStar','essentialism','halo','fearsomeFace']);
+const eventRelics=new Set(['birth','creation','cursedFace','socrates','wallBreaker','wallMaster','speedStar','essentialism','halo','fearsomeFace','collector']);
 function availableRelics(){return Object.keys(relicBook).filter(k=>!eventRelics.has(k)&&!run.relics.includes(k))}
 function beginRun(){
  run={phase:'starter',level:1,losses:0,owned:[],party:[],relics:[],positions:{},options:sample(pcs,3)};
@@ -697,11 +698,12 @@ function settleBattle(won){
   c.hpMissing=Math.max(0,maxHP-Math.max(1,u.faint?.hp??u.hp)-recovery);
   c.ppMissing=Math.max(0,maxPP-u.pp-recovery);
   const halo=won&&u.type==='hamcel'?field.length:0;
-  c.factor=u.factorD+(won?(u===best?3:1):0)+halo;
+  const reward=won?(owns('collector')?2:1)+(u===best?2:0):0;
+  c.factor=u.factorD+reward+halo;
   c.bonus=nextRageBonus(rested);
   if(rested>=100)c.depth++;
   if(c.depth>=5){lost.push(u.slot);report.push(u.name+'：深度5・ロスト');continue}
-  report.push('シーン回復（1D6＝'+recovery+'）　'+u.name+'：'+(u.hp<=0?'復帰・':'')+'HP '+(maxHP-c.hpMissing)+'／PP '+(maxPP-c.ppMissing)+'　休憩後 '+rested+'% → 次戦 '+(u.rage+c.bonus)+'%　深度 '+c.depth+'　因子 '+c.factor+'D'+(won?(u===best?'（最多ダメージ・＋3D）':'（＋1D）'):'')+(halo?'　ヘイロー＋'+halo+'D':''));
+  report.push('シーン回復（1D6＝'+recovery+'）　'+u.name+'：'+(u.hp<=0?'復帰・':'')+'HP '+(maxHP-c.hpMissing)+'／PP '+(maxPP-c.ppMissing)+'　休憩後 '+rested+'% → 次戦 '+(u.rage+c.bonus)+'%　深度 '+c.depth+'　因子 '+c.factor+'D'+(won?'（'+(u===best?'最多ダメージ・':'')+'＋'+reward+'D）':'')+(halo?'　ヘイロー＋'+halo+'D':''));
  }
  const deployed=new Set(field.map(u=>u.slot));
  run.owned.forEach((i,slot)=>{

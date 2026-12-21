@@ -14,6 +14,7 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
   canStart:()=>run.level<9&&!run.owned.includes(byKey.aiou)},
  {id:'wall3',title:'最強の壁③',after:'wall2',render:renderWallEvent},
  {id:'fallenAngel',title:'駄目駄目な天使、駄天使',canStart:()=>!run.owned.includes(byKey.marina),render:renderFallenAngel},
+ {id:'collector',title:'取り立て人',canStart:()=>run.owned.includes(byKey.omerta),render:renderCollector},
  {id:'lostCat',title:'猫ちゃん、こっちおいで！',canStart:()=>!run.owned.includes(byKey.hakurato),render:renderLostCat},
  {id:'picking',title:'ピッキング',render:renderPicking,
   canStart:()=>!run.owned.some(id=>{
@@ -713,6 +714,51 @@ function renderPicking(el,replay=false){
  });
 }
 
+function renderCollector(el,replay=false){
+ const intro=['「悪いね、付き添ってもらって。」','いえ、大丈夫です。',
+  '「時間を指定してるから予定を外せなかったんだ。」',
+  '「借金の取り立てなんだけど、期限を超過しても平気だと思われると予後が悪いからね。」',
+  'なるほど……','オメルタについていき、件の債務者の家についた。','ピンポーン','…………','反応がない。',
+  '「……なるほどね。」','「居留守なんて、テセウスを舐めてるわけだ。」','オメルタが銃を取り出す。'];
+ const help=['ちょ、ちょっと待ってください。','代わりに穏便に話を付けてきますよ。',
+  '「……そうかい？まぁ君がそういうならそれでもいいけど。」','オメルタは銃をしまう。',
+  '（なんでもう銃が出てくるんだよ、こえーよ）'];
+ const forced=['オメルタは的確に蝶番を撃ち抜き、ドアを蹴破り部屋の中へ踏み込む。',
+  '中にいた債務者は怯えた様子で震えている。','オメルタは銃を突きつけながら債務者を詰めていく。',
+  '借金の回収は上手くいった。','「見苦しい場面を見せてすまなかったね。」','「用事も済んだし、行こうか。」',
+  'テセウスに借金はしないようにしようと思った。'];
+ const failed=['……反応はやはりない。','「やっぱりこうなったか。」',...forced];
+ const peaceful=['インターホン越しに債務者を説得し、なんとか出させた。','「助かったよ。ありがとう。」',
+  'それならよかったです。','「でもナメてる相手に優しくしてもつけあがるだけだよ。」','…………はい。',
+  '穏便に借金の回収は上手くいった。'];
+ renderSkillScene(el,replay,this,{
+  intro,help,actorName:'オメルタ',location:'下層のスラム街',skills:['話術','威圧'],difficulty:15,
+  watch:'見守る。',offer:'代わりに取り立てると提案する。',relic:'collector',
+  ending:r=>r.success?peaceful:r.ignored?forced:failed,
+  expression(line,ev){
+   if(!ev.result){
+    if(ev.helping)return ev.line<3?'armed':'calm';
+    if(ev.line>=11)return 'armed';
+    if(ev.line>=5&&ev.line<9)return 'door';
+    return ev.line>=9?'cold':'calm';
+   }
+   if(line===forced[0])return 'armed breach';
+   if(line===forced[1]||line===forced[2])return 'armed debtor';
+   if(line===peaceful[0])return 'calm debtor';
+   if([failed[0],failed[1],peaceful[3],peaceful[4],forced[6]].includes(line))return 'cold';
+   return line===ev.result.report?'calm':'smile';
+  },
+  resolve(success){
+   if(success){
+    if(!replay&&!owns('collector'))acquireRelic('collector');
+    return {reward:'レリック獲得　'+relicBook.collector.join(' ／ ')};
+   }
+   if(!replay)run.owned.forEach((_,slot)=>unitCondition(slot).factor+=2);
+   return {reward:'控えを含む味方全員に因子＋2D'};
+  }
+ });
+}
+
 function renderLostCat(el,replay=false){
  const intro=['住宅街で、体の大きなハイブリッドを見かけた。',
   '「うおおおおん！！！！猫ちゃん！！どうして来てくれねえんだ！！！！」',
@@ -796,13 +842,16 @@ function renderSkillScene(el,replay,event,story){
   }else actor.className=!r&&ev.line===0?'empty':(!r?ev.line<4:!r.success&&ev.line>=lines.length-3)?'sleep':'awake';
   if(!line){
    if(story.help&&!ev.helping){
-    panel.append(button('手伝う',()=>{ev.helping=true;ev.line=0;draw()}),button('無視する',()=>resolve()));
+    const offer=button(story.offer||'手伝う',()=>{ev.helping=true;ev.line=0;draw()});
+    const watch=button(story.watch||'無視する',()=>resolve());
+    if(story.watch)panel.append(watch,offer);
+    else panel.append(offer,watch);
     return;
    }
    if(skills.length>1&&!ev.skill){
     panel.classList.remove('cartSelect');
-    for(const skill of skills)panel.append(button((story.help?'探す：'+skill:skill+'判定')+'【'+difficulty+'】',()=>{ev.skill=skill;draw()}));
-    panel.append(button(story.decline,()=>resolve()));
+    for(const skill of skills)panel.append(button((story.help&&!story.offer?'探す：'+skill:skill+'判定')+'【'+difficulty+'】',()=>{ev.skill=skill;draw()}));
+    if(story.decline)panel.append(button(story.decline,()=>resolve()));
     return;
    }
    const skill=ev.skill||skills[0],dice=eventDice(skill,replay);
