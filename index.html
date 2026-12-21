@@ -685,16 +685,16 @@ function settleBattle(won){
  const lost=[],report=[];
  for(const u of field){
   const {maxHP,maxPP,c}=nextDeployment(u.slot);
-  const hpRoll=die(),ppRoll=die(),rageRoll=die();
-  const rested=Math.max(0,u.rageNow-rageRoll);
-  c.hpMissing=Math.max(0,maxHP-Math.max(1,u.faint?.hp??u.hp)-hpRoll);
-  c.ppMissing=Math.max(0,maxPP-u.pp-ppRoll);
+  const recovery=die();
+  const rested=Math.max(0,u.rageNow-recovery);
+  c.hpMissing=Math.max(0,maxHP-Math.max(1,u.faint?.hp??u.hp)-recovery);
+  c.ppMissing=Math.max(0,maxPP-u.pp-recovery);
   const halo=won&&u.type==='hamcel'?field.length:0;
   c.factor=u.factorD+(won?(u===best?3:1):0)+halo;
   c.bonus=nextRageBonus(rested);
   if(rested>=100)c.depth++;
   if(c.depth>=5){lost.push(u.slot);report.push(u.name+'：深度5・ロスト');continue}
-  report.push('シーン回復　'+u.name+'：'+(u.hp<=0?'復帰・':'')+'HP '+(maxHP-c.hpMissing)+'／PP '+(maxPP-c.ppMissing)+'　休憩後 '+rested+'% → 次戦 '+(u.rage+c.bonus)+'%　深度 '+c.depth+'　因子 '+c.factor+'D'+(won?(u===best?'（最多ダメージ・＋3D）':'（＋1D）'):'')+(halo?'　ヘイロー＋'+halo+'D':''));
+  report.push('シーン回復（1D6＝'+recovery+'）　'+u.name+'：'+(u.hp<=0?'復帰・':'')+'HP '+(maxHP-c.hpMissing)+'／PP '+(maxPP-c.ppMissing)+'　休憩後 '+rested+'% → 次戦 '+(u.rage+c.bonus)+'%　深度 '+c.depth+'　因子 '+c.factor+'D'+(won?(u===best?'（最多ダメージ・＋3D）':'（＋1D）'):'')+(halo?'　ヘイロー＋'+halo+'D':''));
  }
  const deployed=new Set(field.map(u=>u.slot));
  run.owned.forEach((i,slot)=>{
