@@ -13,7 +13,12 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
  {id:'ydfStop',title:ydfStopTitle,render:renderYdfStop,
   canStart:()=>run.level<9&&!run.owned.includes(byKey.aiou)},
  {id:'wall3',title:'最強の壁③',after:'wall2',render:renderWallEvent},
- {id:'fallenAngel',title:'駄目駄目な天使、駄天使',canStart:()=>!run.owned.includes(byKey.marina),render:renderFallenAngel}];
+ {id:'fallenAngel',title:'駄目駄目な天使、駄天使',canStart:()=>!run.owned.includes(byKey.marina),render:renderFallenAngel},
+ {id:'picking',title:'ピッキング',render:renderPicking,
+  canStart:()=>!run.owned.some(id=>{
+   const unit=templates[id];
+   return unit.type==='cherry'||hasAffiliation(unit,'テセウス');
+  })}];
 
 function eventPool(events,seen){
  const pool=[];
@@ -53,7 +58,8 @@ function battleNotice(replay,text){
 }
 function finishInterlude(){
  const {id,result}=run.event||{};
- const ambush=id==='factoryCart'&&result?.success?'factoryCart':
+ const ambush=id==='picking'&&result?.success===false&&!result.refused?'picking':
+  id==='factoryCart'&&result?.success?'factoryCart':
   id==='socrates'&&result?.success===false?'socrates':
   id==='wall3'&&result?.outcome!=='detour'?'wall3':
   (id==='wall'||id==='ydfStop')&&result?.outcome==='fight'?id:null;
@@ -674,6 +680,38 @@ function renderFallenAngel(el,replay=false){
  });
 }
 
+function renderPicking(el,replay=false){
+ const intro=['外壁付近を歩いていると、一人の少女を見かけた。',
+  '「っかしいなぁ～～、いつもはもっと上手く行くんじゃが～...」',
+  '「のわっ！？...なんじゃ！テセウスじゃないのか！驚かせおって！」',
+  '「おい！お主！わらわを驚かせたバツとしてお主がこの鍵を開けろ！わらわは見張っててやるから！」'];
+ const opened=['ガチャッ','鍵を開けることに成功した。',
+  '「おお！？お主マジで開けたのか！やるやん！」','「お礼にこれやるわ。ばいび～！」','少女は扉の向こうへと消えた。'];
+ const failed=['なかなか開かない...','「あー、やっぱ難しい？わらわも苦戦したもん。」',
+  '「...っておい！やばいぞ！テセウスの見張りじゃ！逃げろ！」','少女は一足先に逃げ出してしまった！'];
+ const refused=['「ケチ！」','少女を無視して先へと進むことにした。'];
+ renderSkillScene(el,replay,this,{
+  intro,actorName:'チェリー',location:'外壁付近',skills:['技術'],difficulty:10,decline:'お断りだ',
+  ending:r=>r.success?opened:r.refused?refused:failed,
+  expression(line,ev){
+   if(!ev.result)return line===intro[2]?'alarm':line===intro[3]||!line?'pout':'focus';
+   if(line===ev.result.report||[opened[0],opened[1],failed[0]].includes(line))return 'lockCloseup';
+   if(!line.startsWith('「'))return 'gone';
+   if(ev.result.success)return 'joy';
+   return ev.result.refused?'pout':line===failed[2]?'alarm':'focus';
+  },
+  resolve(success,pool,attempted){
+   if(!attempted)return {refused:true,reward:'報酬なし'};
+   if(!success)return {reward:'次の戦闘にテセウス構成員が敵として2体追加される。'};
+   if(replay)return {reward:'未所持のランダムなレリックを1つ獲得（イベントレリックを除く）'};
+   const relic=pick(availableRelics());
+   if(!relic)return {reward:'対象のレリックはすべて所持している。'};
+   acquireRelic(relic);
+   return {relic,reward:'レリック獲得　'+relicBook[relic].join(' ／ ')};
+  }
+ });
+}
+
 function renderSkillScene(el,replay,event,story){
  const {intro,skills,difficulty}=story;
  const ev=replay?{line:0}:run.event;
@@ -694,7 +732,7 @@ function renderSkillScene(el,replay,event,story){
    success=total>=difficulty;
    report=unit.name+'　'+skill+' '+value+(bonus?'＋'+bonus+(bonus===4?'（エキスパート）':'（天啓！ PP3）'):'')+' ＋ '+dice+'D6（'+detail+'）＝ '+total+' ／ 難易度'+difficulty+'　'+(success?'成功！':'失敗');
   }
-  ev.result={success,report,ignored:!!story.help&&!ev.helping,...story.resolve(success,pool)};
+  ev.result={success,report,ignored:!!story.help&&!ev.helping,...story.resolve(success,pool,slot!==undefined)};
   ev.line=0;
   draw();
  }
@@ -743,7 +781,7 @@ function renderSkillScene(el,replay,event,story){
   };
   const speaker=last?'イベント結果':r?.report===line?'判定結果':line.startsWith('「')?story.actorName:story.location;
   const text=button('',next,'alleyLine'),title=node('b',speaker);
-  if(last&&r.success&&story.relic)title.prepend(ui.relicIcon(story.relic));
+  if(last&&r.success&&(r.relic||story.relic))title.prepend(ui.relicIcon(r.relic||story.relic));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   panel.append(text);
  }

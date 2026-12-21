@@ -480,13 +480,17 @@ function encounterOptions(level){
 }
 const deploymentNames=['中央配置','上側配置','下側配置'];
 // Keep the event enemy separate from the fixed lineup and boss save migrations.
+function reinforcementCount(stage){
+ return stage.reinforcement==='picking'?2:Number(reinforcementId(stage)!=null);
+}
 function reinforcementId(stage){
+ if(stage.reinforcement==='picking')return byKey.enforcer;
  return stage.reinforcement==='socrates'?byKey.mohawk:stage.reinforcement==='factoryCart'?byKey.flamer:null;
 }
 function enemyEntries(stage){
  const rows=countNames(stage.ids).map(([i,n])=>[i,n,stage.socrates?socratesName:templates[i].name]);
  const extra=reinforcementId(stage);
- if(extra!=null)rows.push([extra,1,'増援：'+(stage.reinforcement==='socrates'?socratesName:templates[extra].name)]);
+ if(extra!=null)rows.push([extra,reinforcementCount(stage),'増援：'+(stage.reinforcement==='socrates'?socratesName:templates[extra].name)]);
  return rows;
 }
 function addEnemyFormation(stage,level){
@@ -503,7 +507,7 @@ function addEnemyFormation(stage,level){
   roster.push({...unit,name:stage.socrates?socratesName:unit.name,x,y:lanes[n%6],boss:level===10,side:1,id:nextId++});
  }
  const extra=reinforcementId(stage);
- if(extra!=null){
+ for(let i=0;i<reinforcementCount(stage);i++){
   const unit=clone(templates[extra]);
   if(stage.reinforcement==='socrates')unit.name=socratesName;
   roster.push({...unit,...openPosition(1,roster),side:1,id:nextId++,boss:false});
@@ -611,7 +615,7 @@ function beginRun(){
 function nextLevel(ambush){
  run.phase='route';run.losses=0;
  run.routes=encounterOptions(run.level);
- if(ambush==='socrates'||ambush==='factoryCart'){
+ if(ambush==='socrates'||ambush==='factoryCart'||ambush==='picking'){
   for(const stage of run.routes)stage.reinforcement=ambush;
  }
  if(run.level===10)return showRun();
@@ -957,7 +961,7 @@ function addFormationStats(card,select,slot,unit){
 function formationPanel(grid){
  grid.className='runGrid formation';
  const enemy=node('div',undefined,'enemySummary');
- enemy.append(node('strong','敵編成 '+(run.stage.ids.length+Number(reinforcementId(run.stage)!=null))+'体'));
+ enemy.append(node('strong','敵編成 '+(run.stage.ids.length+reinforcementCount(run.stage))+'体'));
  if(run.stage.name===bomberEncounter)enemy.append(node('small','開幕召喚でボム計8体 ／ 赤ドラム缶×5'));
  for(const [i,n,name] of enemyEntries(run.stage)){
   const item=node('span');item.append(face(i,run.stage),node('span',name+(n>1?' ×'+n:'')));enemy.append(item);
