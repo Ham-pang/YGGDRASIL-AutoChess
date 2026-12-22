@@ -1373,6 +1373,36 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .fallenAngel .alleyArt>.happy{background-position:0 100%}
 .fallenAngel .alleyArt>.awkward{background-position:100% 100%}
 .fallenAngel .alleyArt>.gone{display:none}
+.eventList button[data-event="beauty"]{background:linear-gradient(90deg,#060d28ee,#0d1a3955),url('../images/beauty-night.png') center/cover}
+.beauty .alleyArt{background:center/cover url('../images/beauty-night.png')}
+.beauty :is(.beautyGirl,.beautyBot){position:absolute;aspect-ratio:1;filter:drop-shadow(0 5px 6px #08102aab);background:0 0/200% 200% no-repeat}
+.beauty .beautyGirl{height:69%;left:71%;bottom:-1%;transform:translateX(-50%);background-image:url('../images/beauty-girl.png')}
+.beauty .beautyBot{height:99%;bottom:-12%;left:30%;transform:translateX(-50%);background-image:url('../images/beauty-bot.png')}
+.beauty :is(.solo,.empty) .beautyBot,.beauty .empty .beautyGirl{display:none}
+.beauty .solo .beautyGirl{height:94%;left:50%}
+.beauty .reach .beautyBot,.beauty .shock .beautyGirl{background-position:100% 0}
+.beauty .angry .beautyBot,.beauty .shy .beautyGirl{background-position:0 100%}
+.beauty .broken .beautyBot,.beauty .smile .beautyGirl{background-position:100% 100%}
+.beauty .catch :is(.beautyGirl,.beautyBot){display:none}
+.beauty .catch::after{content:'';position:absolute;inset:0;background:center bottom/contain no-repeat url('../images/beauty-catch.png?v=2')}
+/* Match the 3:2 capture frame, keeping the open fingers clear of her face. */
+.beauty .reach{--frame-height:min(100cqh,66.6667cqw)}
+.beauty .reach .beautyBot{height:calc(1.09 * var(--frame-height));left:calc(50% - .2 * var(--frame-height));bottom:calc(-.16 * var(--frame-height))}
+.beauty .reach .beautyGirl{height:calc(.92 * var(--frame-height));left:calc(50% + .54 * var(--frame-height))}
+.beauty .rescue .beautyGirl{left:calc(50% + .68 * var(--frame-height))}
+.beauty .beautySteam{position:absolute;inset:0;z-index:2;pointer-events:none;background:white;opacity:0}
+.beauty .vent .beautySteam{opacity:.45}
+.beauty :is(.fog,.white) .beautySteam{opacity:1}
+.beauty .cartSelect input{min-width:0;width:100%;font:inherit;color:white;background:#0d1833;border:2px solid #91adc9;padding:10px}
+@media(prefers-reduced-motion:no-preference){
+ .beauty .chase .beautyBot,.beauty :is(.chase,.run) .beautyGirl{animation:beautyStride .34s steps(2) infinite alternate}
+ .beauty .chase .beautyBot{animation-duration:.48s}
+ .beauty .beautySteam{transition:opacity .85s ease-in-out}
+ .beauty .vent .beautySteam,.beauty .fog .beautySteam{transition-duration:1.4s}
+ .beauty .impact .beautyBot,.beauty .broken .beautyBot{animation:beautyHit .32s ease-out}
+ @keyframes beautyStride{to{transform:translate(-48%,-3%)}}
+ @keyframes beautyHit{50%{transform:translateX(-57%) rotate(-7deg)}}
+}
 .icon.collectorIcon{background:#77462f url('../images/portraits/omerta.png') center/cover;border-radius:50%}
 .eventList button[data-event="collector"]{background:linear-gradient(90deg,#080f29ed,#14132e55),url('../images/collector-slum.png') center/cover}
 .collector .alleyArt{background:center/cover url('../images/collector-slum.png')}

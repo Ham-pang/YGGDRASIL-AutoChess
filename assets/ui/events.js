@@ -14,6 +14,8 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
   canStart:()=>run.level<9&&!run.owned.includes(byKey.aiou)},
  {id:'wall3',title:'最強の壁③',after:'wall2',render:renderWallEvent},
  {id:'fallenAngel',title:'駄目駄目な天使、駄天使',canStart:()=>!run.owned.includes(byKey.marina),render:renderFallenAngel},
+ {id:'beauty',title:'美しくありたい①',seriesStart:true,render:renderBeauty,
+  canStart:()=>!run.owned.some(i=>templates[i].eventOnly&&['girl','carol','workBot'].includes(templates[i].type))},
  {id:'collector',title:'取り立て人',canStart:()=>run.owned.includes(byKey.omerta),render:renderCollector},
  {id:'lostCat',title:'猫ちゃん、こっちおいで！',canStart:()=>!run.owned.includes(byKey.hakurato),render:renderLostCat},
  {id:'picking',title:'ピッキング',render:renderPicking,
@@ -28,10 +30,11 @@ function eventPool(events,seen){
   if(seen.includes(e.id)||e.canStart&&!e.canStart())continue;
   if(e.after){
    if(!seen.includes(e.after)||run.skippedCartId===e.after)continue;
+   if(e.after==='beauty'&&!run.beautyRescued)continue;
    if(e.after==='wall'&&run.wallOutcome!=='broken')continue;
    if(e.after==='wall2'&&!['broken','point'].includes(run.wall2Outcome))continue;
    pool.push(e); // A continuation gets two tickets in total.
-  }else if(run.level<=3&&(e.id==='face'||e.id==='socrates'||events.some(next=>next.after===e.id))){
+  }else if(run.level<=3&&(e.id==='face'||e.id==='socrates'||e.seriesStart||events.some(next=>next.after===e.id))){
    pool.push(e);
   }
   pool.push(e);
@@ -261,7 +264,7 @@ function renderCartEvent(el,replay=false){
  el.append(scene);
  const pool=replay?[...basics,...pcs]:run.owned;
  function candidate(slot){
-  const unit=templates[pool[slot]],stats=derive(unit);
+  const unit=replay?templates[pool[slot]]:ownedUnit(slot),stats=derive(unit);
   return {unit,def:stats.def,atk:strongestAttack(unit),hp:replay?stats.hp:nextDeployment(slot).hp};
  }
  function update(){
@@ -440,6 +443,9 @@ function ownsAffiliation(tag){
 }
 
 // Call once on committing an event check, never when rendering choices.
+function girlSupport(slot,replay){
+ return !replay&&run.owned.some((id,i)=>isBeautyUnit(templates[id])&&i!==slot)?2:0;
+}
 function eventDice(skill,preview){
  if(!preview&&skill==='話術'&&owns('essentialism'))return 2;
  return !preview&&['知識','閃き'].includes(skill)&&owns('socrates')?3:1;
@@ -492,7 +498,7 @@ function rollEventSkill(slot,skill,previewUnit=null,difficulty=0){
  const expert=expertSkill(unit,skill);
  const bonus=boost?12:inspired?6:expert?4:0;
  const luck=eventLuck(unit,slot,!!previewUnit);
- const dice=eventDice(skill,previewUnit)+(previewUnit?0:frontEventYell(slot,unit));
+ const dice=eventDice(skill,previewUnit)+girlSupport(slot,previewUnit)+(previewUnit?0:frontEventYell(slot,unit));
  const roll=()=>eventCheck(slot,dice,luck,!!previewUnit);
  let {total:rolled,detail}=roll();
  if(expert&&value+bonus+rolled<difficulty&&(previewUnit||!run.event.expertUsed?.[slot])){
@@ -714,6 +720,140 @@ function renderPicking(el,replay=false){
  });
 }
 
+function renderBeauty(el,replay=false){
+ const ev=replay?{line:0}:run.event;
+ const pool=replay?[...basics,...pcs]:run.owned;
+ const actor=slot=>replay?templates[pool[slot]]:ownedUnit(slot);
+ const scene=node('section',undefined,'alleyScene cartScene beauty');
+ const art=node('div',undefined,'alleyArt'),panel=node('div',undefined,'alleyPanel');
+ const bot=node('div',undefined,'beautyBot'),girl=node('div',undefined,'beautyGirl');
+ art.append(bot,girl,node('div',undefined,'beautySteam'),node('h1',this.title));
+ panel.setAttribute('aria-live','polite');
+ scene.append(art,panel);el.append(scene);
+ function namedLines(girlName){
+  const reading=girlName.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
+  return [['「ぁ…'+reading+'？」','solo shy','少女'],['そうだ。「'+girlName+'」だ。','solo shy'],
+   ['「…！ '+reading+'！ '+reading+'！」','solo smile',girlName],['……わかってんのかな？……まぁいいか。','solo smile']];
+ }
+ const smoke=pose=>[['あたり一面が真っ白の煙に覆われていきます。',pose+' fog'],['何も見えない。',pose+' white']];
+ const lines={
+  intro:[
+   ['夜の道を歩いていると一人の少女が飛び出してきます。','solo run'],
+   ['「ﾊｧ…ﾊｧ…ﾊｧ…」','solo run','少女'],
+   ['そして少女の後ろからは2mはあろうロボットが現われ少女を追いかけています。','chase'],
+   ['「ｸﾞﾓﾓ……」','chase','ロボット'],
+   ['「キャッ」','shock','少女'],['少女はあなたにぶつかります。','shock'],
+   ['ロボットは止まった少女に巨大な手を伸ばす。','reach shock']],
+  skip:[['「きゃあああああ！！！！」','catch shock','少女'],
+   ['あなたは少女がロボットに捕まるのを見送った。','catch shock'],
+   ['何か事情はあったんだろうが、わざわざ介入することもない。','empty']],
+  help:[['「ぁう！？」','reach shock rescue','少女'],
+   ['少女の身を引き、ロボットの手から逃がした。','reach shock rescue'],
+   ['「グボオオオオ！！！！」','angry','ロボット'],['ロボットは憤慨し、その巨大な腕を振り上げる。','angry']],
+  escape:[['少女の手を引き逃げ出した。','chase'],['後ろでロボットが叫んでいるが追いつけないようだ。','solo run']],
+  retry:[['少女の手を引き逃げ出した。','chase'],['しかしロボットはしつこく追いかけてくる。','chase'],['対処するしかないようだ。','angry']],
+  lost:[['ロボットは攻撃をものともせず乱暴に腕を振るってきた。','angry'],
+   ['あなたは吹き飛ばされた。','angry impact'],[ev.damage,'angry','被害'],
+   ['「きゃあああああ！！」','catch shock','少女'],['あなたが怯んでいる隙にロボットは少女を掴んだ。','catch shock'],
+   ['直後、ロボットから大量の蒸気が噴き出す。','catch vent'],...smoke('catch'),
+   ['煙が晴れた時、既にロボットと少女の姿はなかった。','empty'],['……助けられなかった。','empty']],
+  repel:[['「グボオオオオ！！」','broken','ロボット'],['ロボットはあなたの攻撃に大きくよろめいた。','broken'],
+   ['損傷したロボットは蒸気を大量に吹き出します。','broken vent'],...smoke('broken'),
+   ['煙が晴れた時、既にロボットの姿はなかった。','solo shy']],
+  talk:['「ぁぅぅ……」','一体何があった？','「ぃった…ぃ？」','少女はあなたの言う事がわからないようだ。',
+   '名前は？','「…な、ま…え？」','家はどこかわかるか？','「……？」','……困ったな。',
+   '少女はあなたの腕を掴んでいる。','とりあえず連れて行くしかないようだ。','名前もないと呼びづらいな…',
+   'いったん仮で名前を付けよう'].map(text=>[text,'solo shy',text.startsWith('「')?'少女':null]),
+  get named(){return namedLines(ev.name)}
+ };
+ function go(part,report=''){
+  Object.assign(ev,{part,line:0,report,method:null});draw();
+ }
+ function resolve(slot){
+  const unit=actor(slot),skill=ev.method;
+  let total,formula;
+  if(skill==='ダメージ'){
+   const [n,b]=strongestAttack(unit),rolls=Array.from({length:n},die);
+   total=rolls.reduce((sum,v)=>sum+v,b);
+   formula=rolls.join('＋')+(b?'＋'+b:'');
+  }else{
+   const r=rollEventSkill(slot,skill,replay?unit:null,10);
+   total=r.total;formula=r.value+(r.bonus?'＋'+r.bonus:'')+'＋'+r.dice+'D6（'+r.detail+'）';
+  }
+  const success=total>=10;
+  const report=unit.name+'　'+skill+' '+formula+'＝'+total+' ／ 難易度10　'+(success?'成功！':'失敗');
+  if(skill==='俊敏')return go(success?'escape':'retry',report);
+  if(!success){
+   const loss=damage([3,2]),hp=replay?derive(unit).hp:nextDeployment(slot).hp;
+   const left=Math.max(1,hp-loss);
+   if(!replay)unitCondition(slot).hpMissing=nextDeployment(slot).maxHP-left;
+   ev.damage=unit.name+' に3D6＋2で'+loss+'ダメージ　HP '+hp+' → '+left+(loss>=hp?'（HP1で復帰）':'');
+  }
+  go(success?'repel':'lost',report);
+ }
+ function selectActor(){
+  const skill=ev.method,select=node('select');
+  select.setAttribute('aria-label',skill+'判定を行うユニット');
+  pool.forEach((_,slot)=>{
+   const unit=actor(slot),value=eventSkillValue(unit,skill,replay);
+   const [n,b]=strongestAttack(unit);
+   const boost=unit.type==='kagami'&&(replay||nextDeployment(slot).pp>=5)?'＋12（PP5）':expertSkill(unit,skill)?'＋4':'';
+   if(skill!=='ダメージ'&&!Number.isFinite(value))return;
+   const stat=skill==='ダメージ'?n+'D6'+(b?'＋'+b:''):value+boost+'＋'+(1+girlSupport(slot,replay))+'D6';
+   select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+stat,slot));
+  });
+  const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
+  check.disabled=!select.length;
+  panel.classList.add('cartSelect');
+  panel.append(node('b',skill+'判定　難易度【10】'),select,button('戻る',()=>{ev.method=null;draw()}),check);
+ }
+ function nameEntry(){
+  const input=node('input'),hint=node('b','名前を入力（5文字以内・漢字不可）');
+  input.value=ev.suggestedName;input.setAttribute('aria-label','少女の名前');
+  const confirm=()=>{
+   const name=input.value.trim().normalize('NFC');
+   if(!name||[...name].length>5||/[\p{Script=Han}\p{C}]/u.test(name.normalize('NFKC'))){
+    hint.textContent='漢字を使わず、1～5文字で入力してください。';return;
+   }
+   ev.name=name;
+   if(!replay){recruitGirl(name);run.beautyRescued=true}
+   go('named');
+  };
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();confirm()}};
+  panel.classList.add('cartSelect');panel.append(hint,input,button('この名前にする',confirm,'primary'));
+  input.focus();input.select();
+ }
+ function draw(){
+  const part=ev.part||'intro',pages=lines[part].slice();
+  if(ev.report)pages.unshift([ev.report,'angry','判定結果']);
+  const end=['skip','lost','named'].includes(part);
+  if(end)pages.push([ev.name?ev.name+'（少女）が仲間になった！':'報酬なし',ev.name?'solo smile':'empty','イベント結果']);
+  const page=pages[ev.line];
+  if(!page&&part==='talk')ev.suggestedName??=pick(['ポチ','アン','リア','やすこ','まと']);
+  if(!replay)saveInterlude();
+  panel.replaceChildren();panel.className='alleyPanel';
+  art.className='alleyArt '+(page||pages.at(-1))[1];
+  if(page){
+   const last=end&&ev.line===pages.length-1;
+   const next=button('',()=>{
+    if(last)return replay?openEventGuide():finishInterlude();
+    if(ev.line+1===pages.length&&['escape','repel'].includes(part))return go('talk');
+    ev.line++;draw();
+   },'alleyLine');
+   next.append(node('b',page[2]||'中層・工業地帯'),node('span',page[0]),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
+   panel.append(next);return;
+  }
+  if(part==='intro'){panel.append(button('見過ごす',()=>go('skip')),button('少女を助ける。',()=>go('help')));return}
+  if(part==='talk')return nameEntry();
+  if(ev.method)return selectActor();
+  for(const skill of part==='retry'?['力技','ダメージ']:['俊敏','力技','ダメージ']){
+   const label=skill==='俊敏'?'少女を連れて逃げる。':'ロボットを撃退する';
+   panel.append(button(label+'（'+skill+'判定10）',()=>{ev.method=skill;draw()}));
+  }
+ }
+ draw();
+}
+
 function renderCollector(el,replay=false){
  const intro=['「悪いね、付き添ってもらって。」','いえ、大丈夫です。',
   '「時間を指定してるから予定を外せなかったんだ。」',
@@ -820,7 +960,7 @@ function renderSkillScene(el,replay,event,story){
   if(ev.result)return;
   let report='',success=false;
   if(slot!==undefined){
-   const unit=templates[pool[slot]],skill=ev.skill||skills[0];
+   const unit=replay?templates[pool[slot]]:ownedUnit(slot),skill=ev.skill||skills[0];
    const {value,bonus,total,detail,dice,triple}=rollEventSkill(slot,skill,replay?unit:null,difficulty);
    success=story.below?total<difficulty:total>=difficulty;
    report=unit.name+'　'+skill+' '+(triple?'（':'')+value+(bonus?'＋'+bonus+(bonus===4?'（エキスパート）':'（天啓！ PP3）'):'')+' ＋ '+dice+'D6（'+detail+'）'+(triple?'）×3':'')+'＝ '+total+' ／ '+(story.below?difficulty+'未満で成功':'難易度'+difficulty)+'　'+(success?'成功！':'失敗');
@@ -858,8 +998,9 @@ function renderSkillScene(el,replay,event,story){
    const select=node('select');
    select.setAttribute('aria-label',skill+'判定を行うユニット');
    pool.forEach((i,slot)=>{
-    const unit=templates[i],value=eventSkillValue(unit,skill,replay);
-    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+(expertSkill(unit,skill)?'＋4（エキスパート）':revelation(unit,skill,slot,replay)?'＋6（天啓！ PP3）':'')+'＋'+dice+'D6'+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''),slot));
+    const unit=replay?templates[i]:ownedUnit(slot),value=eventSkillValue(unit,skill,replay);
+    const support=girlSupport(slot,replay);
+    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+(expertSkill(unit,skill)?'＋4（エキスパート）':revelation(unit,skill,slot,replay)?'＋6（天啓！ PP3）':'')+'＋'+(dice+support)+'D6'+(support?'（魔性込み）':'')+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''),slot));
    });
    const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;
@@ -1044,7 +1185,7 @@ function renderWallEvent(el,replay=false){
   draw();
  }
  function attempt(slot){
-  const unit=templates[pool[slot]];
+  const unit=replay?templates[pool[slot]]:ownedUnit(slot);
   if(second){
    if(ev.miss||ev.result)return;
    const {value,dice:baseDice,lucky}=wallHitStats(unit,slot,replay);
@@ -1068,7 +1209,7 @@ function renderWallEvent(el,replay=false){
   if(ev.action==='force'){
    const r=rollEventSkill(slot,'力技',replay?unit:null,12);
    total=r.total;success=total>=12;
-   report='力技 '+r.value+(r.bonus?'＋'+r.bonus:'')+'＋1D6（'+r.detail+'）＝ '+total+' ／ 難易度12';
+   report='力技 '+r.value+(r.bonus?'＋'+r.bonus:'')+'＋'+r.dice+'D6（'+r.detail+'）＝ '+total+' ／ 難易度12';
   }else{
    const [dice,bonus]=strongestAttack(unit);
    const rolls=Array.from({length:dice},die);
@@ -1096,7 +1237,7 @@ function renderWallEvent(el,replay=false){
    const select=node('select');
    select.setAttribute('aria-label','命中判定を行うユニット');
    pool.forEach((i,slot)=>{
-    const unit=templates[i],{value,dice}=wallHitStats(unit,slot,replay);
+    const unit=replay?templates[i]:ownedUnit(slot),{value,dice}=wallHitStats(unit,slot,replay);
     select.add(new Option((slot+1)+'. '+unit.name+'　命中 '+value+'＋'+dice+'D6',slot));
    });
    panel.classList.add('cartSelect');
@@ -1119,11 +1260,11 @@ function renderWallEvent(el,replay=false){
    const force=ev.action==='force',skill=force?'力技':ev.action==='attack'?null:ev.action,select=node('select');
    select.setAttribute('aria-label','壁を壊すユニット');
    pool.forEach((i,slot)=>{
-    const unit=templates[i],value=skill&&eventSkillValue(unit,skill,replay);
+    const unit=replay?templates[i]:ownedUnit(slot),value=skill&&eventSkillValue(unit,skill,replay);
     if(skill&&!Number.isFinite(value))return;
     const [n,b]=strongestAttack(unit);
     const extra=expertSkill(unit,skill)?'＋4（エキスパート）':unit.type==='kagami'&&(replay||nextDeployment(slot).pp>=5)?'＋12（PP5）':'';
-    const stat=skill?skill+' '+value+(force?extra:'')+'＋1D6'+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''):'攻撃 '+n+'D6'+(b?'＋'+b:'');
+    const stat=skill?skill+' '+value+(force?extra:'')+(girlSupport(slot,replay)?'＋3D6（魔性込み）':'＋1D6')+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''):'攻撃 '+n+'D6'+(b?'＋'+b:'');
     select.add(new Option((slot+1)+'. '+unit.name+'　'+stat,slot));
    });
    const go=button(skill?skill+'判定':'攻撃する',()=>attempt(Number(select.value)),'primary');
