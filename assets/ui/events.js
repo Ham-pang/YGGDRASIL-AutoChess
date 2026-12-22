@@ -109,11 +109,50 @@ const faceReplies=['「なぜ撃ってほしい？」','「意味が解らない
 
 // A click outside the message can advance text, never a choice or another control.
 function eventAdvanceTarget(event){
+ if(event.target.closest('.eventHistory'))return;
  if(event.defaultPrevented||event.button!==0||$('unitPanel').open||$('relicPanel').open)return;
  if(event.target.closest('button,a,input,select,textarea,label,summary,details,.topbar,.guideHead,#runStrip,[role="button"]'))return;
  const root=$('guide').open?$('guide'):$('journey');
  if(root.hidden||(root===$('guide')&&!root.contains(event.target)))return;
  return root.querySelector('.alleyLine:enabled');
+}
+
+// The log belongs to this encounter only. Guide replays use their own transient ev.
+function mountEventPanel(scene,art,panel,ev,replay){
+ const entries=ev.chatLog??=[];
+ const open=button('チャットログ',()=>{
+  const dialog=node('dialog',undefined,'eventHistory');
+  dialog.setAttribute('aria-label','チャットログ');
+  const head=node('header'),list=node('ol');
+  head.append(node('strong','チャットログ'),button('閉じる',()=>dialog.close()));
+  for(const {speaker,line} of entries){
+   const row=node('li');
+   if(speaker)row.append(node('b',speaker));
+   row.append(node('div',line));
+   list.append(row);
+  }
+  dialog.append(head,list);
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+  list.scrollTop=list.scrollHeight;
+ },'openEventHistory');
+ open.setAttribute('aria-haspopup','dialog');
+ open.disabled=!entries.length;
+ scene.append(art,panel,open);
+ let initial=true;
+ return message=>{
+  panel.append(message);
+  const speaker=message.querySelector('b').textContent;
+  const line=message.querySelector('span').textContent;
+  const prior=entries.at(-1);
+  const resumed=initial&&prior?.speaker===speaker&&prior.line===line;
+  initial=false;
+  if(resumed||!line||line===ev.report||['判定結果','捜索結果','被害','イベント結果','レリック獲得'].includes(speaker))return;
+  entries.push({speaker,line});
+  open.disabled=false;
+  if(!replay)storeRun();
+ };
 }
 
 function openEventGuide(){
@@ -141,7 +180,7 @@ function renderFaceEvent(el,replay=false){
  const panel=node('div',undefined,'alleyPanel');
  panel.setAttribute('aria-live','polite');
  art.append(actor,node('h1',this.title));
- scene.append(art,panel);
+ const showMessage=mountEventPanel(scene,art,panel,ev,replay);
  el.append(scene);
  function resolve(shot){
   if(ev.ending)return;
@@ -179,7 +218,7 @@ function renderFaceEvent(el,replay=false){
    const title=node('b',talking?'モヒカン':last?'イベント結果':'路地裏');
    if(last&&shot)title.prepend(ui.relicIcon('cursedFace'));
    text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
-   panel.append(text);
+   showMessage(text);
    return;
   }
   const ready=replay||run.owned.some(i=>templates[i].range>=3||templates[i].srange>=3);
@@ -263,7 +302,7 @@ function renderCartEvent(el,replay=false){
  art.append(node('div',undefined,'street'),node('div',undefined,'pedestrian'),node('div',undefined,'minecart'),node('div',undefined,'impactFlash'),node('h1',this.title));
  if(district)addDistrictArt(art);
  panel.setAttribute('aria-live','polite');
- scene.append(art,panel);
+ const showMessage=mountEventPanel(scene,art,panel,ev,replay);
  el.append(scene);
  const pool=replay?[...basics,...pcs]:run.owned;
  function candidate(slot){
@@ -360,7 +399,7 @@ function renderCartEvent(el,replay=false){
   };
   const text=button('',next,'alleyLine');
   text.append(node('b',speaker||(district?'ニュー・ハムセル・デュシャン地区':factory?'工業地帯':'街中')),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
-  panel.append(text);
+  showMessage(text);
  }
  draw();
 }
@@ -610,7 +649,7 @@ function renderEggChicken(el,replay=false){
  const art=node('div',undefined,'alleyArt'),panel=node('div',undefined,'alleyPanel');
  panel.setAttribute('aria-live','polite');
  art.append(debatePair(),node('h1',this.title));
- scene.append(art,panel);
+ const showMessage=mountEventPanel(scene,art,panel,ev,replay);
  el.append(scene);
  function draw(){
   const key=ev.choice;
@@ -645,7 +684,7 @@ function renderEggChicken(el,replay=false){
   const title=node('b',speaker);
   if(gift)title.prepend(ui.relicIcon(key));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
-  panel.append(text);
+  showMessage(text);
  }
  draw();
 }
@@ -732,7 +771,7 @@ function renderBeauty(el,replay=false){
  const bot=node('div',undefined,'beautyBot'),girl=node('div',undefined,'beautyGirl');
  art.append(bot,girl,node('div',undefined,'beautySteam'),node('h1',this.title));
  panel.setAttribute('aria-live','polite');
- scene.append(art,panel);el.append(scene);
+ const showMessage=mountEventPanel(scene,art,panel,ev,replay);el.append(scene);
  function namedLines(girlName){
   const reading=girlName.normalize('NFKC').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96));
   return [['「ぁ…'+reading+'？」','solo shy','少女'],['そうだ。「'+girlName+'」だ。','solo shy'],
@@ -845,7 +884,7 @@ function renderBeauty(el,replay=false){
     ev.line++;draw();
    },'alleyLine');
    next.append(node('b',page[2]||'中層・工業地帯'),node('span',page[0]),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
-   panel.append(next);return;
+   showMessage(next);return;
   }
   if(part==='intro'){panel.append(button('見過ごす',()=>go('skip')),button('少女を助ける。',()=>go('help')));return}
   if(part==='talk')return nameEntry();
@@ -864,7 +903,7 @@ function renderBeauty2(el,replay=false){
  const name=(replay&&beautyGuideName)||run?.girlName||'アン';
  const scene=node('section',undefined,'alleyScene cartScene reunion');
  const art=node('div',undefined,'alleyArt'),panel=node('div',undefined,'alleyPanel');
- scene.append(art,panel);el.append(scene);
+ const showMessage=mountEventPanel(scene,art,panel,ev,replay);el.append(scene);
  const pages={
   intro:[
    ['いくつか分かったことがある。','happy'],
@@ -1007,7 +1046,7 @@ function renderBeauty2(el,replay=false){
    ev.line++;draw();
   },'alleyLine');
   next.append(node('b',who??(outside?'中層・通り':pose.includes('getaway')?'中層・路地':'YDF交番')),node('span',text.replaceAll('少女',()=>name)),node('small',end?(replay?'イベント一覧へ':'次のステージへ'):'次へ ▼'));
-  panel.append(next);
+  showMessage(next);
  }
  draw();
 }
@@ -1018,7 +1057,7 @@ function renderBeauty3(el,replay=false){
  const scene=node('section',undefined,'alleyScene cartScene reunion3');
  const art=node('div',undefined,'alleyArt'),panel=node('div',undefined,'alleyPanel');
  const title=this.title;
- scene.append(art,panel);el.append(scene);
+ const showMessage=mountEventPanel(scene,art,panel,ev,replay);el.append(scene);
  const bot='ロボット',carol='キャロル';
  const pages={
   intro:[
@@ -1182,7 +1221,7 @@ function renderBeauty3(el,replay=false){
   },'alleyLine');
   next.append(node('b',who||(alley?'中層・路地':pose==='looking'?'捜索中':'中層・工業地帯')),
    node('span',text.replaceAll('少女',()=>name)),node('small',result?(replay?'イベント一覧へ':'次のステージへ'):'次へ ▼'));
-  panel.append(next);
+  showMessage(next);
  }
  draw();
 }
@@ -1288,7 +1327,7 @@ function renderSkillScene(el,replay,event,story){
  const panel=node('div',undefined,'alleyPanel');
  panel.setAttribute('aria-live','polite');
  art.append(actor,node('h1',event.title));
- scene.append(art,panel);
+ const showMessage=mountEventPanel(scene,art,panel,ev,replay);
  el.append(scene);
  function resolve(slot){
   if(ev.result)return;
@@ -1354,7 +1393,7 @@ function renderSkillScene(el,replay,event,story){
   const text=button('',next,'alleyLine'),title=node('b',speaker);
   if(last&&(r.relic||r.success&&story.relic))title.prepend(ui.relicIcon(r.relic||story.relic));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
-  panel.append(text);
+  showMessage(text);
  }
  draw();
 }
@@ -1437,7 +1476,7 @@ function renderWallEvent(el,replay=false){
  const panel=node('div',undefined,'alleyPanel');
  panel.setAttribute('aria-live','polite');
  art.append(actor,node('h1',this.title));
- scene.append(art,panel);
+ const showMessage=mountEventPanel(scene,art,panel,ev,replay);
  el.append(scene);
  const intro=third?[
   '道を歩いていると、行き止まりに突き当たった。','またか……',
@@ -1635,7 +1674,7 @@ function renderWallEvent(el,replay=false){
   const title=node('b',speaker);
   if(last&&rewards[r.outcome])title.prepend(ui.relicIcon(rewards[r.outcome]));
   text.append(title,node('span',speaker==='猫'?line.slice(1):line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
-  panel.append(text);
+  showMessage(text);
  }
  draw();
 }
@@ -1732,7 +1771,7 @@ function renderYdfStop(el,replay=false){
   item.title=effect;
   art.append(item);
  }
- scene.append(art,panel);
+ const showMessage=mountEventPanel(scene,art,panel,ev,replay);
  el.append(scene);
 
  function resolve(outcome){
@@ -1772,7 +1811,7 @@ function renderYdfStop(el,replay=false){
   const title=node('b',last?'イベント結果':talk?'YDF':'市街地');
   if(last&&key)title.prepend(ui.relicIcon(key));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
-  panel.append(text);
+  showMessage(text);
  }
  draw();
 }

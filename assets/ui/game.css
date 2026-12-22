@@ -1001,6 +1001,21 @@ body:has(dialog[open]){overflow:hidden}
 /* Stage interludes */
 #journey[data-phase="event"]{max-width:1100px;padding:2vh 3vw}
 .alleyScene{border:3px solid #596182;outline:2px solid #080d22;box-shadow:0 14px 42px #0009;background:#10162e}
+.alleyScene{position:relative}
+.alleyScene .openEventHistory{position:absolute;right:8px;top:8px;z-index:12;min-height:32px;padding:5px 10px;font-size:clamp(12px,1.6vw,16px)}
+.alleyScene .openEventHistory:disabled{visibility:hidden}
+dialog.eventHistory{position:fixed;inset:0;margin:auto;width:min(660px,93vw);max-height:84dvh;padding:0;color:#f4f7ff;background:#0e1630;border:3px solid #86a7cf;overflow:hidden}
+.eventHistory[open]{display:flex;flex-direction:column}
+.eventHistory::backdrop{background:#010716b8}
+.eventHistory header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:#19335c;border-bottom:2px solid #ffbf59}
+.eventHistory header button{min-height:32px;font-size:15px;padding:5px 14px}
+.eventHistory ol{margin:0;padding:0 20px;overflow-y:auto;overscroll-behavior:contain;list-style:none;text-align:left;line-height:1.7;font-size:clamp(16px,2vw,19px);overflow-wrap:anywhere;user-select:text}
+.eventHistory li{padding:12px 0}
+.eventHistory li+li{border-top:1px solid #354366}
+.eventHistory b{color:#ffca72;font-size:.9em}
+@media(max-width:600px){
+ :is(#journey,#guide) .alleyScene .alleyArt h1{max-width:calc(100% - 120px);font-size:13px;padding:.4em .6em}
+}
 .alleyArt{position:relative;overflow:hidden;height:clamp(155px,min(58dvh,53vw),580px);background:center/cover url('../images/alley.png');cursor:pointer}
 :is(#journey,#guide) .alleyArt h1{position:absolute;left:0;top:4%;margin:0;padding:.5em 1em;color:#fff6cf;font-size:clamp(14px,2.1vw,25px);background:#10142deb;border-left:5px solid #ffb848;border-bottom:2px solid #ef8e44}
 .alleyActor{position:absolute;inset:6% 0 auto;margin:auto;width:min(100%,78dvh);aspect-ratio:1;background:center/contain no-repeat url('../images/face-punk.png');transform-origin:bottom}
