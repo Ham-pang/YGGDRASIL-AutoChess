@@ -16,6 +16,7 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
  {id:'fallenAngel',title:'駄目駄目な天使、駄天使',canStart:()=>!run.owned.includes(byKey.marina),render:renderFallenAngel},
  {id:'beauty',title:'美しくありたい①',seriesStart:true,render:renderBeauty,
   canStart:()=>!run.owned.some(i=>templates[i].eventOnly&&['girl','carol','workBot'].includes(templates[i].type))},
+ {id:'beauty2',after:'beauty',title:'美しくありたい②',render:renderBeauty2,canStart:()=>run.owned.includes(byKey.girl)},
  {id:'collector',title:'取り立て人',canStart:()=>run.owned.includes(byKey.omerta),render:renderCollector},
  {id:'lostCat',title:'猫ちゃん、こっちおいで！',canStart:()=>!run.owned.includes(byKey.hakurato),render:renderLostCat},
  {id:'picking',title:'ピッキング',render:renderPicking,
@@ -31,6 +32,7 @@ function eventPool(events,seen){
   if(e.after){
    if(!seen.includes(e.after)||run.skippedCartId===e.after)continue;
    if(e.after==='beauty'&&!run.beautyRescued)continue;
+   if(e.after==='beauty2'&&run.beauty2Outcome!=='give')continue;
    if(e.after==='wall'&&run.wallOutcome!=='broken')continue;
    if(e.after==='wall2'&&!['broken','point'].includes(run.wall2Outcome))continue;
    pool.push(e); // A continuation gets two tickets in total.
@@ -816,7 +818,8 @@ function renderBeauty(el,replay=false){
     hint.textContent='漢字を使わず、1～5文字で入力してください。';return;
    }
    ev.name=name;
-   if(!replay){recruitGirl(name);run.beautyRescued=true}
+   if(replay)beautyGuideName=name;
+   else{recruitGirl(name);run.beautyRescued=true}
    go('named');
   };
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();confirm()}};
@@ -854,7 +857,162 @@ function renderBeauty(el,replay=false){
  draw();
 }
 
+let beautyGuideName;
+function renderBeauty2(el,replay=false){
+ const ev=replay?{line:0}:run.event;
+ const name=(replay&&beautyGuideName)||run?.girlName||'アン';
+ const scene=node('section',undefined,'alleyScene cartScene reunion');
+ const art=node('div',undefined,'alleyArt'),panel=node('div',undefined,'alleyPanel');
+ scene.append(art,panel);el.append(scene);
+ const pages={
+  intro:[
+   ['いくつか分かったことがある。','happy'],
+   ['少女は記憶がないというよりも、何も知らない生まれたての様だった。','happy'],
+   ['それに驚くほど吸収が早い。少し教えただけで直ぐに色々な事を学習する。','happy'],
+   ['いったい少女は何者なんだろうか。','happy'],
+   ['それにあのロボットの事も。疑問は尽きない。','happy'],
+   ['「アハハ……！」','happy',name],
+   ['それに、少女を探している人がいるだろう。YDFに聞いてみることにした。','happy'],
+   ['','',''],
+   ['「なるほど、巨大なロボットに追われていた。」','guard wary','YDF'],
+   ['「………ぅ、ん」','guard wary',name],
+   ['少女はYDFを警戒している様子。まだ知らない人は恐ろしい様だ。','guard wary'],
+   ['「名前も住所もわからない…と。人相から照合してみます。」','camera wary','YDF'],
+   ['YDFは少女の顔を撮影し、端末を操作する。','camera wary'],
+   ['「顔写真が一致しました。その子は捜索願が出ています。」','camera wary','YDF'],
+   ['！！！！！！','camera wary'],
+   ['「加納明博さんが加納華って娘の捜索届を出しています。」','guard wary','YDF'],
+   ['そうか、少女は華って名前があったのか……。','shy'],
+   ['「か…の？」','wary',name],
+   ['少女は不安げにあなたの手をギュッと握りしめる。','wary'],
+   ['「今から連絡を取ります。」','phone wary','YDF'],
+   ['それから10分もしないうちに加納という医者が現れた。','doctor'],
+   ['「あの…こちらで娘を保護していただいたと…」','doctor','加納'],
+   ['「おお、華！無事だったかね？怪我はないか？」','reach wary','加納'],
+   ['「……」','reach wary',name],
+   ['少女はあなたの後ろに隠れています。','reach wary'],
+   ['「彼が娘さんを保護したんですよ。なんでもロボットに追われていたとかで」','guard','YDF'],
+   ['「あぁ…そうだったんですか…ありがとう。ほんとうに。華を助けていただいて…」','glad','加納'],
+   ['「華の状態は…しばらく前からそうでして……以前、事故の後遺症……ショックで記憶喪失と幼児退行を患いまして」','doctor','加納'],
+   ['「…それからというもの、何かあると飛び出してしまい…早くよくなってほしいのですが…ご迷惑をおかけしました。」','doctor','加納'],
+   ['「華、帰ろう。こっちへおいで？」','reach wary','加納'],
+   ['「ぅー」','reach wary',name],
+   ['少女はあなたの背中にしがみついています。','reach wary']
+  ],
+  read:()=>[[ev.report,'doctor wary'],...(ev.passed?[
+   ['加納という医者の言う事は正しいだろう。だが、どこか違和感を感じる。','doctor'],
+   ['少女の様子は親が見つかったというのに、ひどく嫌がって見える。','wary']
+  ]:[['よくわからなかった。','doctor wary']])],
+  give:[
+   ['「……」','tear',name],['少女は涙目であなたを見つめている。','tear'],
+   ['親御さんが見つかってよかったな。','tear'],
+   ['不安かもしれないけど、戻るのがきっといいはずだ。','tear'],
+   ['きっとまた会えるから。','tear'],
+   ['「……また？あ、える？」','tear',name],['うん。','tear'],
+   ['少女は名残惜しそうにあなたの元から離れ加納のもとへ行きます。','reach tear'],
+   ['「華、おかえり。さぁ帰ろうか。」','reach tear','加納'],
+   ['「本当にありがとうございました。」','glad wave','加納'],
+   ['「また…またね！」','wave',name],['あぁ、またね。','wave'],
+   ['少女は加納に連れられ、家に帰っていった……。',''],
+   ['……これでよかったんだよな。','']
+  ],
+  flee:[
+   ['愚かな選択をした。','reach wary'],['少女の手を引き、交番から飛び出した。','getaway shock'],
+   ['「きゃ、きゃああ！！」','getaway shock',name],
+   ['後ろからYDFの叫ぶ声や加納という男の声が聞こえる。','getaway shock'],
+   ['「きゃ、きゃは…あはは」','getaway laugh',name],
+   ['あなたに手を引かれる少女は驚きながらも楽しげだ。','getaway laugh'],
+   ['しばらくして、YDFの追手がいなくなった。','getaway shy'],
+   ['「だ、ぃじょう…ぶ？」','getaway shy',name],
+   ['……うん、大丈夫。','getaway shy'],['（取り返しのつかないことをしてしまった。）','getaway shy'],
+   ['「ぁ…り…がと。」','getaway happy',name],['「こぁ…かった」','getaway tear',name],
+   ['…………','getaway tear'],['でも、これで良かったんだよな。','getaway happy']
+  ]
+ };
+ function go(part){ev.part=part;ev.line=0;draw()}
+ function leave(part){
+  if(replay)return openEventGuide();
+  const slots=departures(part);
+  run.beauty2Outcome=part;
+  removeLostSlots(slots);
+  if(!run.party.length&&run.owned.length)run.party.push(0);
+  finishInterlude();
+ }
+ function departures(part){
+  return run.owned.flatMap((id,i)=>(part==='give'?id===byKey.girl:hasAffiliation(templates[id],'YDF'))?[i]:[]);
+ }
+ function choose(){
+  const ydf=replay?'YDF所属ユニット':departures('flee').map(i=>ownedUnit(i).name).join('、');
+  for(const [part,label,note] of [['give',name+'を引き渡す。',name+'が離脱'],['flee',name+'を連れて逃げる。',ydf?ydf+'が離脱':'離脱者なし']]){
+   const btn=button(label,()=>go(part));btn.append(node('small',note));panel.append(btn);
+  }
+  if(!ev.report)panel.append(button('読心（難易度12）',()=>go('select')));
+ }
+ function select(){
+  const pool=replay?[...basics,...pcs,byKey.girl]:run.owned;
+  const actor=i=>replay?templates[pool[i]]:ownedUnit(i);
+  const list=node('select');
+  list.setAttribute('aria-label','読心判定を行うユニット');
+  pool.forEach((id,i)=>{
+   const u=actor(i),v=eventSkillValue(u,'読心',replay);
+   if(Number.isFinite(v))list.add(new Option((id===byKey.girl?name:u.name)+'　読心 '+v+'＋'+(1+girlSupport(i,replay))+'D6',i));
+  });
+  const check=button('読心判定',()=>{
+   const i=Number(list.value),r=rollEventSkill(i,'読心',replay?actor(i):null,12);
+   ev.passed=r.total>=12;
+   ev.report=(pool[i]===byKey.girl?name:actor(i).name)+'　読心 '+r.value+'＋'+r.dice+'D6（'+r.detail+'）＝'+r.total+' ／ 難易度12　'+(ev.passed?'成功！':'失敗');
+   go('read');
+  },'primary');
+  check.disabled=!list.length;
+  panel.classList.add('cartSelect');
+  panel.append(node('b','読心　難易度【12】'),list,button('戻る',()=>go('choice')),check);
+ }
+ const title=this.title;
+ function draw(){
+  if(!replay)saveInterlude();
+  const part=ev.part||'memory';
+  panel.replaceChildren();art.replaceChildren();panel.className='alleyPanel';
+  scene.classList.toggle('remember',part==='memory');
+  if(part==='memory'){
+   art.className='alleyArt';
+   const still=button('',()=>{
+    clearTimeout(timer);
+    if(++ev.line===3)return go('intro');
+    draw();
+   },'memoryStill m'+ev.line);
+   still.setAttribute('aria-label',['お腹を空かせた','オムライスに手を入れる','笑顔でスプーンを使う'][ev.line]+name+'（次へ）');
+   art.append(still);
+   const timer=setTimeout(()=>{if(still.isConnected)still.click()},3500);
+   return;
+  }
+  const lines=part==='read'?pages.read():pages[part];
+  const page=lines?.[ev.line];
+  const [text,pose,who]=page||['','reach wary'];
+  const arrival=pages.intro.findIndex(([line])=>line==='');
+  const outside=part==='intro'&&ev.line<arrival;
+  scene.classList.toggle('arriving',part==='intro'&&ev.line===arrival);
+  art.className='alleyArt '+(outside?'approach ':'')+pose;
+  const cast=['guard','camera','phone','doctor','glad','reach'].indexOf(pose.split(' ')[0]);
+  if(cast>=0)art.append(node('div',undefined,'visitor v'+cast));
+  if(cast<0?pose:pose.includes(' '))art.append(node('div',undefined,'child'+(cast>=0?' beside':'')));
+  art.append(node('h1',title));
+  if(part==='select')return select();
+  if(!page)return choose();
+  const last=ev.line===lines.length-1;
+  const end=last&&(part==='give'||part==='flee');
+  const next=button('',()=>{
+   if(end)return leave(part);
+   if(last)return go('choice');
+   ev.line++;draw();
+  },'alleyLine');
+  next.append(node('b',who??(outside?'中層・通り':pose.includes('getaway')?'中層・路地':'YDF交番')),node('span',text.replaceAll('少女',()=>name)),node('small',end?(replay?'イベント一覧へ':'次のステージへ'):'次へ ▼'));
+  panel.append(next);
+ }
+ draw();
+}
+
 function renderCollector(el,replay=false){
+
  const intro=['「悪いね、付き添ってもらって。」','いえ、大丈夫です。',
   '「時間を指定してるから予定を外せなかったんだ。」',
   '「借金の取り立てなんだけど、期限を超過しても平気だと思われると予後が悪いからね。」',

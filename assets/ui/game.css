@@ -1375,6 +1375,34 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .fallenAngel .alleyArt>.gone{display:none}
 .eventList button[data-event="beauty"]{background:linear-gradient(90deg,#060d28ee,#0d1a3955),url('../images/beauty-night.png') center/cover}
 .beauty .alleyArt{background:center/cover url('../images/beauty-night.png')}
+.eventList button[data-event="beauty2"]{background:linear-gradient(90deg,#060d28ee,#0d1a3955),url('../images/beauty-station.png') center/cover}
+.reunion .alleyArt{background:center/cover url('../images/beauty-station.png')}
+.reunion .approach{background-image:url('../images/beauty-before.png')}
+.reunion .getaway{background-image:url('../images/beauty-escape.png')}
+.reunion.remember .alleyPanel{display:none}
+.reunion.remember .alleyArt{background:#0c1022}
+.reunion button.memoryStill{display:block;position:absolute;inset:0;margin:0;width:100%;height:100%;border:none;padding:0;box-shadow:none;transform:none;background:transparent center/contain no-repeat url('../images/beauty-hungry.png?v=2')}
+.reunion button.memoryStill.m1{background-image:url('../images/beauty-hand.png')}
+.reunion button.memoryStill.m2{background-image:url('../images/beauty-spoon.png?v=2')}
+.reunion .memoryStill::before,.reunion .memoryStill::after{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .reunion.arriving .alleyArt{animation:enterStation .85s ease-out}
+ @keyframes enterStation{from{opacity:0}to{opacity:1}}
+ .reunion .memoryStill{animation:recall 3.5s ease-in-out both}
+ @keyframes recall{0%,100%{opacity:.1}15%,86%{opacity:1}}
+}
+.reunion .visitor,.reunion .child{position:absolute;bottom:-1%;left:50%;transform:translateX(-50%);height:93%;aspect-ratio:1;background:url('../images/beauty-cast.png') left top/300% 200% no-repeat;clip-path:inset(1% 1.5% 1% 1.5%)}
+.reunion .visitor:has(+.beside){left:27%;height:min(93%,68cqw)}
+.reunion :is(.v1,.v4){background-position-x:50%}
+.reunion :is(.v2,.v5){background-position-x:100%}
+.reunion :is(.v3,.v4,.v5){background-position-y:100%}
+.reunion .child{background-image:url('../images/beauty-farewell.png');background-size:200% 200%;height:84%}
+.reunion .child.beside{left:74%;height:min(72%,53cqw)}
+.reunion :is(.shy,.shock) .child{background-image:url('../images/beauty-girl.png')}
+.reunion :is(.wary,.tear) .child{background:center bottom/contain no-repeat url('../images/beauty-worried.png');clip-path:none}
+.reunion .tear .child{background-image:url('../images/beauty-misty.png')}
+.reunion :is(.shock,.laugh) .child{background-position-x:100%}
+.reunion :is(.shy,.wave,.laugh) .child{background-position-y:100%}
 .beauty :is(.beautyGirl,.beautyBot){position:absolute;aspect-ratio:1;filter:drop-shadow(0 5px 6px #08102aab);background:0 0/200% 200% no-repeat}
 .beauty .beautyGirl{height:69%;left:71%;bottom:-1%;transform:translateX(-50%);background-image:url('../images/beauty-girl.png')}
 .beauty .beautyBot{height:99%;bottom:-12%;left:30%;transform:translateX(-50%);background-image:url('../images/beauty-bot.png')}
@@ -1382,7 +1410,8 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .beauty .solo .beautyGirl{height:94%;left:50%}
 .beauty .reach .beautyBot,.beauty .shock .beautyGirl{background-position:100% 0}
 .beauty .angry .beautyBot,.beauty .shy .beautyGirl{background-position:0 100%}
-.beauty .broken .beautyBot,.beauty .smile .beautyGirl{background-position:100% 100%}
+.beauty .broken .beautyBot{background-position:100% 100%}
+.beauty .smile .beautyGirl,.reunion .happy .child{background:center bottom/contain no-repeat url('../images/beauty-happy.png?v=2')}
 .beauty .catch :is(.beautyGirl,.beautyBot){display:none}
 .beauty .catch::after{content:'';position:absolute;inset:0;background:center bottom/contain no-repeat url('../images/beauty-catch.png?v=2')}
 /* Match the 3:2 capture frame, keeping the open fingers clear of her face. */
