@@ -4597,7 +4597,11 @@ function drawPose(c,u,pose,index){
  }
  if(base===workBotArt||base===carolArt||base===girlArt||base===hakuratoArt){
   const cell=base.naturalWidth/4,frame=pose==='hit'?9:index;
-  c.drawImage(base,frame%4*cell,F(frame/4)*cell,cell,cell,-47,-94,100,100);
+  // キャロルの倒れた足先は左隣のコマにまたがる。境界だけをずらし、倍率と位置は保つ。
+  const overlap=base===carolArt?18:0;
+  const left=frame===11?overlap:0;
+  const width=cell+left-(frame===10?overlap:0);
+  c.drawImage(base,frame%4*cell-left,F(frame/4)*cell,width,cell,-47-left*100/cell,-94,width*100/cell,100);
   return;
  }
  if(base===ipponArt){
@@ -5175,7 +5179,7 @@ for(const [side,key] of ['L','R'].entries()){
  const picker=$('preset'+key);
  function showCategory(category){
   picker.replaceChildren();
-  const matches=templates.map((unit,index)=>({unit,index})).filter(({unit})=>unitCategory(unit)===category&&!unit.eventOnly);
+  const matches=templates.map((unit,index)=>({unit,index})).filter(({unit})=>unitCategory(unit)===category);
   picker.disabled=matches.length===0;
   for(const {unit,index} of matches)picker.add(new Option(unit.name,String(index)));
   if(matches.length)picker.value=String(matches[0].index);
