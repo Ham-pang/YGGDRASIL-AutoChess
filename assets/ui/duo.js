@@ -8,8 +8,8 @@ const duoTemplates=[
 function isDuo(u){return u.type==='eggra'||u.type==='chikira'}
 function duoEncounter(){return {name:'エッグラ＆チキーラ',ids:[byKey.eggra,byKey.chikira]}}
 const duoStats={
- eggra:{hp:140,pp:Infinity,def:5,res:5,agi:14,ss:15,hit:21,evade:11,dice:2},
- chikira:{hp:160,pp:Infinity,def:2,res:1,agi:9,ss:1,hit:24,evade:20,dice:1}
+ eggra:{hp:210,pp:Infinity,def:5,res:5,agi:14,ss:15,hit:21,evade:11,dice:2},
+ chikira:{hp:240,pp:Infinity,def:2,res:1,agi:9,ss:1,hit:24,evade:20,dice:1}
 };
 const duoChecks={
  eggra:{力技:4,威圧:5,観察眼:9,察知:6,知識:11,技術:13,隠密:12,俊敏:5,話術:15,読心:7,閃き:11,幸運:15},
@@ -17,14 +17,16 @@ const duoChecks={
 };
 
 // Range zero denotes an action that doesn't need an enemy in reach.
+const breathLifetime=.68;
 const duoMoves={
+ tsukkomi:{name:'ツッコミ',range:0,duration:1,impact:.50,info:'支援・全域 ／ 1手を使い、相方の解除可能な状態異常をすべて解除し、その後5秒間、相方への状態異常を無効化する。制止・操作・混乱・ホールド時は必ず、その他の状態異常時は25％で使用。'},
  eggThrow:{name:'武器攻撃',range:6,duration:.87,impact:.54,info:'遠距離 ／ 双剣を投げ、近距離では素早く二度斬る。どちらも3D6＋5の1回攻撃。'},
  eggSlash:{name:'武器攻撃',range:1,contact:true,duration:.57,impact:.30},
  eggSlam:{name:'痛恨の一撃',range:1,contact:true,power:[5,6],pierce:true,duration:.86,impact:.61,info:'近距離・接触 ／ 高く跳び、落下しながら双剣で斬る。5D6＋6、防御無視。'},
- eggFire:{name:'しゃくねつ',range:3,area:'fan',power:[10,0],pierce:true,duration:1.02,impact:.60,info:'中距離・扇状 ／ 灼熱の炎で10D6。防御無視。'},
- eggIce:{name:'かがやくいき',range:3,area:'fan',power:[10,0],pierce:true,duration:1.02,impact:.60,info:'中距離・扇状 ／ 凍える息で10D6。防御無視。'},
+ eggFire:{name:'しゃくねつ',range:3,area:'fan',arc:Math.PI/2,power:[10,0],pierce:true,duration:1.02,impact:.60,info:'中距離・扇状90° ／ 灼熱の炎で10D6。防御無視。'},
+ eggIce:{name:'かがやくいき',range:3,area:'fan',arc:Math.PI/2,power:[10,0],pierce:true,duration:1.02,impact:.60,info:'中距離・扇状90° ／ 凍える息で10D6。防御無視。'},
  eggArmor:{name:'スクルト',range:0,duration:1.16,impact:.66,info:'全域 ／ 3Rの間、二人の防御力＋5。'},
- eggDance:{name:'メダパニダンス',range:2,duration:1.16,impact:.66,info:'中距離・範囲 ／ 自身から半径2以内の敵に混乱を付与。'},
+ eggDance:{name:'メダパニダンス',range:3,duration:1.16,impact:.66,info:'中距離・範囲 ／ 自身から半径3以内の敵に混乱を付与。'},
  eggRevive:{name:'ザオラル',range:0,duration:1.16,impact:.66,info:'全域 ／ 50％の確率で戦闘不能のチキーラを最大HPの半分で蘇生。'},
  eggHeal:{name:'ベホマラー',range:0,duration:1.16,impact:.66,info:'全域 ／ 自身とチキーラのHPを5D6回復。'},
  birdChop:{name:'通常攻撃',range:1,contact:true,duration:.56,impact:.31,info:'近距離・接触 ／ チョップで6D6。ときどき破壊者を発動。'},
@@ -38,7 +40,7 @@ const duoMoves={
  birdRush:{name:'たいあたり',range:3,contact:true,killer:true,duration:.66,impact:.42,info:'中距離・接触 ／ HPが1/3以下で解放。殺人者と破壊者を両方適用。'}
 };
 function duoMoveKeys(u){
- return Object.keys(duoMoves).filter(k=>k.startsWith(u.type==='eggra'?'egg':'bird'));
+ return Object.keys(duoMoves).filter(k=>k.startsWith(u.type==='eggra'?'egg':'bird')).concat('tsukkomi');
 }
 function duoSheet(u,live,section,action){
  for(const key of duoMoveKeys(u)){
@@ -61,7 +63,7 @@ function duoSheet(u,live,section,action){
  action('カウンター','倍差回避時に追加行動。');
  if(!live)return;
  const active=[];
- for(const [key,label] of [['eggArmor','スクルト'],['birdPlumes','羽をまきちらす'],['birdGuard','だいぼうぎょ']]){
+ for(const [key,label] of [['eggArmor','スクルト'],['birdPlumes','羽をまきちらす'],['birdGuard','だいぼうぎょ'],['tsukkomi','ツッコミ（状態異常無効）']]){
   if(hasRoundBuff(u,key))active.push(label+'　残り'+(u.roundBuffs[key]-time).toFixed(1)+'秒');
  }
  if(u.birdCharged)active.push('ちからため　次の攻撃の威力2倍');
@@ -128,11 +130,49 @@ function duoPlan(u){
  }
  return u.duoPlan=u.type==='eggra'?planEgg(u):planBird(u);
 }
+// The two bosses only assist their own living partner. Corrosion is unremovable.
+const duoDebuffTimers=['slipUntil','aimDownUntil','foreseenUntil','failSafeUntil','iaBlindUntil'];
+function tryTsukkomi(u){
+ if(!actionReady(u))return false;
+ const v=partnerOf(u);
+ if(!v||v.hp<=0)return false;
+ const urgent=v.stun>0||v.controlled||v.confused||v.holdLink;
+ if(!urgent){
+  // While closing the distance a ready turn may span many ticks.
+  if(u.tsukkomiRoll===u.actions)return false;
+  if(!(v.burnTurns||v.venomTicks||v.bleedTurns||v.weak>0||v.neko||duoDebuffTimers.some(k=>time<v[k])))return false;
+  u.tsukkomiRoll=u.actions;
+  if(rng()>=.25)return false;
+ }
+ beginAction(u);
+ if(loseMainAction(u)){burnAfterAction(u);return true}
+ // Keep the pending attack and any charge for the next turn.
+ u.intent=duoMoves.tsukkomi.name;
+ u.duoCast={key:'tsukkomi',at:time,target:v.id,x:v.x,y:v.y};
+ log(team(u)+' '+u.intent+' → '+v.name);
+ return true;
+}
+function resolveTsukkomi(v){
+ if(!v||v.hp<=0)return;
+ releaseHold(v,'ツッコミ');
+ if(v.neko)clearNeko(v);
+ Object.assign(v,{
+  stun:0,stunAccuracy:null,controlled:false,confused:false,weak:0,
+  burnTurns:0,burnAt:null,burnSource:null,burnDamage:0,
+  venomTicks:0,venomAt:null,venomSource:null,
+  bleedTurns:0,bleedAt:null,bleedSource:null
+ });
+ for(const k of duoDebuffTimers)v[k]=0;
+ sound.play('hit');
+ refreshRoundBuff(v,'tsukkomi');
+ popup(v,'異常解除・5秒間無効','#a8ffe1',90,.18);
+}
 function duoTurn(u,t,enemies,dt){
  const plan=duoPlan(u),move=duoMoves[plan.key];
  if(move.range){
-  const inReach=()=>distance(u,t)<=move.range&&(move.range>1||!attackWall(u,t));
-  if(!actionReady(u)||!inReach())steer(u,t,move.range,enemies,dt);
+  const needsPath=move.contact&&!move.area;
+  const inReach=()=>distance(u,t)<=move.range&&(!needsPath||clearFooting(u,t))&&(move.range>1||!attackWall(u,t));
+  if(!actionReady(u)||!inReach())steer(u,t,needsPath&&!clearFooting(u,t)?1:move.range,enemies,dt);
   if(!inReach())return;
  }
  if(!actionReady(u))return;
@@ -140,11 +180,11 @@ function duoTurn(u,t,enemies,dt){
  if(loseMainAction(u)){burnAfterAction(u);return}
  u.duoPlan=null;
  if(u.type==='eggra')u.eggStep=plan.next;
- const key=plan.key==='eggThrow'&&distance(u,t)<=1?'eggSlash':plan.key;
+ const key=plan.key==='eggThrow'&&distance(u,t)<=1&&clearFooting(u,t)?'eggSlash':plan.key;
  const skill=duoMoves[key];
  u.facing=Math.sign(t.x-u.x)||u.facing||1;
  u.intent=skill.name;
- u.duoCast={key,at:time,target:t.ownerId??t.id,x:t.x,y:t.y};
+ u.duoCast={key,at:time,target:t.ownerId??t.id,x:t.x,y:t.y,from:{x:u.x,y:u.y}};
  log(team(u)+' '+skill.name);
  sound.play(duoSounds[key]||'hit');
  if(!skill.impact)advanceDuoCast(u);
@@ -164,12 +204,14 @@ function advanceDuoCast(u){
   burnAfterAction(u);
  }
  if(age+1e-8<move.duration)return true;
+ if(cast.key==='tsukkomi'&&u.intent===move.name)u.intent='';
  u.duoCast=null;
  return false;
 }
 
 function resolveDuoMove(u,cast){
  const key=cast.key,move=duoMoves[key],partner=partnerOf(u);
+ if(key==='tsukkomi')return resolveTsukkomi(partner);
  const pair=[u,partner].filter(v=>v?.hp>0);
  if(key==='eggRevive'){
   if(partner&&partner.hp<=0&&rng()<.5){
@@ -203,7 +245,7 @@ function resolveDuoMove(u,cast){
  const t=opponents.find(v=>v.id===cast.target||v.ownerId===cast.target);
  if(key==='eggDance'){
   for(const v of opponents){
-   if(v.ownerId!=null||distance(u,v)>2||attackWall(u,v)||guardStatus(v,'混乱'))continue;
+   if(v.ownerId!=null||distance(u,v)>move.range||attackWall(u,v)||guardStatus(v,'混乱'))continue;
    v.confused=true;popup(v,'混乱','#edacff');battleFlash(v,'mind',95,.52,38);
   }
   return;
@@ -225,24 +267,21 @@ function resolveDuoMove(u,cast){
  }else if(move.area==='self'){
   targets=opponents.filter(v=>distance(u,v)<=1);
  }else if(move.area==='fan'){
-  targets=fanTargets(u,opponents.filter(v=>distance(u,v)<=move.range));
-  // Centre the cone between the outer rays, even when most targets are on one edge.
-  const angle=v=>Math.atan2(v.y-u.y,v.x-u.x);
-  const initial=angle(targets[0]||cast);
-  const offset=v=>Math.atan2(Math.sin(angle(v)-initial),Math.cos(angle(v)-initial));
-  const arcs=targets.map(offset);
-  cast.angle=initial+(Math.min(0,...arcs)+Math.max(0,...arcs))/2;
+  targets=fanTargets(u,opponents.filter(v=>distance(u,v)<=move.range),move.arc);
+  cast.angle=fanCenter(u,targets,cast);
   u.facing=Math.sign(Math.cos(cast.angle))||u.facing;
-  if(key==='eggFire')igniteDrums(u,d=>distance(u,d)<=move.range&&!attackWall(u,d)&&Math.cos(angle(d)-cast.angle)>=Math.cos(Math.PI/6));
-  effects.push({duoFan:key,x:u.x,y:u.y,angle:cast.angle,ttl:.54});
+  if(key==='eggFire')igniteSector(u,move.range,move.arc,cast.angle);
+  if(key==='birdFlurry')effects.push({duoFan:key,x:u.x,y:u.y,angle:cast.angle,ttl:.54});
+  else effects.push({breath:key,x:u.x,y:u.y,angle:cast.angle,facing:u.facing,ttl:breathLifetime});
  }else if(key==='birdRush'&&t&&!attackWall(u,t)){
+  if(!clearFooting(u,t))return;
   const gap=distance(u,t),f=Math.max(0,1-.68/(gap||1));
-  u.x+=(t.x-u.x)*f;u.y+=(t.y-u.y)*f;
+  groundStep(u,(t.x-u.x)*f,(t.y-u.y)*f);
  }
  if(move.area)targets=areaTargets(u,targets,false,key,0,mods,origin);
  for(const v of targets){
   if(u.hp<=0||u.stun>0)break;
-  if(v.hp>0||v.ownerId!=null)attack(u,v,false,key,0,false,mods,null,new Set(),origin);
+  if(v.hp>0||v.ownerId!=null)attack(u,v,false,key,0,false,mods,null,new Set(),origin,cast.from);
  }
  if(key==='birdFlurry'&&u.hp>0&&rng()<.5){
   u.extraActions=(u.extraActions||0)+1;log(team(u)+' 瞬動：再行動');popup(u,'瞬動','#f8de93');
@@ -250,12 +289,19 @@ function resolveDuoMove(u,cast){
  if(u.hp>0&&targets[0]?.hp>0)resonate(u,targets[0]);
 }
 
+// The caster and the affected unit remain opponents for delayed release checks.
+function statusContest(u,sourceId,accuracy,attribute,dice){
+ const source=units.find(v=>v.id===sourceId);
+ const target=accuracy+brotherBonus(source,u)+roll(1+sisterDice(source,u));
+ return {target,result:releaseCheck(u,attribute,target,dice,source)};
+}
+
 // Only real release rolls train resistance. Each attribute accumulates independently.
-function releaseCheck(u,attribute,target,baseDice){
- const dice=baseDice+(u.releaseDice?.[attribute]||0)+frontReleaseYell(u);
+function releaseCheck(u,attribute,target,baseDice,opponent){
+ const dice=baseDice+(u.releaseDice?.[attribute]||0)+frontReleaseYell(u)+sisterDice(u,opponent);
  // Summons without parameters (Our Family) still get their escape die.
  const base=attribute==='str'?(u.p[0]??0)+opposedModifier(u):u.p[attribute==='mind'?3:1]+checkModifier(u);
- const value=base+rollCheck(u,dice);
+ const value=base+brotherBonus(u,opponent)+rollCheck(u,dice);
  if(isDuo(u)&&value<target){
   const gains=u.releaseDice??={};
   gains[attribute]=(gains[attribute]||0)+2;

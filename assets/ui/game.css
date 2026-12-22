@@ -566,7 +566,8 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 }
 #terrainLabel{align-self:center;padding:0 14px;font-size:14px;letter-spacing:.12em;color:#d6e7ff;white-space:nowrap}
 .arena{position:relative;isolation:isolate}
-#field{display:block;width:100%;aspect-ratio:2/1;cursor:crosshair;touch-action:manipulation;background:#101c29}
+#field{display:block;width:100%;aspect-ratio:2/1;cursor:crosshair;touch-action:none;user-select:none;background:#101c29}
+#battleMain[data-phase="done"] #field{touch-action:manipulation}
 .under{padding:9px 16px;display:flex;align-items:center;background:#0e2142;border-top:2px solid #426697}
 #fieldHint{display:inline-flex;gap:8px;align-items:center;color:#cbdae8}
 #fieldHint .icon{color:var(--gold)}
@@ -657,6 +658,8 @@ body[data-screen=run] #journey{padding-top:clamp(12px,2vh,24px)}
 }
 .unitStrip .unitIcon[aria-pressed=true]{background:var(--gold)}
 .unitStrip .unitIcon[aria-pressed=true]::before{box-shadow:inset 0 0 0 2px #ffd767}
+#redIcons .unitIcon.lockedTarget{--frame:#ff654b;--lip:#fff1b0;outline:2px solid #ff654b;outline-offset:-1px}
+#redIcons .unitIcon.lockedTarget::before{box-shadow:inset 0 0 0 2px #ffdb9c}
 #tactics{padding:10px 12px;background:#0a1732;border-bottom:2px solid var(--line)}
 #tactics h3{display:flex;gap:7px;align-items:center;font-size:15px;color:var(--gold)}
 #contactState{margin-left:auto;color:#ffb182;font-size:13px}
@@ -666,8 +669,9 @@ body[data-screen=run] #journey{padding-top:clamp(12px,2vh,24px)}
 :is(#tacticOptions,#teamOptions){margin:7px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 :is(#tacticOptions,#teamOptions) button{white-space:nowrap;padding:6px 3px 9px;gap:4px;font-size:clamp(12px,1vw,15px);letter-spacing:0}
 :is(#tacticOptions,#teamOptions) .icon{width:16px;height:16px}
-:is(#tacticOptions,#teamOptions) [data-tactic="auto"]{grid-column:1/-1}
+#teamOptions [data-tactic="auto"]{grid-column:1/-1}
 [data-tactic="auto"],[data-plan="auto"]{--accent:#ffdf74;--shade:#ffbd46;--deep:#975014}
+[data-tactic="manual"],[data-plan="manual"]{--accent:#ffda62;--shade:#ffad33;--deep:#a85216}
 [data-tactic="rush"],[data-plan="rush"]{--accent:#ff9476;--shade:#e8613a;--deep:#8d321e}
 [data-tactic="range"],[data-plan="range"]{--accent:#6feaff;--shade:#36bffe;--deep:#146ba5}
 [data-tactic="hold"],[data-plan="hold"]{--accent:#78f6ad;--shade:#3ed78f;--deep:#157353}
@@ -677,7 +681,7 @@ body[data-screen=run] #journey{padding-top:clamp(12px,2vh,24px)}
  --metal:linear-gradient(var(--accent) 50%,var(--shade) 50%);
  background:var(--accent);color:#06132c;text-shadow:0 1px #ffffff70
 }
-:is(#tacticOptions,#teamOptions) button[aria-pressed=true] .icon{
+:is(#tacticOptions,#teamOptions) button[aria-pressed=true]:not([data-tactic="manual"]) .icon{
  background:currentColor;
  clip-path:polygon(0 44%,22% 44%,22% 60%,38% 60%,38% 44%,53% 44%,53% 28%,69% 28%,69% 12%,100% 12%,100% 35%,84% 35%,84% 51%,69% 51%,69% 67%,53% 67%,53% 84%,38% 84%,38% 100%,22% 100%,22% 84%,0 84%)
 }

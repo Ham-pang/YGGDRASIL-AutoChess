@@ -1,0 +1,19 @@
+// 妹メテオの旧版（足から落下する動き）。ゲーム本体からは読み込まない保管用です。
+// 画像は assets/images/sprites/sister-diary.webp の5段目3・4列（コマ18・19、各192×192）に残しています。
+// assets/ui/sister.js の drawFlyingSister、drawDiaryImpact、diaryFlight を使います。
+// p は着弾地点の投影座標と拡大率、age は発動からの秒数、i は妹の通し番号です。
+// 変更前のミンチの表示時間は0.47秒、うち末尾の0.18秒がフェードです。
+
+function drawDiaryMeteor(c,p,age,i){
+ const scale=p.scale*(.48+.035*(i%4)),land=diaryFlight+(i%5-2)*.065;
+ if(age>=land)return drawDiaryImpact(c,p.x,p.y,scale,age-land);
+ const f=(age-land+.37)/.37;
+ if(f<0)return;
+ const dir=i%2?1:-1;
+ const x=p.x-dir*36*scale*(1-f),y=p.y-(1-f*f)*365*scale-32*scale;
+ c.save();c.globalAlpha*=Math.min(1,f*5);
+ c.fillStyle='#ffe6ac70';c.beginPath();c.ellipse(p.x,p.y,14*scale,4*scale,0,0,Math.PI*2);c.fill();
+ diarySparkle(c,x+10*dir,y-40*scale,3);
+ drawFlyingSister(c,x,y,scale,dir,f<.65?18:19,dir*(.5-f)*.45);
+ c.restore();
+}

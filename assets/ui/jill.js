@@ -62,7 +62,7 @@ function finishJillAttack(u,t){
 }
 function beginAmbush(u,t){
  const overhead=rng()<.5;
- u.ambush={id:t.id,x:t.x,y:t.y,start:time,overhead};
+ u.ambush={id:t.id,x:t.x,y:t.y,from:{x:u.x,y:u.y},start:time,overhead};
  u.facing=Math.sign(t.x-u.x)||u.facing||1;
  u.walkUntil=time;u.kx=u.ky=0;u.intent=overhead?'天井裏':'潜行';
  sound.play('hit');
@@ -85,14 +85,14 @@ function ambushLanding(u){
   for(const dx of [-u.facing*.53,u.facing*.53]){
    const point={x:x+dx,y};
    clampPosition(point);
-   if(distance(point,target)<.52||blockedWall(point,target))continue;
+   if(distance(point,target)<.52||!clearFooting(point,target)||blockedWall(point,target))continue;
    return {...point,facing:-Math.sign(dx),target};
   }
  }
  return {x,y,facing:u.facing,target};
 }
 function emergeJill(u){
- const {x,y,facing,target:t}=ambushLanding(u);
+ const {x,y,facing,target:t}=ambushLanding(u),from=u.ambush.from;
  u.weaponPose=u.ambush.overhead?'land':'emerge';
  delete u.ambush;
  u.x=x;u.y=y;u.facing=facing;
@@ -100,7 +100,7 @@ function emergeJill(u){
  u.swingUntil=time+.38;
  if(t){
   log(team(u)+' 弱肉淘汰：隠密で奇襲 → '+t.name+'（察知で回避）');
-  attack(u,t,true,'ambush');
+  attack(u,t,true,'ambush',0,false,[],null,new Set(),u,from);
  }else log(team(u)+' 弱肉淘汰：標的を失い、地上に戻った');
  finishJillAttack(u,t);
 }
@@ -110,10 +110,11 @@ function threatensJill(enemy,u){
  if(enemy.side===u.side||enemy.hp<=0||enemy.faint||enemy.ambush)return false;
  let reach=enemy.range;
  if(enemy.type==='jill'&&canAmbush(enemy))reach=enemy.srange;
+ if(enemy.type==='luster'&&canSuperStrike(enemy))reach=enemy.srange;
  if(enemy.type==='grigori'&&enemy.gunBroken)reach=1;
  if(enemy.type==='yagi'&&enemy.pp<2&&!creationAvailable(enemy,2)&&!yagiGrenadeReady(enemy,u))reach=normalAttackRange(enemy);
  if(enemy.type==='chikira')reach=enemy.duoPlan?.key?duoMoves[enemy.duoPlan.key].range??enemy.range:duoMoves.birdRock.range;
- return distance(enemy,u)<=reach&&(reach>1||!attackWall(enemy,u));
+ return distance(enemy,u)<=reach&&(reach>1||clearFooting(enemy,u)&&!attackWall(enemy,u));
 }
 function jillAction(u,t){
  if(!u.smokeReady&&adaptation(u)<9&&(u.pp>=4||creationAvailable(u,4))&&rng()<.5&&ensurePP(u,4)){
@@ -132,7 +133,7 @@ function jillAction(u,t){
   burnAfterAction(u);
   return;
  }
- const close=distance(u,t)<=u.range&&!attackWall(u,t);
+ const close=distance(u,t)<=u.range&&clearFooting(u,t)&&!attackWall(u,t);
  const claw=close&&(u.pp>=4||creationAvailable(u,4))&&rng()<.5;
  const cost=claw?4:3;
  if(!ensurePP(u,cost)){
@@ -189,7 +190,7 @@ function retreatJill(u,t){
  const wall=blockedWall(u,{x:u.x+dx*step,y:u.y+dy*step});
  if(wall)step=Math.max(0,(wall.x-u.x-.06*Math.sign(dx))/dx);
  u.flipFrom={x:u.x,y:u.y};
- u.x+=dx*step;u.y+=dy*step;
+ groundStep(u,dx*step,dy*step);
  u.kx=u.ky=0;u.wallTarget=u.escapePoint=null;
 }
 function drawJillFlight(c,up,phase,height,travel){

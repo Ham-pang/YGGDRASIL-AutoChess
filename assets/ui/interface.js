@@ -202,7 +202,8 @@ function paintNameplates(ctx, units) {
     const name = unit.name.replace('（通常）', '');
     const color = unit.transformed ? '#df8cff' : unit.side ? '#ff8c9e' : '#6bdcff';
     const edge = active ? '#ffda79' : color;
-    const w = Math.min(168, Math.max(80, Math.ceil(ctx.measureText(name).width) + 14));
+    const flagWidth=unit.order?25:0;
+    const w = Math.min(168, Math.max(80, Math.ceil(ctx.measureText(name).width) + 14 + flagWidth));
     const h = 40, top = p.y - offset;
     let x = p.x, y = top - h/2 - 7;
     const side = p.x < 600 ? -1 : 1;
@@ -234,7 +235,8 @@ function paintNameplates(ctx, units) {
     ctx.fillStyle=edge;
     ctx.fillRect(left+2,y-17,w-4,2);
     ctx.fillStyle=active ? edge : '#f4f6ff';
-    ctx.fillText(name,x,y-6,w-10);
+    if(flagWidth)drawOrderFlag(ctx,left+7,y+1,1.04);
+    ctx.fillText(name,x+flagWidth/2,y-6,w-10-flagWidth);
     const width=w-8, health=Math.round(width*hp), power=Math.round(width*pp);
     ctx.fillStyle='#293751';ctx.fillRect(left+4,y+4,width,6);ctx.fillRect(left+4,y+12,width,3);
     ctx.fillStyle='#38c890';ctx.fillRect(left+4,y+4,health,6);
