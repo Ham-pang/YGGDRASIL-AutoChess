@@ -1821,7 +1821,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   section('汎用AE');addAction('命中ブーストLv1','投擲時80％でPP3を消費し、命中＋1D6');
   addAction('命中ブーストLv2','PP6 ／ 投擲時に50％で発動 ／ 命中＋2D6。Lv1と別に抽選し、同時発動時はLv3（PP9、命中＋3D6）');
  }else if(u.type==='jiro'){
-  addAction('友情の証（虚構の関係）','PP5 ／ 遠距離精神攻撃。SSで判定し、命中した対象に操作を付与。刀で戦った記憶を事後的に上書きする。');
+  addAction('友情の証（虚構の関係）','PP5 ／ 遠距離精神攻撃。SSで判定し、命中時に80％の確率で操作を付与。刀で戦った記憶を事後的に上書きする。');
   section('パッシブ能力');
   addAction('信頼できる仲間','すべての所属タグを持つ。味方の所属を参照するバフやイベントでは、どの所属の条件も満たす。');
   addAction('盟友として話を聞いてほしい（虚構の親友）','開戦時、敵1人をランダムに選び操作を付与。');
@@ -3057,7 +3057,7 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
  }
  log(`${team(u)} ${duoMoves[kind]?duoMoves[kind].name:mirror?'反撃トラップ':u.type==='neko'&&kind==='mental'?'あなたのことですよ':kind==='cradle'?'“ねこ”の揺り籠':u.type==='grigori'&&grigoriWeapons[kind]?grigoriWeapons[kind].name:kind==='selection'?'選択圧の支配者':kind==='ambush'?'弱肉淘汰':kind==='sesame'?'オープン・セサミ':kind==='crushingClaw'?'破砕の爪':electricSkills[kind]?electricSkills[kind]:kind==='quickAttack'?'でんこうせっか':kind==='friendship'?'友情の証':kind==='richterBomb'?'B-Bom.':kind==='pomBlast'?'ポムポムボムの爆発':kind==='diamond'?'俺様の拳はダイヤモンド！':kind==='lightBeam'?'イケメンビーム':kind==='lightRush'?'アプリポワゼ':kind==='counterRod'?'カウンター（三段ロッド）':kind==='rod'?'三段ロッド':kind==='train'?'電光車両':kind==='rocket'?'ロケットランチャー':kind==='pod'?'ミサイル・ポッド':revenge?'リベンジ':kind==='victoria'?'戦鎚【ヴィクトリア】':kind==='drugGun'?'電子ドラッグ':kind==='forcePunch'?'いい感じにやっちゃって～？':kind==='metalBurst'?'メタルストーム':kind==='icicle'?'アイスィクル・ピック':kind==='blizzard'?'ブリザード':kind==='venom'?'ベノムショット':kind==='gas'?'毒ガス':kind==='blaster'?'ブラスター':kind==='nightstick'?'警棒':kind==='baton'?'ショックバトン':kind==='robotShot'?'銃撃':kind==='pistol'?'拳銃':kind==='bokken'?'木刀':kind==='fullbox'?'全画面食らい判定':kind==='kirin'?'ワン・ティック':kind==='tiger'?'グラウンド・ゼロ':kind==='smg'?'迎撃射撃':kind==='stomp'?'踏んだり蹴らず':kind==='sobat'?'足を空':u.type==='yagi'&&kind==='normal'?'通常攻撃（前蹴り）':kind==='blade'?'メタルブレード':kind==='grenade'?'違法グレネード':kind==='support'?'共鳴射撃':kind==='blaze'?'BLAZE':area?'INCINERATE THEM!':ability?(mental?'精神能力':'能力'):flame?'火炎放射器':'通常攻撃'} → ${t.name} ${n}ダメージ${stopped?'・制止':''}${t.hp<=0?'・撃破':''}`);
  if(kind==='cradle'&&t.hp>0)applyNeko(u,t);
- if(mods.includes('control')&&t.hp>0&&!guardStatus(t,'操作')){t.controlled=true;popup(t,'操作','#efbcff')}
+ if(mods.includes('control')&&t.hp>0&&(kind!=='friendship'||rng()<.8)&&!guardStatus(t,'操作')){t.controlled=true;popup(t,'操作','#efbcff')}
  if(kind==='venom'&&t.hp>0&&!guardStatus(t,'継続ダメージ')){if(!t.venomTicks)t.venomAt=time+2;t.venomTicks=die();t.venomSource=u.id}
  if((kind==='venom'||kind==='gas')&&t.hp>0&&!guardStatus(t,'混乱'))t.confused=true;
  if(t.hp>0&&(area||(!spell&&kind!=='eggFire'&&flame&&rng()<(u.type==='hakurato'?.9:.5))))applyBurn(u,t,area?4:3);
