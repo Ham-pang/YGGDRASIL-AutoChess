@@ -610,7 +610,7 @@ function recruitWorkBot(){
 }
 function ownedUnit(slot){
  const unit=templates[run.owned[slot]];
- const name=(unit.type==='girl'||unit.type==='workBot')&&unitCondition(slot).givenName;
+ const name=(isBeautyUnit(unit)||unit.type==='workBot')&&unitCondition(slot).givenName;
  return name?{...unit,name}:unit;
 }
 function gainUnit(i,look){

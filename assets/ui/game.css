@@ -1375,6 +1375,26 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .fallenAngel .alleyArt>.gone{display:none}
 .eventList button[data-event="beauty"]{background:linear-gradient(90deg,#060d28ee,#0d1a3955),url('../images/beauty-night.png') center/cover}
 .beauty .alleyArt{background:center/cover url('../images/beauty-night.png')}
+.eventList button[data-event="beauty3"]{background:linear-gradient(90deg,#060d28ee,#0d1a3955),url('../images/beauty-escape.png') center/cover}
+.reunion3 .alleyArt{background:center/cover url('../images/beauty-night.png')}
+.reunion3 .backstreet{background-image:url('../images/beauty-escape.png')}
+.reunion3 .returnBot,.reunion3 .returnCarol{position:absolute;bottom:-1%;left:50%;height:93%;aspect-ratio:1;transform:translateX(-50%);background:0 0/200% 200% no-repeat url('../images/beauty-carol.png');clip-path:inset(1% .6% 1.6%);transition:height .4s,left .4s}
+.reunion3 .returnBot{background-image:url('../images/beauty-return.png');bottom:0}
+.reunion3 .pursuit .returnBot{background-image:url('../images/beauty-pursuit.png');clip-path:inset(0 0 4%)}
+.reunion3 :is(.withdraw,.offerHand) .returnBot,.reunion3 :is(.plead,.cool) .returnCarol{background-position-x:100%}
+.reunion3 :is(.huddle,.offerHand) .returnBot,.reunion3 :is(.smirk,.cool) .returnCarol{background-position-y:100%}
+.reunion3 .returnBot:has(+.returnCarol){left:28%;height:min(98%,62cqw)}
+.reunion3 .returnBot+.returnCarol{left:73%;height:min(78%,52cqw)}
+.reunion3 .distant .returnBot{height:48%}
+.reunion3 .closeUp .returnCarol{height:117%;bottom:-20%}
+.reunion3 .searchStrip{position:absolute;inset:0;width:400%;background:url('../images/beauty-night.png') left center,url('../images/beauty-before.png') 33.333% center,url('../images/beauty-escape.png') 66.667% center,url('../images/beauty-night.png') right center;background-size:25% 100%;background-repeat:no-repeat}
+@media(prefers-reduced-motion:no-preference){
+ .reunion3 .searchStrip{animation:searchNight 8s ease-in-out infinite}
+ .reunion3 .leaving .returnBot{animation:botRetreat 1.2s ease-in forwards}
+ .reunion3 .runIn .returnCarol{animation:beautyStride .34s steps(2) infinite alternate}
+ @keyframes searchNight{0%,17%{transform:translateX(0)}33%,50%{transform:translateX(-25%)}66%,83%{transform:translateX(-50%)}100%{transform:translateX(-75%)}}
+ @keyframes botRetreat{to{opacity:0;transform:translateX(-105%) scale(.6)}}
+}
 .eventList button[data-event="beauty2"]{background:linear-gradient(90deg,#060d28ee,#0d1a3955),url('../images/beauty-station.png') center/cover}
 .reunion .alleyArt{background:center/cover url('../images/beauty-station.png')}
 .reunion .approach{background-image:url('../images/beauty-before.png')}
@@ -1405,7 +1425,8 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .reunion :is(.shy,.wave,.laugh) .child{background-position-y:100%}
 .beauty :is(.beautyGirl,.beautyBot){position:absolute;aspect-ratio:1;filter:drop-shadow(0 5px 6px #08102aab);background:0 0/200% 200% no-repeat}
 .beauty .beautyGirl{height:69%;left:71%;bottom:-1%;transform:translateX(-50%);background-image:url('../images/beauty-girl.png')}
-.beauty .beautyBot{height:99%;bottom:-12%;left:30%;transform:translateX(-50%);background-image:url('../images/beauty-bot.png')}
+.beauty .beautyBot{height:min(98%,62cqw);bottom:0;left:30%;transform:translateX(-50%);background-image:url('../images/beauty-pursuit.png');clip-path:inset(0 0 4%)}
+.beauty :is(.angry,.broken) .beautyBot{clip-path:none;background-size:200% 194%;height:min(95%,60cqw)}
 .beauty :is(.solo,.empty) .beautyBot,.beauty .empty .beautyGirl{display:none}
 .beauty .solo .beautyGirl{height:94%;left:50%}
 .beauty .reach .beautyBot,.beauty .shock .beautyGirl{background-position:100% 0}
@@ -1413,11 +1434,11 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .beauty .broken .beautyBot{background-position:100% 100%}
 .beauty .smile .beautyGirl,.reunion .happy .child{background:center bottom/contain no-repeat url('../images/beauty-happy.png?v=2')}
 .beauty .catch :is(.beautyGirl,.beautyBot){display:none}
-.beauty .catch::after{content:'';position:absolute;inset:0;background:center bottom/contain no-repeat url('../images/beauty-catch.png?v=2')}
+.beauty .catch::after{content:'';position:absolute;inset:0;background:center bottom/contain no-repeat url('../images/beauty-caught.png')}
 /* Match the 3:2 capture frame, keeping the open fingers clear of her face. */
 .beauty .reach{--frame-height:min(100cqh,66.6667cqw)}
-.beauty .reach .beautyBot{height:calc(1.09 * var(--frame-height));left:calc(50% - .2 * var(--frame-height));bottom:calc(-.16 * var(--frame-height))}
-.beauty .reach .beautyGirl{height:calc(.92 * var(--frame-height));left:calc(50% + .54 * var(--frame-height))}
+.beauty .reach .beautyBot{height:var(--frame-height);left:calc(50% - .15 * var(--frame-height))}
+.beauty .reach .beautyGirl{height:calc(.71 * var(--frame-height));left:calc(50% + .55 * var(--frame-height))}
 .beauty .rescue .beautyGirl{left:calc(50% + .68 * var(--frame-height))}
 .beauty .beautySteam{position:absolute;inset:0;z-index:2;pointer-events:none;background:white;opacity:0}
 .beauty .vent .beautySteam{opacity:.45}

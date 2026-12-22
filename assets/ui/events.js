@@ -17,6 +17,7 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
  {id:'beauty',title:'美しくありたい①',seriesStart:true,render:renderBeauty,
   canStart:()=>!run.owned.some(i=>templates[i].eventOnly&&['girl','carol','workBot'].includes(templates[i].type))},
  {id:'beauty2',after:'beauty',title:'美しくありたい②',render:renderBeauty2,canStart:()=>run.owned.includes(byKey.girl)},
+ {id:'beauty3',after:'beauty2',title:'美しくありたい③',render:renderBeauty3},
  {id:'collector',title:'取り立て人',canStart:()=>run.owned.includes(byKey.omerta),render:renderCollector},
  {id:'lostCat',title:'猫ちゃん、こっちおいで！',canStart:()=>!run.owned.includes(byKey.hakurato),render:renderLostCat},
  {id:'picking',title:'ピッキング',render:renderPicking,
@@ -1006,6 +1007,181 @@ function renderBeauty2(el,replay=false){
    ev.line++;draw();
   },'alleyLine');
   next.append(node('b',who??(outside?'中層・通り':pose.includes('getaway')?'中層・路地':'YDF交番')),node('span',text.replaceAll('少女',()=>name)),node('small',end?(replay?'イベント一覧へ':'次のステージへ'):'次へ ▼'));
+  panel.append(next);
+ }
+ draw();
+}
+
+function renderBeauty3(el,replay=false){
+ const ev=replay?{line:0}:run.event;
+ const name=(replay&&beautyGuideName)||run?.girlName||'アン';
+ const scene=node('section',undefined,'alleyScene cartScene reunion3');
+ const art=node('div',undefined,'alleyArt'),panel=node('div',undefined,'alleyPanel');
+ const title=this.title;
+ scene.append(art,panel);el.append(scene);
+ const bot='ロボット',carol='キャロル';
+ const pages={
+  intro:[
+   ['夜の道を歩いていると、少女が飛び出してきます。','runIn'],
+   ['「ﾊｧ…ﾊｧ…ﾊｧ…」','runIn',name],
+   ['そして少女の後ろからは2mはあろうロボットが現われ少女を追いかけています。','pursuit runIn'],
+   ['「ｸﾞﾓﾓ……」','pursuit runIn',bot],
+   ['「助けて！！」','pursuit plead',name],
+   ['少女はあなたに抱き着いてきます。','plead closeUp'],
+   ['少女！？','plead closeUp'],
+   ['ロボットは足を止め、ゆっくりと巨大な手を伸ばす。','hesitate plead'],
+   ['「キャア！まだ追ってきてる。」','hesitate plead',name],
+   ['「ｸﾞ…ﾙ…」','hesitate',bot],
+   ['ロボットは何か躊躇しているようだ。','withdraw'],
+   ['「お願い…あなただけが頼りなの…あの化物を倒して…」','plead',name],
+   ['んん、少女……記憶が戻ったのか？','plead'],
+   ['「えぇ…そうよ。あなたのおかげよ…」','smirk',name],
+   ['少女はあなたに力強く抱き着く。','smirk closeUp'],
+   ['ロボットの手が迫ってくる。','hesitate plead']
+  ],
+  flee:[
+   ['少女を連れて逃げ出した。','runIn'],['「ｸﾞ…ﾓ……」','withdraw',bot],['あれ…追ってこないな？','']
+  ],
+  fight:[
+   ['「さぁ！アイツをやっつけて！」','plead',name],['ロボットに攻撃を加えようと構えた。','hesitate'],
+   ['「ｸﾞ…ﾓ……」','withdraw',bot],['ロボットはそれを見て後ずさりして逃げて行った。','withdraw leaving'],
+   ['あれ…様子が変だな。','']
+  ],
+  talk:[
+   ['「…やっぱり頼りになる…信じてたわ…私のヒーロー…」','smirk',name],
+   ['少女はずっとあなたに抱き着いている。','smirk closeUp'],
+   ['少女…何があったか説明できる？','plead'],
+   ['「あのロボットが追ってきて…私必死に逃げて…」','plead',name],
+   ['「そうしたらあなたの姿が見えたの…私には、あなたしか、頼れる人がいないから…」','plead',name],
+   ['家族はどうしたんだ？','cool'],
+   ['「パパの事はどうでもいいの」','cool',name],
+   ['「ねぇ…聞いて？」','smirk',name],
+   ['「私ね…あなたのことが好きなの。愛してるの。」','smirk',name],
+   ['は……？','smirk'],
+   ['「あなたは、何度だって私を助けてくれる。…今日だって…これって、ロマンチックな運命だと思わない？」','smirk',name],
+   ['「かっこいいわ、…お願い。あなたからも聞かせて。愛してるって言って」','smirk',name],
+   ['少女は妖艶な笑みで顔を接近させてきます。','smirk closeUp'],
+   ['ちょ、ちょっと待ってくれ！','smirk closeUp'],
+   ['「どうしたの？照れてる？突然でびっくりしちゃった？」','smirk closeUp',name],
+   ['「大丈夫。少しずつ慣らしていけばいいわ。これからもずっと一緒にいてくれるでしょ？」','smirk closeUp',name],
+   ['少女の様子は明らかにおかしい。','smirk closeUp']
+  ],
+  alias:[
+   ['記憶が戻るとこういう人だったんだな。','smirk'],['まぁ別に断る理由もないか。','smirk'],
+   ['じゃあ、またよろしくな。','smirk'],['「えぇ！よろしくね。」','smirk',name]
+  ],
+  truth:[
+   ['「……あら、もうわかっちゃったの？」','cool closeUp',name],
+   ['少女はあなたから離れます。','cool'],
+   ['「騙しててごめんなさい。でも、あなたを愛してるのは本当よ。」','smirk',name],
+   ['「私の名はキャロル。事故で脳以外の全ての器官を機械化した全身サイボーグだったの。」','cool',carol],
+   ['「加納先生のところでね。クローン技術を使えば、完全ナチュラルな体に戻れるって聞いて、クローンが出来上がるのを待ってた。」','cool',carol],
+   ['「そしたら、私の身体が逃げ出したって聞いたじゃない？私はそれを追ってやっとの所で捕まえようとしたんだけど…」','cool',carol],
+   ['「そこにあなたが現われたわ。最初はおじゃま虫だと思ったんだけど、あなた、あんなにも私を必死で守ってくれたじゃない。」','smirk',carol],
+   ['「それを見て、私とあなたってほんとうにお似合いだと思ったのよ。」','smirk',carol],
+   ['「だから、やり直そうって思ったの。」','smirk',carol],
+   ['……つまり、あのロボットは元々お前の身体だったんだな。','cool'],
+   ['「そういう事になるわね。でも、もうどうでもいいじゃない。こうして元の体に戻れたんだから」','cool',carol],
+   ['……じゃあ、今さっきロボットを動かしてるのは？','cool'],
+   ['「アッハッハ何を言わせたいの？私が少女で、あいつは化物、それでなにが問題があるというの？」','smirk',carol],
+   ['「いくらクローンでも、脳を廃棄するのは可哀想だったからね。あげたのよ。」','cool',carol],
+   ['「ねぇ、あんなに大事にしてくれたじゃない？あなたが望むなら何だってしてあげるわ。」','smirk',carol]
+  ],
+  accept:[
+   ['……それでも、いいか。','cool'],['これから、よろしく。キャロル。','smirk'],['「えぇ！よろしくね。」','smirk',carol]
+  ],
+  search:[
+   ['どいてくれ','cool'],['「きゃあ！！」','runIn',carol],['「どこにいくの！？」','plead',carol],
+   ['あなたはロボットを探して走り始めた。','looking']
+  ],
+  lost:[['ロボットはついに見つからなかった。',''],['少女……ごめん。','']],
+  found:[
+   ['あなたはとある路地で小さく座り込んでいるロボットを見つけることに成功する。','huddle distant'],
+   ['少女！！！','huddle'],['「ｸﾞﾓ…」','huddle',bot],
+   ['ロボットはあなたを目視し、手を伸ばそうとするが','offerHand'],
+   ['「ﾁﾞ､ｶﾞ…ｳ…ｺﾞ､ﾅｲﾃﾞ…」','offerHand',bot],
+   ['腕を引っ込め、距離を取ろうとする。','huddle'],
+   ['「ｸﾞ…ﾓ…ｶﾞﾗﾀﾞ…ﾁｶﾞｳ…少女、ｼﾞｬﾅｲ」','huddle',bot],
+   ['大丈夫、姿なんて関係ない。少女は少女のままだよ。','huddle'],
+   ['「…………」','huddle',bot],
+   ['「………ｳﾞﾝ…ｳﾝ…ｱ､ﾘｶﾞﾄｳ」','offerHand',name],
+   ['一緒に行こう。','offerHand'],['「……ｳﾝ」','offerHand',name],
+   ['少女とこれからも一緒にいることにした。','offerHand']
+  ]
+ };
+ const skills=['観察眼','察知','俊敏','幸運'];
+ const options={
+  intro:[[name+'を連れて逃げる。','flee'],['ロボットを撃退する。','fight']],
+  talk:[[name+'を受け入れる','alias'],['お前は誰だ','truth']],
+  truth:[['キャロルを受け入れる。','accept'],['ロボットを探す。','search']]
+ };
+ const endings={alias:name,accept:carol,found:name,lost:null};
+ function go(part){ev.part=part;ev.line=0;draw()}
+ function finish(part){
+  if(replay)return openEventGuide();
+  if(part==='found')recruitWorkBot();
+  if(part==='accept'||part==='alias'){
+   const slot=recruitCarol();
+   if(part==='alias')unitCondition(slot).givenName=name;
+   else delete unitCondition(slot).givenName;
+  }
+  finishInterlude();
+ }
+ function selectActor(skill){
+  const pool=replay?[...basics,...pcs]:run.owned;
+  const actor=i=>replay?templates[pool[i]]:ownedUnit(i);
+  const list=node('select');
+  list.setAttribute('aria-label',skill+'判定を行うユニット');
+  pool.forEach((id,i)=>{
+   const u=actor(i),v=eventSkillValue(u,skill,replay);
+   if(!Number.isFinite(v))return;
+   const bonus=expertSkill(u,skill)?'＋4':skill==='俊敏'&&u.type==='kagami'&&(replay||nextDeployment(i).pp>=5)?'＋12（PP5）':
+    skill==='幸運'&&u.type==='marina'&&(replay||nextDeployment(i).pp>=3)?'＋6（PP3）':'';
+   list.add(new Option(u.name+'　'+skill+' '+v+bonus+'＋'+(1+girlSupport(i,replay))+'D6',i));
+  });
+  const check=button(skill+'判定',()=>{
+   const i=Number(list.value),u=actor(i),r=rollEventSkill(i,skill,replay?u:null,15);
+   ev.found=r.total>=15;
+   ev.report=u.name+'　'+skill+' '+r.value+(r.bonus?'＋'+r.bonus:'')+'＋'+r.dice+'D6（'+r.detail+'）＝'+r.total+' ／ 難易度15　'+(ev.found?'成功！':'失敗');
+   go('report');
+  },'primary');
+  check.disabled=!list.length;
+  panel.classList.add('cartSelect');
+  panel.append(node('b',skill+'　難易度【15】'),list,button('戻る',()=>{delete ev.method;draw()}),check);
+ }
+ function draw(){
+  if(!replay)saveInterlude();
+  const part=ev.part||'intro',lines=pages[part];
+  const result=part in endings&&ev.line===lines.length;
+  const page=result?[endings[part]?endings[part]+'が仲間になった！':'報酬なし',lines.at(-1)[1],'イベント結果']:
+   part==='report'?[ev.report,'looking','捜索結果']:lines[ev.line];
+  const [text,pose,who]=page||lines.at(-1);
+  const alley=part==='found'||part==='lost';
+  const cls='alleyArt '+(alley?'backstreet ':'')+pose;
+  // Keep the moving scenery alive while choosing a search skill and a unit.
+  if(art.className!==cls){
+   art.className=cls;art.replaceChildren();
+   if(pose==='looking')art.append(node('div',undefined,'searchStrip'));
+   if(/pursuit|hesitate|withdraw|huddle|offerHand/.test(pose))art.append(node('div',undefined,'returnBot'));
+   if(/runIn|plead|smirk|cool/.test(pose))art.append(node('div',undefined,'returnCarol'));
+   art.append(node('h1',title));
+  }
+  panel.replaceChildren();panel.className='alleyPanel';
+  if(!page){
+   if(part==='search'){
+    if(ev.method)return selectActor(ev.method);
+    for(const skill of skills)panel.append(button(skill+'【15】',()=>{ev.method=skill;draw()}));
+   }else for(const [label,to] of options[part])panel.append(button(label,()=>go(to)));
+   return;
+  }
+  const next=button('',()=>{
+   if(result)return finish(part);
+   if(part==='report')return go(ev.found?'found':'lost');
+   if((part==='fight'||part==='flee')&&ev.line===lines.length-1)return go('talk');
+   ev.line++;draw();
+  },'alleyLine');
+  next.append(node('b',who||(alley?'中層・路地':pose==='looking'?'捜索中':'中層・工業地帯')),
+   node('span',text.replaceAll('少女',()=>name)),node('small',result?(replay?'イベント一覧へ':'次のステージへ'):'次へ ▼'));
   panel.append(next);
  }
  draw();
