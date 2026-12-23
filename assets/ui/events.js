@@ -1,7 +1,8 @@
 'use strict';
 const ydfStopTitle='YDFの職務質問';
-// Registration order is used only by the event guide.
-const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent},
+// イベント図鑑の番号は登録順。新規イベントは続編も含めて必ず末尾に追加する。
+const journeyEvents = [
+ {id:'face', title:'あの顔を撃つのはあなた', render:renderFaceEvent},
  {id:'cart',title:'恐怖！暴走人食いトロッコ！！①',impactDice:3,cartHP:10,render:renderCartEvent},
  {id:'factoryCart',after:'cart',title:'恐怖！暴走人食いトロッコ！！②',impactDice:4,cartHP:15,render:renderCartEvent},
  {id:'districtCart',after:'factoryCart',title:'恐怖！暴走人食いトロッコ！！③',canStart:()=>!run.owned.includes(byKey.hamcel),impactDice:5,cartHP:20,render:renderCartEvent},
@@ -14,17 +15,18 @@ const journeyEvents = [{id:'face', title:'あの顔を撃つのはあなた', re
   canStart:()=>run.level<9&&!run.owned.includes(byKey.aiou)},
  {id:'wall3',title:'最強の壁③',after:'wall2',render:renderWallEvent},
  {id:'fallenAngel',title:'駄目駄目な天使、駄天使',canStart:()=>!run.owned.includes(byKey.marina),render:renderFallenAngel},
- {id:'beauty',title:'美しくありたい①',seriesStart:true,render:renderBeauty,
-  canStart:()=>!run.owned.some(i=>templates[i].eventOnly&&['girl','carol','workBot'].includes(templates[i].type))},
- {id:'beauty2',after:'beauty',title:'美しくありたい②',render:renderBeauty2,canStart:()=>run.owned.includes(byKey.girl)},
- {id:'beauty3',after:'beauty2',title:'美しくありたい③',render:renderBeauty3},
- {id:'collector',title:'取り立て人',canStart:()=>run.owned.includes(byKey.omerta),render:renderCollector},
- {id:'lostCat',title:'猫ちゃん、こっちおいで！',canStart:()=>!run.owned.includes(byKey.hakurato),render:renderLostCat},
  {id:'picking',title:'ピッキング',render:renderPicking,
   canStart:()=>!run.owned.some(id=>{
    const unit=templates[id];
    return unit.type==='cherry'||hasAffiliation(unit,'テセウス');
-  })}];
+  })},
+ {id:'lostCat',title:'猫ちゃん、こっちおいで！',canStart:()=>!run.owned.includes(byKey.hakurato),render:renderLostCat},
+ {id:'collector',title:'取り立て人',canStart:()=>run.owned.includes(byKey.omerta),render:renderCollector},
+ {id:'beauty',title:'美しくありたい①',seriesStart:true,render:renderBeauty,
+  canStart:()=>!run.owned.some(i=>templates[i].eventOnly&&['girl','carol','workBot'].includes(templates[i].type))},
+ {id:'beauty2',after:'beauty',title:'美しくありたい②',render:renderBeauty2,canStart:()=>run.owned.includes(byKey.girl)},
+ {id:'beauty3',after:'beauty2',title:'美しくありたい③',render:renderBeauty3},
+];
 
 function eventPool(events,seen){
  const pool=[];
