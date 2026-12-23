@@ -486,7 +486,7 @@ function ownsAffiliation(tag){
 
 // Call once on committing an event check, never when rendering choices.
 function girlSupport(slot,replay){
- return !replay&&run.owned.some((id,i)=>isBeautyUnit(templates[id])&&i!==slot)?2:0;
+ return !replay&&run.owned.some((id,i)=>(isBeautyUnit(templates[id])||i===run.researchSupport&&templates[id].type==='ushiro')&&i!==slot)?2:0;
 }
 function eventDice(skill,preview){
  if(!preview&&skill==='話術'&&owns('essentialism'))return 2;
@@ -527,7 +527,7 @@ function eventCheck(slot,dice,luck,preview){
  return {total,detail:parts.join('、')};
 }
 function expertSkill(unit,skill){
- return unit.type==='hakurato'&&['力技','察知'].includes(skill);
+ return unit.type==='ushiro'&&skill==='観察眼'||unit.type==='hakurato'&&['力技','察知'].includes(skill);
 }
 function rollEventSkill(slot,skill,previewUnit=null,difficulty=0,below=false){
  const unit=previewUnit??templates[run.owned[slot]];
@@ -538,12 +538,12 @@ function rollEventSkill(slot,skill,previewUnit=null,difficulty=0,below=false){
  const inspired=revelation(unit,skill,slot,!!previewUnit);
  if(inspired&&!previewUnit)unitCondition(slot).ppMissing+=3;
  const expert=expertSkill(unit,skill);
- const bonus=boost?12:inspired?6:expert?4:0;
+ const bonus=boost?12:inspired?6:expert?(unit.type==='ushiro'?8:4):0;
  const luck=eventLuck(unit,slot,!!previewUnit);
  const dice=eventDice(skill,previewUnit)+girlSupport(slot,previewUnit)+(previewUnit?0:frontEventYell(slot,unit));
  const roll=()=>eventCheck(slot,dice,luck,!!previewUnit);
  let {total:rolled,detail}=roll();
- if(expert&&value+bonus+rolled<difficulty&&(previewUnit||!run.event.expertUsed?.[slot])){
+ if((expert||unit.type==='ushiro')&&(below?value+bonus+rolled>=difficulty:value+bonus+rolled<difficulty)&&(previewUnit||!run.event.expertUsed?.[slot])){
   if(!previewUnit)(run.event.expertUsed??={})[slot]=true;
   const retry=roll();
   detail+=' → エキスパート再判定 '+retry.detail;
@@ -1343,7 +1343,7 @@ function renderSkillScene(el,replay,event,story){
    const unit=replay?templates[pool[slot]]:ownedUnit(slot),skill=ev.skill||skills[0];
    const {value,bonus,total,detail,dice,triple,doubleSuccess}=rollEventSkill(slot,skill,replay?unit:null,difficulty,story.below);
    success=story.below?total<difficulty:total>=difficulty;
-   report=unit.name+'　'+skill+' '+(triple?'（':'')+value+(bonus?'＋'+bonus+(bonus===4?'（エキスパート）':'（天啓！ PP3）'):'')+' ＋ '+dice+'D6（'+detail+'）'+(triple?'）×3':'')+'＝ '+total+' ／ '+(story.below?difficulty+'未満で成功':'難易度'+difficulty)+'　'+skillResult(success,doubleSuccess);
+   report=unit.name+'　'+skill+' '+(triple?'（':'')+value+(bonus?'＋'+bonus+([4,8].includes(bonus)?'（エキスパート）':'（天啓！ PP3）'):'')+' ＋ '+dice+'D6（'+detail+'）'+(triple?'）×3':'')+'＝ '+total+' ／ '+(story.below?difficulty+'未満で成功':'難易度'+difficulty)+'　'+skillResult(success,doubleSuccess);
   }
   ev.result={success,report,ignored:!!story.help&&!ev.helping,...story.resolve(success,pool,slot!==undefined)};
   ev.line=0;
@@ -1380,7 +1380,7 @@ function renderSkillScene(el,replay,event,story){
    pool.forEach((i,slot)=>{
     const unit=replay?templates[i]:ownedUnit(slot),value=eventSkillValue(unit,skill,replay);
     const support=girlSupport(slot,replay);
-    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+(expertSkill(unit,skill)?'＋4（エキスパート）':revelation(unit,skill,slot,replay)?'＋6（天啓！ PP3）':'')+'＋'+(dice+support)+'D6'+(support?'（魔性込み）':'')+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''),slot));
+    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+(expertSkill(unit,skill)?(unit.type==='ushiro'?'＋8':'＋4')+'（エキスパート）':revelation(unit,skill,slot,replay)?'＋6（天啓！ PP3）':'')+'＋'+(dice+support)+'D6'+(support?'（魔性込み）':'')+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''),slot));
    });
    const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;
@@ -1643,7 +1643,7 @@ function renderWallEvent(el,replay=false){
     const unit=replay?templates[i]:ownedUnit(slot),value=skill&&eventSkillValue(unit,skill,replay);
     if(skill&&!Number.isFinite(value))return;
     const [n,b]=strongestAttack(unit);
-    const extra=expertSkill(unit,skill)?'＋4（エキスパート）':unit.type==='kagami'&&(replay||nextDeployment(slot).pp>=5)?'＋12（PP5）':'';
+    const extra=expertSkill(unit,skill)?(unit.type==='ushiro'?'＋8':'＋4')+'（エキスパート）':unit.type==='kagami'&&(replay||nextDeployment(slot).pp>=5)?'＋12（PP5）':'';
     const stat=skill?skill+' '+value+(force?extra:'')+(girlSupport(slot,replay)?'＋3D6（魔性込み）':'＋1D6')+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''):'攻撃 '+n+'D6'+(b?'＋'+b:'');
     select.add(new Option((slot+1)+'. '+unit.name+'　'+stat,slot));
    });
