@@ -23,12 +23,12 @@ function adaptation(u,at=time){
  return u.type==='jill'?3*Math.min(3,Math.floor((at+1e-8)/5)):0;
 }
 function jillSheet(u,live,section,addAction){
- addAction('選択圧の支配者','PP4 ／ 近距離・接触 ／ 鋭い爪で敵を引き裂く。命中時、50％で1D6ラウンドの出血を付与。');
+ addAction('選択圧の支配者','PP4 ／ 近距離・接触 ／ 鋭い爪で敵を引き裂く。命中時、50％で出血を付与（1D6回）。');
  addAction('弱肉淘汰','PP3 ／ 遠距離・接触（射程6） ／ 地中か天井裏に姿を消し、1秒後に敵の足元か頭上から奇襲。隠密で命中、察知で回避を判定する。姿を消している間は範囲攻撃も受けない。標的が倒れた場合はその地点に現れて攻撃を終了。');
  addAction('怒りの時代','PP4 ／ 【適応の極限点】Lv0～2で使用。次の回避判定に＋2D6。効果中は再使用しない。敵の射程内なら後方宙返りで3点離れ、射程外ならその場で一服する。'+(live&&u.smokeReady?'（発動中）':''));
  section('パッシブ能力');
  addAction('適応の極限点','開戦から5秒ごとに命中・回避判定と行動値に＋3。最大3回。'+(live?'現在＋'+adaptation(u)+'（反映済み）':''));
- addAction('状態異常／出血','1ラウンド（'+roundSeconds+'秒）ごとに3ダメージ。');
+ addAction('状態異常／出血',dotInterval+'秒ごとに3ダメージ。');
  addAction('革命への狼煙','自分以外の生存中の味方【能力者解放戦線】1体につき各種判定＋1。');
  section('SPE／カルマ');
  addAction('瞬動','攻撃終了時、50％で即時再行動。');
@@ -41,12 +41,12 @@ function ambushStat(u,key){
 }
 function applyBleed(source,target){
  if(target.hp<=0||rng()>=.5||guardStatus(target,'出血'))return;
- const rounds=die();
+ const ticks=die();
  target.bleedSource=source.id;
- target.bleedAt??=time+roundSeconds;
- target.bleedTurns=Math.max(target.bleedTurns||0,rounds);
- popup(target,'出血 '+target.bleedTurns+'R','#ff8185');
- log(team(source)+' 選択圧の支配者 → '+target.name+' 出血（残り'+target.bleedTurns+'R）');
+ target.bleedAt??=time+dotInterval;
+ target.bleedTurns=Math.max(target.bleedTurns||0,ticks);
+ popup(target,'出血 '+target.bleedTurns+'回','#ff8185');
+ log(team(source)+' 選択圧の支配者 → '+target.name+' 出血（残り'+target.bleedTurns+'回）');
 }
 function finishJillAttack(u,t){
  if(u.hp<=0)return;
@@ -108,12 +108,7 @@ function canAmbush(u){return u.pp>=3||creationAvailable(u,3)}
 const jillSmokeDuration=1.65;
 function threatensJill(enemy,u){
  if(enemy.side===u.side||enemy.hp<=0||enemy.faint||enemy.ambush)return false;
- let reach=enemy.range;
- if(enemy.type==='jill'&&canAmbush(enemy))reach=enemy.srange;
- if(enemy.type==='luster'&&canSuperStrike(enemy))reach=enemy.srange;
- if(enemy.type==='grigori'&&enemy.gunBroken)reach=1;
- if(enemy.type==='yagi'&&enemy.pp<2&&!creationAvailable(enemy,2)&&!yagiGrenadeReady(enemy,u))reach=normalAttackRange(enemy);
- if(enemy.type==='chikira')reach=enemy.duoPlan?.key?duoMoves[enemy.duoPlan.key].range??enemy.range:duoMoves.birdRock.range;
+ const reach=attackReach(enemy,u);
  return distance(enemy,u)<=reach&&(reach>1||clearFooting(enemy,u)&&!attackWall(enemy,u));
 }
 function jillAction(u,t){
@@ -121,7 +116,7 @@ function jillAction(u,t){
   spendPP(u,4);
   if(u.hp<=0)return;
   u.smokeReady=true;
-  const threat=nearest(u,units.filter(v=>threatensJill(v,u)));
+  const threat=tacticOf(u)==='spacing'?(threatensJill(t,u)?t:null):nearest(u,units.filter(v=>threatensJill(v,u)));
   u.weaponPose='smoke';u.walkUntil=time;
   // Start at the ninth sprite when there is no need to retreat.
   u.swingUntil=time+jillSmokeDuration-(threat?0:smokeTimes[8]);

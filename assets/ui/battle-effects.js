@@ -50,7 +50,7 @@ function battleFlash(u,sprite,size,duration,height=36,flip=false,delay=0){
 function strikeFlash(u,t,kind,flame,mental){
  const flip=t.x<u.x;
  if(kind==='icicle'||kind==='blizzard')battleFlash(t,'ice',100,.5,0,flip,kind==='icicle'?.13:.05);
- else if(kind==='venom'||kind==='gas')battleFlash(t,'poison',86,.55,38,flip,kind==='venom'?.15:0);
+ else if(kind==='eruption')battleFlash(t,'fire',88,.46,0,flip,doeRelease.eruption+.36*distance(u,t)/eruptionRange);
  else if(flame)battleFlash(t,'fire',88,.46,0,flip,kind==='blaze'?.23:.06);
  else if(mental||kind==='mirror'||kind==='revenge')battleFlash(t,'mind',91,.44,40,flip);
  else if(['blaster','lightRush','lightBeam','metalBurst'].includes(kind))battleFlash(t,'charge',89,.36,36,flip,.06);
@@ -61,14 +61,14 @@ function strikeFlash(u,t,kind,flame,mental){
 
 // Project multiple emanations onto the battlefield, far edge first.
 function drawAreaSprites(c,e){
- const name=e.frost?'ice':e.gasCloud?'poison':'fire',t=1-e.ttl/.55;
- const radius=e.frost?3:e.gasCloud?gasRadius:2;
+ const name=e.frost?'ice':'fire',t=1-e.ttl/.55;
+ const radius=e.frost?3:2;
  for(let i=0;i<10;i++){
   const angle=Math.PI*(i%2?1.5-(i+1)/10:1.5+i/10);
   const p=project(e.x+Math.cos(angle)*radius*.84,e.y+Math.sin(angle)*radius*.84);
   const phase=t*1.36-(i%3)*.09-.12;
   c.globalAlpha=.8;
-  battleSprites.paint(c,name,phase,p.x,p.y-(e.gasCloud?31:0)*p.scale,78*p.scale,i%2);
+  battleSprites.paint(c,name,phase,p.x,p.y,78*p.scale,i%2);
  }
 }
 
@@ -85,7 +85,7 @@ function drawCombatEffect(c,e){
   }
   return;
  }
- if(e.gasCloud||e.frost||e.zone){drawAreaSprites(c,e);return}
+ if(e.frost||e.zone){drawAreaSprites(c,e);return}
  if(e.from){drawShot(c,e);return}
  const p=project(e.x,e.y),k=p.scale;
  if(e.sprite)paint(c,e.sprite,1-e.ttl/e.duration,p.x,p.y-e.height*k,e.size*k,e.flip);
@@ -121,14 +121,13 @@ function drawShot(c,e){
   return;
  }
  const muzzle=e.muzzle||e.burst;
- const sx=a.x+(muzzle||0)*(e.robotShot?29*(unitScale.clap??1):26)*a.scale;
+ const sx=a.x+((muzzle||0)*(e.robotShot?29*(unitScale.clap??1):26))*a.scale;
  const sy=a.y-(e.blaster?55:e.burst||e.robotShot?41:e.muzzle?68:36)*a.scale;
  const dx=b.x-sx,dy=y-sy,angle=Math.atan2(dy,dx);
- if(e.icicle||e.venom||e.bolt){
+ if(e.icicle||e.bolt){
   const f=Math.min(1,t*1.23),x=sx+dx*f,py=sy+dy*f;
   if(e.icicle)paint(c,'ice',.44,x,py,41,false,angle+Math.PI/2);
-  else if(e.bolt)paint(c,'fire',.24+t*.35,x,py+10,47);
-  else paint(c,'poison',.2+.4*t,x,py,40);
+  else paint(c,'fire',.24+t*.35,x,py+10,47);
   return;
  }
  if(e.flame){

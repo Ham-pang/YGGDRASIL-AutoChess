@@ -16,9 +16,9 @@ function createGameAudio($) {
     'diamond', 'pistol', 'shot', 'support', 'robotShot', 'smg', 'kirin', 'tiger',
     'hammer', 'victoria', 'momHammer', 'rod', 'counterRod', 'nightstick', 'bokken',
     'fullbox', 'zeed', 'stomp', 'forcePunch', 'hit', 'grenade', 'rocket', 'pod',
-    'revenge', 'blaze', 'incinerate', 'flamer', 'gas', 'venom', 'icicle', 'blizzard',
+    'revenge', 'blaze', 'incinerate', 'flamer', 'gas', 'icicle', 'blizzard',
     'lightBeam', 'lightRush', 'drugGun', 'blaster', 'baton', 'blade', 'metalBurst',
-    'train', 'railHit', 'mental', 'stun', 'strike', 'miss'
+    'train', 'railHit', 'mental', 'stun', 'strike', 'miss', 'dice'
   ]);
   const levels = {music: 32, fx: 55, mute: false};
   try {

@@ -1,0 +1,302 @@
+'use strict';
+
+// 戦闘中の factorD は制限しない。出撃人数は実際に戦った時点で固定する。
+function factorLimit(slot,haloSize=unitCondition(slot).haloSize??0){
+ const unit=templates[run.owned[slot]];
+ return 5+(hasBond(unit)?3:0)+(unit.type==='hamcel'?haloSize:0);
+}
+function bankSurplus(slot){
+ const c=unitCondition(slot),excess=Math.max(0,c.factor-factorLimit(slot));
+ c.factor-=excess;
+ run.sharedFactor+=excess;
+ return excess;
+}
+function awardPersonalFactor(slot,amount){
+ unitCondition(slot).factor+=amount;
+ return bankSurplus(slot);
+}
+function settleFactors(deployed,won){
+ let overflow=0,halo=0;
+ run.owned.forEach((id,slot)=>{
+  if(id===byKey.hamcel){
+   const size=deployed.has(slot)?deployed.size:0;
+   unitCondition(slot).haloSize=size;
+   halo+=size;
+  }
+  overflow+=bankSurplus(slot);
+ });
+ if(!won)return;
+ run.clearPay={level:run.level,halo,overflow};
+ run.sharedFactor+=run.level+halo;
+}
+function clearPayText(){
+ const {level,halo,overflow}=run.clearPay;
+ return 'クリア報酬 ＋'+level+'Rd'+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'');
+}
+function prepareRunEconomy(){
+ // 旧版の未選択報酬は、元のレリック候補を含む店に一度だけ移行する。
+ run.sharedFactor??=0;
+ if(run.phase==='shop'&&run.clearPay?.level!==run.level)settleFactors(new Set(run.party),true);
+ else run.owned.forEach((_,slot)=>bankSurplus(slot));
+ if(run.phase!=='shop'||run.shop)return;
+ const pool=availableRelics();
+ const first=pool.includes(run.rewardRelic)?[run.rewardRelic]:[];
+ run.shop={stock:first.concat(sample(pool.filter(k=>!first.includes(k)),3-first.length))};
+ delete run.rewardRelic;
+}
+function shopCandidates(){
+ const generic=basics.filter(i=>!templates[i].eventOnly),unique=pcs.filter(i=>!run.owned.includes(i));
+ const enemies=new Set(run.stage?enemyEntries(run.stage).map(([i])=>i):[]);
+ return {all:[generic,unique],pickup:[generic.filter(i=>enemies.has(i)),unique.filter(i=>enemies.has(i))]};
+}
+function drawShopHire(pools){
+ const pickup=rng()<.5&&pools.pickup.some(list=>list.length);
+ const pool=pickup?pools.pickup:pools.all;
+ const kind=rng()<(pickup ? .5 : .25)?1:0;
+ const list=pool[kind].length?pool[kind]:pool[1-kind];
+ if(!list.length)return;
+ return {i:pick(list),pickup};
+}
+function hireAtShop(){
+ if(run.phase!=='shop'||run.sharedFactor<3)return;
+ const drawn=drawShopHire(shopCandidates());
+ if(!drawn)return;
+ const {i,pickup}=drawn,type=templates[i].type;
+ const looks=pickup&&(type==='grigori'||memberVariants[type])?enemyLooks(run.stage,type):[];
+ run.sharedFactor-=3;
+ const slot=run.owned.length;
+ gainUnit(i,looks.length?pick(looks):undefined);
+ return {slot,pickup};
+}
+function buyRelic(key){
+ if(run.phase!=='shop'||run.sharedFactor<5||!run.shop.stock.includes(key)||!availableRelics().includes(key))return false;
+ run.sharedFactor-=5;
+ acquireRelic(key);
+ sound.play('reward');
+ return true;
+}
+function treatAtShop(slot){
+ if(run.phase!=='shop'||run.sharedFactor<10||!Number.isInteger(slot)||run.owned[slot]==null)return false;
+ const c=unitCondition(slot);
+ if(!c.hpMissing&&!c.ppMissing&&!c.depth)return false;
+ run.sharedFactor-=10;
+ c.hpMissing=c.ppMissing=0;
+ c.depth=Math.max(0,c.depth-1);
+ sound.play('reward');
+ return true;
+}
+function transferFactor(slot,delta){
+ if(run.phase!=='shop'||!Number.isInteger(slot)||run.owned[slot]==null||![-1,1].includes(delta))return false;
+ const c=unitCondition(slot);
+ if(run.sharedFactor<delta||c.factor+delta<0||c.factor+delta>factorLimit(slot))return false;
+ c.factor+=delta;
+ run.sharedFactor-=delta;
+ return true;
+}
+
+
+// 口調と表情は取引ごとに変える。演出で抽選用の乱数を進めない。
+const shopLines={
+ welcome:[
+  '誇りだと？　フン、そんなもんは1クレジットの価値もありゃしねぇなぁ。',
+  '……いらっしゃい。血のついた上着はそこで脱ぎな。椅子が汚れる。',
+  '事情はいい。俺が聞いてんのは、アンタがいくら出せるかだ。'
+ ],
+ short:['……足りねぇな。仲間の分を使うんなら、「因子の譲渡」で共有に戻しな。'],
+ hire:[
+  '腕は保証する。……忠義は別勘定だ。',
+  'ちょうど一人、空きが出た。前の雇い主が死んでな。'
+ ],
+ pickup:[
+  '……さっきまで敵だった？　今度はアンタが金を払う。それだけの話だ。',
+  '顔は知ってるようだな。……紹介料は引かねぇよ。'
+ ],
+ relic:[
+  '前の持ち主か。……聞いたところで、値は下がらねぇよ。',
+  '……包みは捨てな。どこで手に入れたか聞かれても、俺は知らねぇ。',
+  '傷が気になるか？　……そいつで命拾いした奴は、気にしなかったがね。'
+ ],
+ boost:[
+  '……出た目の分だ。運までは俺も売っちゃいねぇ。',
+  'これでしばらくは保つ。……しばらくはな。'
+ ],
+ treat:[
+  '……傷は塞いだ。何を使ったかは聞かねぇほうがいい。',
+  '……これでまた戦える。ありがたい話だな、雇い主にとっちゃ。'
+ ],
+ transfer:[
+  '……勘定は合ってる。誰の懐に入れようが、俺には同じだ。',
+  'そいつの取り分はそれでいいんだな。……なら、そうしとく。'
+ ]
+};
+function sharedFactorDisplay(){
+ const box=node('div',undefined,'sharedFactor');
+ const value=node('strong',run.sharedFactor+'Rd');
+ if(run.phase!=='event')value.id='sharedBalance';
+ box.append(ui.icon('factor'),node('span','共有因子'),value);
+ box.setAttribute('aria-live','polite');
+ return box;
+}
+
+function renderShop(el){
+ const shop=run.shop;
+ const header=node('header',undefined,'shopHead'),title=node('div',undefined,'shopTitle');
+ const stage=node('small','STAGE '+String(run.level).padStart(2,'0')+' CLEAR');
+ stage.prepend(ui.icon('trophy'));
+ title.append(stage,node('h1','ショップ'));
+ const leave=button('店を出る',()=>{if(active())rewardDone()},'primary');
+ leave.append(ui.icon('forward'));
+ header.append(title,node('div',clearPayText(),'shopPay'),sharedFactorDisplay(),leave);
+ const layout=node('div',undefined,'shopLayout');
+ const counter=node('section',undefined,'shopCounter'),room=node('div',undefined,'shopRoom');
+ const merchant=node('div',undefined,'shopMerchant');
+ merchant.setAttribute('aria-hidden','true');
+ room.append(merchant);
+ const dialog=node('div',undefined,'shopDialog'),line=node('p'),receipt=node('div',undefined,'shopReceipt');
+ dialog.setAttribute('role','status');
+ dialog.append(node('b','公 未未'),line,receipt);
+ counter.append(room,dialog);
+ const rack=node('section',undefined,'shopRack'),tabs=node('nav',undefined,'shopTabs'),list=node('div',undefined,'shopList');
+ tabs.setAttribute('aria-label','ショップのメニュー');
+ rack.append(tabs,list);
+ layout.append(counter,rack);
+ el.append(header,layout);
+ let page='goods';
+ function active(){return run?.phase==='shop'&&run.shop===shop&&layout.isConnected}
+ function speak(kind,message,icon){
+  const lines=shopLines[kind];
+  const choices=lines.length>1?lines.filter(text=>text!==line.textContent):lines;
+  line.textContent=choices[F(Math.random()*choices.length)];
+  receipt.replaceChildren();
+  if(message)receipt.append(icon,node('span',message));
+  merchant.classList.remove('talk');
+  void merchant.offsetWidth;
+  merchant.classList.add('talk');
+ }
+ function complete(kind,message,icon){
+  storeRun();
+  updateRunIcons();
+  $('sharedBalance').textContent=run.sharedFactor+'Rd';
+  speak(kind,message,icon);
+  refresh();
+ }
+ for(const [id,caption,icon] of [['goods','雇用・レリック','relic'],['care','回復・治療','heart'],['give','因子の譲渡','factor']]){
+  const tab=button(caption,()=>{
+   if(!active()||page===id)return;
+   page=id;
+   list.scrollTop=0;
+   refresh();
+  });
+  tab.prepend(ui.icon(icon));
+  tab.dataset.page=id;
+  tabs.append(tab);
+ }
+ function refresh(){
+  for(const t of tabs.children)t.setAttribute('aria-pressed',String(t.dataset.page===page));
+  const y=list.scrollTop,key=document.activeElement?.dataset.shopKey;
+  list.replaceChildren();
+  list.dataset.page=page;
+  if(page==='goods')goods();
+  else services();
+  list.scrollTop=y;
+  if(key)list.querySelector('[data-shop-key="'+key+'"]')?.focus({preventScroll:true});
+ }
+ function control(key,caption,cost,enabled,label,action){
+  const b=button(caption,()=>{if(active()&&!b.disabled&&b.isConnected)action()},'shopPrice');
+  b.dataset.shopKey=key;
+  if(cost)b.append(node('small',cost+'Rd'));
+  b.setAttribute('aria-label',label+(cost?'　'+cost+'Rd':''));
+  b.disabled=!enabled||run.sharedFactor<cost;
+  if(enabled&&run.sharedFactor<cost)b.title='共有因子があと'+(cost-run.sharedFactor)+'Rd必要です';
+  return b;
+ }
+
+ function goods(){
+  const row=node('article',undefined,'shopRow shopHire');
+  const pool=shopCandidates(),candidates=pool.pickup.flat();
+  const info=node('div',undefined,'shopInfo');
+  const uniqueRate=([generic,unique],rate)=>!unique.length?'汎用のみ':!generic.length?'固有のみ':'固有'+rate+'％';
+  const odds=candidates.length?'50％でピックアップ。通常は'+uniqueRate(pool.all,25)+'、ピックアップ時は'+uniqueRate(pool.pickup,50)+'。':'全キャラから抽選（'+uniqueRate(pool.all,25)+'）。';
+  info.append(node('strong','ランダムな雇用'),node('p',odds));
+  if(candidates.length){
+   const faces=node('div',undefined,'shopPickup');
+   faces.append(node('small','直近の敵'));
+   for(const i of candidates){
+    const img=face(i,run.stage);
+    img.title=img.alt=templates[i].name;
+    faces.append(img);
+   }
+   faces.title='候補が片方の種別しかない場合は、その種別から抽選します。';
+   info.append(faces);
+  }
+  const hire=control('hire','雇う',3,pool.all.some(a=>a.length),'ランダムに1人雇う',()=>{
+   const hired=hireAtShop();
+   if(!hired)return;
+   const {slot,pickup}=hired,member=runMember(slot);
+   complete(pickup?'pickup':'hire',(isPC(run.owned[slot])?'固有':'汎用')+' ／ '+member.name+' が加入',unitFace(member));
+  });
+  row.append(ui.icon('recruit'),info,hire);
+  list.append(row);
+  for(const key of shop.stock){
+   const [name,description]=relicBook[key],owned=run.relics.includes(key);
+   const item=node('article',undefined,'shopRow'+(owned?' sold':''));
+   const info=node('div',undefined,'shopInfo');
+   info.append(node('strong',name),node('p',description));
+   const buy=control(key,owned?'売切れ':'購入',owned?0:5,!owned,name+(owned?' 売切れ':'を購入'),()=>{
+    if(buyRelic(key))complete('relic',name+' を購入',ui.relicIcon(key));
+   });
+   item.append(ui.relicIcon(key),info,buy);
+   list.append(item);
+  }
+  if(!shop.stock.length)list.append(node('p','レリックはすべて所持しています。','shopHelp'));
+ }
+ function services(){
+  const care=page==='care';
+  const text=care?'HPB・PPBは各1D6回復。治療はHP・PP全快、崩壊深度を1軽減。':'共有因子と個人因子を1Rdずつ移動できます。戦闘中の所持上限はありません。';
+  list.append(node('p',text,'shopHelp'));
+  const order=[...run.party,...run.owned.map((_,i)=>i).filter(i=>!run.party.includes(i))];
+  for(const slot of order){
+   const member=runMember(slot),{hp,maxHP,pp,maxPP,c}=nextDeployment(slot);
+   const row=node('article',undefined,'shopRow shopMember'),info=node('div',undefined,'shopInfo');
+   const name=node('strong',member.name);
+   name.prepend(node('small',run.party.includes(slot)?'出撃':'控え'));
+   info.append(name);
+   const controls=node('div',undefined,'shopControls');
+   if(care){
+    const stats=node('p');
+    stats.append(node('span','HP '+hp+'/'+maxHP),node('span','PP '+pp+'/'+maxPP),node('span','深度 '+c.depth));
+    info.append(stats);
+    for(const [key,stat] of [['hpMissing','HP'],['ppMissing','PP']]){
+     controls.append(control(key+slot,stat+'B',1,c[key]>0,member.name+'の'+stat+'B',()=>{
+      const amount=recoverBeforeStage(slot,key);
+      if(amount)complete('boost',member.name+'　'+stat+' ＋'+amount,unitFace(member));
+     }));
+    }
+    controls.append(control('treat'+slot,'治療',10,c.hpMissing||c.ppMissing||c.depth,member.name+'を治療',()=>{
+     if(treatAtShop(slot))complete('treat',member.name+'　全快 ／ 深度 '+c.depth,unitFace(member));
+    }));
+   }else{
+    const cap=factorLimit(slot);
+    const reason=hasBond(member)?'（絆 ＋3）':cap>5?'（ヘイロー ＋'+(cap-5)+'）':'';
+    const value=node('p','個人因子 '+c.factor+' / '+cap+'Rd'+reason);
+    value.className='shopAmount';
+    value.style.setProperty('--fill',100*c.factor/cap+'%');
+    info.append(value);
+    for(const d of [-1,1]){
+     const label=d>0?'渡す':'戻す';
+     const b=control((d>0?'give':'take')+slot,label,0,d>0?run.sharedFactor>0&&c.factor<cap:c.factor>0,
+      member.name+(d>0?'に1Rd渡す':'から共有に1Rd戻す'),()=>{
+       if(!transferFactor(slot,d))return;
+       complete('transfer',member.name+(d>0?' に1Rd譲渡':' から共有に1Rd返却'),unitFace(member));
+      });
+     b.prepend(ui.icon(d>0?'add':'minus'));
+     controls.append(b);
+    }
+   }
+   row.append(unitFace(member),info,controls);
+   list.append(row);
+  }
+ }
+ speak(run.sharedFactor<3&&run.owned.some((_,i)=>unitCondition(i).factor)?'short':'welcome');
+ refresh();
+}

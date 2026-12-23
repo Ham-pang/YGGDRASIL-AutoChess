@@ -112,7 +112,7 @@ function summonDiarySister(u,dt){
  if(F((time+1e-8)/roundSeconds)===F((time-dt+1e-8)/roundSeconds)||u.holdLink)return;
  const slots=units.filter(v=>v.diaryOwner===u.id);
  // Fainted sisters will get up again, so keep their slot until they do.
- const fallen=slots.find(v=>v.hp<=0&&!v.faint);
+ const fallen=slots.find(v=>v.hp<=0&&!v.faint&&!v.venomPending);
  if((slots.length>=2&&!fallen)||!activationReady(u,4))return;
  spendPP(u,4);
  if(u.hp<=0)return;

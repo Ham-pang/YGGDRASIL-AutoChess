@@ -78,7 +78,7 @@ function pairBosses(){
   }
  }
 }
-function partnerOf(u){return units.find(v=>v.id===u.partnerId&&v.side===u.side)}
+function partnerOf(u){return units.find(v=>v.id===u.partnerId&&!v.venomPending&&v.side===u.side)}
 function piola(u){return u.type==='chikira'&&u.birdMode!=='B'?9:0}
 function featherDice(u){return hasRoundBuff(u,'birdPlumes')?3:0}
 
@@ -292,13 +292,13 @@ function resolveDuoMove(u,cast){
 // The caster and the affected unit remain opponents for delayed release checks.
 function statusContest(u,sourceId,accuracy,attribute,dice){
  const source=units.find(v=>v.id===sourceId);
- const target=accuracy+brotherBonus(source,u)+roll(1+sisterDice(source,u));
+ const target=accuracy+brotherBonus(source,u)+roll(1+sisterDice(source,u)+charismaDice(source));
  return {target,result:releaseCheck(u,attribute,target,dice,source)};
 }
 
 // Only real release rolls train resistance. Each attribute accumulates independently.
 function releaseCheck(u,attribute,target,baseDice,opponent){
- const dice=baseDice+(u.releaseDice?.[attribute]||0)+frontReleaseYell(u)+sisterDice(u,opponent);
+ const dice=baseDice+(u.releaseDice?.[attribute]||0)+frontReleaseYell(u)+sisterDice(u,opponent)+charismaDice(u);
  // Summons without parameters (Our Family) still get their escape die.
  const base=attribute==='str'?(u.p[0]??0)+opposedModifier(u):u.p[attribute==='mind'?3:1]+checkModifier(u);
  const value=base+brotherBonus(u,opponent)+rollCheck(u,dice);

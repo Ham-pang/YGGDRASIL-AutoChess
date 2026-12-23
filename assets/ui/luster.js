@@ -5,11 +5,82 @@ const lusterTemplate={
  cost:1,rage:32,spec:3,accuracy:10
 };
 const superStrikeArc=2*Math.PI/3;
+const flurryPower=[3,0];
+const flurryName='バラバラに引き裂いてやろうか？';
+const lusterFlurryAtlas=new Image();
+lusterFlurryAtlas.src='assets/images/sprites/luster-flurry.webp';
+// Seconds from the start, blade tip (right-facing, feet at 0,0) and
+// visor glint (in the left-facing source cel). Hold the wind-ups, zip through each cut.
+const flurryCels=[
+ [0,25,-86,-13,-228], [.04,-29,-88,-20,-202], [.09,-39,-82,7,-207], [.15,36,-97,-33,-191],
+ [.19,70,-57,-64,-180], [.23,68,-4,-92,-152], [.27,32,-4,-71,-149], [.32,44,-11,-56,-175],
+ [.36,64,-62,-52,-190], [.40,55,-86,-39,-198], [.44,33,-94,3,-191], [.50,-45,-39,-63,-166],
+ [.55,-26,-41,-56,-176], [.59,68,-51,-68,-155], [.635,64,-3,-80,-157], [.775,28,-85,-10,-228]
+];
+const flurryDuration=.85,slashLifetime=.24;
+const flurryBursts=[
+ // First active cel, direction of travel, blade tilt, mirrored sprite, optional downward offset.
+ [3, 53,-12, .25,false,45],
+ [7, 36,-40,-.18,false],
+ [12,47,10,.63,false]
+];
+// Each group of three slash sprites corresponds to one contact with the blade.
+const flurryImpacts=flurryBursts.map(([cel])=>flurryCels[cel+1][0]);
+const slashSpacing=.055,slashLead=.04;
+const flurryEffectDuration=flurryCels[flurryBursts.at(-1)[0]][0]-slashLead+2*slashSpacing+slashLifetime;
+function flurryFrame(age){
+ // Bring the blade up from the last low cut before standing fully upright.
+ if(age>=.69&&age<.775)return age<.73?7:9;
+ for(let i=1;i<flurryCels.length;i++)if(age+1e-8<flurryCels[i][0])return i-1;
+ return flurryCels.length-1;
+}
+function drawFlurryCel(c,index){
+ c.save();c.scale(-.35,.35);
+ c.drawImage(lusterFlurryAtlas,index%4*448,Math.floor(index/4)*336,448,336,-232,-320,448,336);
+ const [,,,x,y]=flurryCels[index];
+ c.translate(x,y);c.rotate(-.45);
+ c.fillStyle='#9d38ff';c.fillRect(-4,-2,8,4);
+ c.fillStyle='#e4beff';c.fillRect(-2,-1,3,2);
+ c.restore();
+}
+// Three staggered slash sprites per swing. Battle and guide sample the same nine particles.
+function drawFlurry(c,age,tx,ty){
+ for(const [cel,dx,dy,tilt,flip,drop=0] of flurryBursts){
+  const [start,bladeX,bladeY]=flurryCels[cel];
+  const y0=bladeY+drop,x0=Math.max(30,bladeX); // On the backswing the tip is behind the helmet.
+  // Project the opening cuts forward from chest level even if the target is directly above.
+  const opening=cel===flurryBursts[0][0];
+  const travelX=(opening?Math.max(62,tx):tx)-x0+dx;
+  const travelY=(opening?Math.max(-9,Math.min(9,ty-y0)):ty-y0)+dy;
+  for(let i=0;i<3;i++){
+   const f=(age-start+slashLead-i*slashSpacing)/slashLifetime;
+   if(f<0||f>=1)continue;
+   const spread=i-1;
+   const x=x0+travelX*f-spread*dy*.32;
+   const y=y0+travelY*f+spread*dx*(opening ? .16 : .44);
+   battleSprites.paint(c,'slash',f,x,y,i===1?80:63,flip,tilt+spread*(opening ? .12 : .32));
+  }
+ }
+}
+function drawBattleFlurry(c,e){
+ const a=projectUnit(e.actor),b=project(e.x,e.y);
+ c.save();c.translate(a.x,a.y);c.scale(e.face*a.scale,a.scale);
+ drawFlurry(c,motionTime()-e.at,(b.x-a.x)*e.face/a.scale,(b.y-42*b.scale-a.y)/a.scale);
+ c.restore();
+}
+function previewFlurry(c,unit,local){
+ const age=local*.57;
+ c.save();c.translate(119,292);c.scale(2,2);
+ drawMohawk(c,unit,'attack',age,flurryFrame(age));
+ drawFlurry(c,age,70,-51);
+ c.restore();
+}
 function lusterSheet(u,live,section,addAction){
  addAction('カオスドライブレード','PP1 ／ 射程1・接触 ／ 4D6＋2の能力攻撃。この技で召喚体以外の敵を撃破すると、次の3つから等確率で1つ発動。強化はバトル終了まで累積する。');
  addAction('混沌の騎士','命中判定かダメージ判定のどちらかに＋9（各50％）'+(live?' ／ 現在 命中＋'+(u.chaosHit||0)+'・ダメージ＋'+(u.chaosDamage||0):''));
  addAction('開闢の騎士','行動値＋9'+(live?' ／ 現在＋'+(u.dawnSpeed||0):''));
  addAction('宵闇の騎士','自身から半径6以内の敵1体をランダムに選び、9ダメージ。');
+ addAction(flurryName,'PP4 ／ 射程1・接触 ／ 威力3D6＋0の連続斬りで同じ敵を3回攻撃。各段で命中と回避を判定し、命中した段ごとにダメージを判定する。各種補正は毎回有効。撃破時の効果はカオスドライブレードと共通。勇猛時は使わない。');
  addAction('超戦士の一撃','PP5 ／ 射程6・扇状120° ／ 暴走率90％以上で解禁。大きく振りかぶり、振り下ろした時に扇の中にいる敵を威力10D6で攻撃。敵を2体以上巻き込めるか、ボスを狙える場合に優先する。戦闘中1回。'+(live&&u.superStrikeUsed?'（使用済み）':''));
  section('パッシブ能力');
  addAction('体は闘争を求める','1秒ごとにPPを1回復。');
@@ -20,8 +91,8 @@ function lusterSheet(u,live,section,addAction){
  addAction('防衛本能','状態異常の付与を防ぐ。残り'+(live?u.guards:2)+'回。');
  addAction('勇猛','行動待ちの間は歩いて接近する。カオスドライブレードの手番に距離が1を超えていれば、敵の懐まで高速で突進する。');
  section('汎用AE');
- addAction('命中ブーストLv1','PP3 ／ 50％で命中＋1D6。');
- addAction('命中ブーストLv2','PP6 ／ 独立に50％で命中＋2D6。同時発動時はLv3。');
+ addAction('命中ブーストLv1','PP3 ／ 25％で命中＋1D6。');
+ addAction('命中ブーストLv2','PP6 ／ 独立に25％で命中＋2D6。同時発動時はLv3。');
  addAction('カバーリング','PP1 ／ 距離3以内の味方への物理攻撃・オープン・セサミを命中時に80％で肩代わりする。');
 }
 function lusterMaterial(u){
@@ -70,16 +141,41 @@ function lusterCast(u,cost,kind){
  spendPP(u,cost);
  if(u.hp<=0)return false;
  if(has(u,'能力異常')&&odd()){log(team(u)+' 能力異常：能力不発');return false}
- u.intent=kind==='superStrike'?'超戦士の一撃':'斬撃';
+ u.intent=kind==='superStrike'?'超戦士の一撃':kind==='flurry'?'連続斬り':'斬撃';
  u.weaponPose=kind;
- if(kind==='chaosBlade')u.swingUntil=time+.38;
+ if(kind==='chaosBlade'||kind==='flurry')u.swingUntil=time+(kind==='flurry'?flurryDuration:.38);
  return true;
 }
-function lusterBlade(u,t){
- if(!lusterCast(u,u.cost,'chaosBlade'))return;
+function lusterBlade(u,t,charging=false){
+ const flurry=!charging&&(u.pp>=4||creationAvailable(u,4));
+ const kind=flurry?'flurry':'chaosBlade';
+ if(!lusterCast(u,flurry?4:u.cost,kind))return;
  u.facing=Math.sign(t.x-u.x)||u.facing;
- attack(u,t,true,'chaosBlade');
+ if(flurry){
+  u.flurryAt=time;u.flurryFace=u.facing;
+  u.flurryCast={targetId:t.id,step:0};
+  effects.push({flurry:true,actor:u,x:t.x,y:t.y,face:u.facing,at:time,ttl:flurryEffectDuration});
+  return;
+ }
+ attack(u,t,true,kind);
  if(u.hp>0)resonate(u,t);
+}
+function flurryLabel(u){
+ return u.flurryCast?flurryName+'（'+u.flurryCast.step+'段目）':flurryName;
+}
+function advanceLusterFlurry(u){
+ const cast=u.flurryCast;
+ const t=units.find(v=>v.id===cast.targetId)||corpses.find(v=>v.id===cast.targetId);
+ const interrupted=()=>u.hp<=0||u.holdLink||u.stun>0||!t||t.hp<=0||t.ambush||t.venomPending;
+ // Lock the original opponent. Each cut rolls its own boosts, defenses and damage.
+ while(!interrupted()&&cast.step<flurryImpacts.length){
+  if(time-u.flurryAt+1e-8<flurryImpacts[cast.step])return;
+  cast.step++;
+  attack(u,decoyFor(t),true,'flurry');
+ }
+ u.flurryCast=null;
+ if(!interrupted())resonate(u,t);
+ burnAfterAction(u);
 }
 // Hold the backswing, then move the blade one cel per 50 ms tick to impact.
 // The 180° overhead swing is visual. The hit sector remains 120°.
@@ -155,6 +251,7 @@ function lusterStrikeFrame(age){
  return i;
 }
 function drawLuster(c,u,pose,index){
+ if(pose==='attack'&&u.weaponPose==='flurry'&&lusterFlurryAtlas.naturalWidth)return drawFlurryCel(c,index);
  const strike=pose==='attack'&&u.weaponPose==='superStrike'&&index>=0&&lusterStrikeAtlas.naturalWidth;
  let frame=0;
  if(pose==='down')frame=12+Math.min(2,Math.max(0,index-9));

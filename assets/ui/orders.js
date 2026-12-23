@@ -12,8 +12,8 @@ function updateFieldHint(u){
  hint.dataset.mode=key;
  const text={
   setup:'自陣をクリックして配置 ／ 味方からドラッグ、または「めいれいさせろ」で開幕の命令',
-  battle:'味方を選んでクリック、または味方からドラッグ ／ 地面へ移動・敵に集中攻撃',
-  manual:'地面へ移動・敵に集中攻撃 ／ 同じ味方をもう一度選ぶか、空き地を右クリックで解除',
+  battle:'味方を選び、地面を左クリックで移動・敵を右クリックで集中攻撃 ／ ドラッグも可',
+  manual:'地面を左クリックで移動・敵を右クリックで集中攻撃 ／ 空き地を右クリックで解除',
   done:'顔アイコンでステータスを確認'
  };
  hint.replaceChildren(ui.icon(key==='manual'?'flag':'cursor'),text[key]);
@@ -80,7 +80,7 @@ function orderHelp(u){
  if(u.order.kind==='move')return when+'指定地点まで移動し、「'+base+'」に戻ります。';
  const target=orderTarget(u);
  if(target)return when+'「'+base+'」で'+target.name+'を狙います。'+(state!=='setup'&&!directlyTargetable(target)?'現在は直接狙えません。':'');
- return '地面で移動、敵で集中攻撃。もう一度押すと解除します。';
+ return '地面を左クリックで移動、敵を右クリックで集中攻撃。もう一度押すと解除します。';
 }
 function issueOrder(u,order){
  // Finish actions already in progress. Forget only navigation for the previous destination.
@@ -133,8 +133,6 @@ function selectForOrder(id,openPanel=false){
    // Returning to a different ally inspects its existing order.
    if(hit===u&&hit.order)clearOrder(hit);
    else if(!hit.order&&state!=='setup')hit.order={kind:'select'};
-  }else if(hit&&hit.side!==0&&(state==='setup'||hit.hp>0)&&canCommand(u)&&u.order){
-   return issueOrder(u,{kind:'focus',id:hit.id});
   }
  }
  inspectUnit(id,openPanel);
@@ -154,10 +152,33 @@ function fieldClick(e){
   u.x=pos.x;u.y=pos.y;refresh();
  }
 }
+function focusEnemy(e,hit){
+ const u=selectedUnit();
+ if(!canCommand(u)||!u.order||!hit||hit.side===u.side||state!=='setup'&&hit.hp<=0)return;
+ e.preventDefault();
+ issueOrder(u,{kind:'focus',id:hit.id});
+}
 function fieldCancel(e){
  if(orderDrag){e.preventDefault();cancelOrderDrag();return}
- if(!canIssueOrders()||!selectedUnit()?.order||fieldPointer(fieldPoint(e)).hit)return;
+ if(!canIssueOrders()||!selectedUnit()?.order)return;
+ const {hit}=fieldPointer(fieldPoint(e));
+ if(hit)return focusEnemy(e,hit);
  e.preventDefault();cancelSelectedOrder();
+}
+// Target picking slows the clock. Running an assigned order never changes it.
+function aimingOrder(){
+ if(state!=='running')return false;
+ const u=selectedUnit();
+ return !!(canCommand(u)&&u.order?.kind==='select'||orderDrag?.cursor&&canCommand(orderDrag.unit));
+}
+function battleSpeed(){
+ const aiming=aimingOrder();
+ const speed=$('speed'),hint=$('orderSpeed');
+ if(aiming!==speed.hidden){
+  speed.hidden=aiming;
+  hint.hidden=!aiming;
+ }
+ return aiming?.2:Number(speed.value);
 }
 
 // A short tap still belongs to fieldClick, including deployment and cancellation.
