@@ -1213,8 +1213,10 @@ function researchPool(u){
 }
 function studied(u,key){return u?.research?.includes(key)}
 function psychicJammed(u){return traits(u).ability==='サイキッカー'&&hasRoundBuff(u,'psychicJam')}
+const ushiroNoiseUses=2;
+const neuroHackerPower=[4,0];
 function startUshiro(u){
- u.noiseLeft=4;
+ u.noiseLeft=ushiroNoiseUses;
  u.research=sample(researchPool(u),2);
  for(const key of u.research){
   if(key==='二枚舌')u.tongueUses=2;
@@ -1806,11 +1808,12 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   for(const check of ['命中','回避'])addAction(check+'エール','PP3 ／ 他の味方の'+check+'判定時、80％で＋2D6（絆込み）');
   addAction('抵抗コンセLv3','PP3 ／ 精神攻撃を受ける時、抵抗＋3');
  }else if(u.type==='ushiro'){
-  addAction('電子ドラッグ','消費なし ／ 遠距離精神攻撃・電子銃で2D6ダメージ');
+  addAction('ニューロハッカー','消費なし ／ 遠距離精神攻撃・電子銃で'+dice(neuroHackerPower)+'ダメージ');
+  addAction('ワイヤートラップ','開戦時に1つ設置。踏んだ敵とSS対抗し、命中時に制止を付与');
   addAction('サイキックジャミング','開戦時1回 ／ 敵味方全員に自動命中。サイキッカーの能力を1R封じる。武器・体術は使用可能。');
   section('パッシブ能力');
   addAction('隠れマント','隠密の固定値を12に変更');
-  addAction('毒電波発生装置','自分より行動値の低い敵の攻撃力−2D6。味方への攻撃にも発動 ／ 残り'+(u.noiseLeft??4)+'回');
+  addAction('毒電波発生装置','自分より行動値の低い敵の攻撃力−2D6。味方への攻撃にも発動 ／ 残り'+(u.noiseLeft??ushiroNoiseUses)+'回');
   addAction('緋色の研究','開戦時に敵味方のカルマをランダムに2つ取得。'+(u.research||[]).join('・'));
   addAction('潜伏上手','回避判定をSSで行う ／ '+(u.hiddenUsed?'使用済み':'残り1回'));
   section('SPE／カルマ');
@@ -2893,11 +2896,12 @@ function attackPower(u,t,ability,kind,charge,mods){
  if(equipped(u,'wallBreaker')&&iceWalls.includes(t))return t.hp;
  // MoM's reaction bonus applies to opposed rolls, not weapon damage.
  const powerBoost=u.type==='mom'?0:enhancement(u);
+ const gunPower=u.type==='ushiro'&&kind==='drugGun'?neuroHackerPower:null;
  const weapon=u.type==='grigori'?grigoriWeapons[kind]:null;
  let raw;
  if(kind==='mirror'&&hasRoundBuff(u,'mirrorPower'))charge+=12;
  if(kind==='rocket'||kind==='pod'||kind==='revenge')raw=damage([kind==='pod'?5:10,0])+siblingDamage(u,t);
- else{raw=(u.servantBonus||0)+attackDamage(kind,kind==='superStrike'?[10,0]:duoMoves[kind]?.power??(weapon?weapon.power:kind==='grenade'?[5,0]:ability?u.power:u.atk))+(u.type==='ham'&&!ability?(die()+die())*drugFactor(u):0)+powerBoost+charge+(hasRoundBuff(u,'damage')?8:0)+(u.resolveUsed?attackDamage(kind,[1,0]):0)+(mods.includes('secret')?attackDamage(kind,[2,0]):0);
+ else{raw=(u.servantBonus||0)+attackDamage(kind,kind==='superStrike'?[10,0]:gunPower??duoMoves[kind]?.power??(weapon?weapon.power:kind==='grenade'?[5,0]:ability?u.power:u.atk))+(u.type==='ham'&&!ability?(die()+die())*drugFactor(u):0)+powerBoost+charge+(hasRoundBuff(u,'damage')?8:0)+(u.resolveUsed?attackDamage(kind,[1,0]):0)+(mods.includes('secret')?attackDamage(kind,[2,0]):0);
  if(u.chaosDamage)raw+=u.chaosDamage;
  if(time<u.spiritUntil)raw+=attackDamage(kind,[2,0]);
  if(time<u.failSafeUntil)raw-=12;
@@ -3235,7 +3239,7 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
   t.stunAccuracy=kind==='lightning'?u.accuracy+checkModifier(u):null;
   t.stunSourceId=kind==='lightning'?u.id:null;
  }
- log(`${team(u)} ${kind==='sisterShot'?'妹弾':kind==='sisterMeteor'?'妹メテオ':kind==='chaosBlade'?'カオスドライブレード':kind==='superStrike'?'超戦士の一撃':duoMoves[kind]?duoMoves[kind].name:mirror?'反撃トラップ':u.type==='neko'&&kind==='mental'?'あなたのことですよ':kind==='cradle'?'“ねこ”の揺り籠':u.type==='grigori'&&grigoriWeapons[kind]?grigoriWeapons[kind].name:kind==='selection'?'選択圧の支配者':kind==='ambush'?'弱肉淘汰':kind==='sesame'?'オープン・セサミ':kind==='crushingClaw'?'破砕の爪':electricSkills[kind]?electricSkills[kind]:kind==='quickAttack'?'でんこうせっか':kind==='friendship'?'友情の証':kind==='richterBomb'?'B-Bom.':kind==='pomBlast'?'ポムポムボムの爆発':kind==='diamond'?'俺様の拳はダイヤモンド！':kind==='lightBeam'?'イケメンビーム':kind==='lightRush'?'アプリポワゼ':kind==='counterRod'?'カウンター（三段ロッド）':kind==='rod'?'三段ロッド':kind==='train'?'電光車両':kind==='rocket'?'ロケットランチャー':kind==='pod'?'ミサイル・ポッド':revenge?'リベンジ':kind==='victoria'?'戦鎚【ヴィクトリア】':kind==='drugGun'?'電子ドラッグ':kind==='forcePunch'?'いい感じにやっちゃって～？':kind==='metalBurst'?'メタルストーム':kind==='icicle'?'アイスィクル・ピック':kind==='blizzard'?'ブリザード':kind==='venom'?'ベノムショット':kind==='gas'?'毒ガス':kind==='blaster'?'ブラスター':kind==='nightstick'?'警棒':kind==='baton'?'ショックバトン':kind==='robotShot'?'銃撃':kind==='pistol'?'拳銃':kind==='bokken'?'木刀':kind==='fullbox'?'全画面食らい判定':kind==='kirin'?'ワン・ティック':kind==='tiger'?'グラウンド・ゼロ':kind==='smg'?'迎撃射撃':kind==='stomp'?'踏んだり蹴らず':kind==='sobat'?'足を空':u.type==='yagi'&&kind==='normal'?'通常攻撃（前蹴り）':kind==='blade'?'メタルブレード':kind==='grenade'?'違法グレネード':kind==='support'?'共鳴射撃':kind==='blaze'?'BLAZE':area?'INCINERATE THEM!':ability?(mental?'精神能力':'能力'):flame?'火炎放射器':'通常攻撃'} → ${t.name} ${n}ダメージ${stopped?'・制止':''}${t.hp<=0?'・撃破':''}${rangeNote}`);
+ log(`${team(u)} ${kind==='sisterShot'?'妹弾':kind==='sisterMeteor'?'妹メテオ':kind==='chaosBlade'?'カオスドライブレード':kind==='superStrike'?'超戦士の一撃':duoMoves[kind]?duoMoves[kind].name:mirror?'反撃トラップ':u.type==='neko'&&kind==='mental'?'あなたのことですよ':kind==='cradle'?'“ねこ”の揺り籠':u.type==='grigori'&&grigoriWeapons[kind]?grigoriWeapons[kind].name:kind==='selection'?'選択圧の支配者':kind==='ambush'?'弱肉淘汰':kind==='sesame'?'オープン・セサミ':kind==='crushingClaw'?'破砕の爪':electricSkills[kind]?electricSkills[kind]:kind==='quickAttack'?'でんこうせっか':kind==='friendship'?'友情の証':kind==='richterBomb'?'B-Bom.':kind==='pomBlast'?'ポムポムボムの爆発':kind==='diamond'?'俺様の拳はダイヤモンド！':kind==='lightBeam'?'イケメンビーム':kind==='lightRush'?'アプリポワゼ':kind==='counterRod'?'カウンター（三段ロッド）':kind==='rod'?'三段ロッド':kind==='train'?'電光車両':kind==='rocket'?'ロケットランチャー':kind==='pod'?'ミサイル・ポッド':revenge?'リベンジ':kind==='victoria'?'戦鎚【ヴィクトリア】':kind==='drugGun'?(u.type==='ushiro'?'ニューロハッカー':'電子ドラッグ'):kind==='forcePunch'?'いい感じにやっちゃって～？':kind==='metalBurst'?'メタルストーム':kind==='icicle'?'アイスィクル・ピック':kind==='blizzard'?'ブリザード':kind==='venom'?'ベノムショット':kind==='gas'?'毒ガス':kind==='blaster'?'ブラスター':kind==='nightstick'?'警棒':kind==='baton'?'ショックバトン':kind==='robotShot'?'銃撃':kind==='pistol'?'拳銃':kind==='bokken'?'木刀':kind==='fullbox'?'全画面食らい判定':kind==='kirin'?'ワン・ティック':kind==='tiger'?'グラウンド・ゼロ':kind==='smg'?'迎撃射撃':kind==='stomp'?'踏んだり蹴らず':kind==='sobat'?'足を空':u.type==='yagi'&&kind==='normal'?'通常攻撃（前蹴り）':kind==='blade'?'メタルブレード':kind==='grenade'?'違法グレネード':kind==='support'?'共鳴射撃':kind==='blaze'?'BLAZE':area?'INCINERATE THEM!':ability?(mental?'精神能力':'能力'):flame?'火炎放射器':'通常攻撃'} → ${t.name} ${n}ダメージ${stopped?'・制止':''}${t.hp<=0?'・撃破':''}${rangeNote}`);
  if(kind==='cradle'&&t.hp>0)applyNeko(u,t);
  if(mods.includes('control')&&t.hp>0&&(kind!=='friendship'||rng()<.8)&&!guardStatus(t,'操作')){t.controlled=true;popup(t,'操作','#efbcff')}
  if(kind==='venom'&&t.hp>0&&!guardStatus(t,'継続ダメージ')){if(!t.venomTicks)t.venomAt=time+2;t.venomTicks=die();t.venomSource=u.id}
@@ -3913,13 +3917,15 @@ function start(){$('outcome').hidden=true;if(![0,1].every(side=>roster.some(u=>u
  for(const u of units.filter(v=>v.type==='ushiro'))startUshiro(u);
  for(const owner of units.filter(v=>v.type==='pj'))summonDolls(owner,cfg);
  for(const leader of units.filter(v=>v.type==='badassElectroRat'))summonPack(leader,cfg);
- for(const owner of units.filter(v=>v.type==='carol')){
+ for(const owner of units.filter(v=>v.type==='carol'||v.type==='ushiro')){
   const foe=nearest(owner,units.filter(v=>v.side!==owner.side&&v.hp>0));
-  for(const [kind,x] of [['tripWire',6.4],['trapBomb',4.6]]){
+  const traps=[['tripWire',6.4]];
+  if(owner.type==='carol')traps.push(['trapBomb',4.6]);
+  for(const [kind,x] of traps){
     const trap={owner,kind,x:owner.side?11-x:x,y:foe?foe.y+(owner.y-foe.y)*(kind==='tripWire'?.35:.65):2.5};
     clampPosition(trap);bombTraps.push(trap);
   }
-  log(team(owner)+' 戦略家：トラップボムとワイヤートラップを設置');
+  log(team(owner)+(owner.type==='carol'?' 戦略家：トラップボムと':' ')+'ワイヤートラップを設置');
  }
  for(const u of units.filter(v=>v.type==='richter')){
   summonPom(u,'G-BoM.');
@@ -5114,7 +5120,7 @@ const guidePoses=[...guideStart,['attack','攻撃'],...guideEnd];
 const hammerGuidePoses=[...guideStart,['attack','攻撃'],['down','ダウン']];
 const specialGuidePoses={
  workBot:[...guideStart,['attack','ドリル'],...guideEnd],
- ushiro:[...guideStart,['attack','電子ドラッグ'],...guideEnd],
+ ushiro:[...guideStart,['attack','ニューロハッカー'],...guideEnd],
  carol:[...guideStart,['attack','電子ドラッグ'],...guideEnd],
  girl:[...guideStart,['attack','投石'],...guideEnd],
  sisterDiary:[...guideStart,['attack','通常攻撃（包丁）'],['read','妹弾','sisterShot'],['read','妹メテオ','sisterMeteor'],['read','質量を持った妹','summon'],['hit','被弾'],['faint','気絶'],['down','ダウン（ミンチと日記）']],
