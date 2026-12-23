@@ -853,6 +853,16 @@ function tryBirthBlessing(){
  sound.play('reward');
  return true;
 }
+// 戦闘中の通常の暴走率変動は残し、剛理羅で引き上げた分だけを休憩前に戻す。
+function restoreGorillaRage(){
+ for(const u of units){
+  if(!u.gorillaRageGain)continue;
+  const recovered=Math.min(u.rageNow,u.gorillaRageGain);
+  u.rageNow-=recovered;
+  u.gorillaRageGain=0;
+  log(team(u)+' 剛理羅解除：暴走率−'+recovered+'％（残り'+u.rageNow+'％）');
+ }
+}
 function afterBattle(winner){
  if(run.phase==='result')return;
  if(winner!==0){
@@ -1823,7 +1833,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   addAction('強者の剛','1段階ごとに威力＋3');
   addAction('知恵の理','1段階ごとに防御・抵抗＋3');
   addAction('繋網の羅','1段階ごとにSS・命中・回避＋3');
-  addAction('剛理羅','自傷では気絶判定を行わない。戦闘不能をHP1で耐えた時、暴走率が90％未満なら90％まで上昇');
+  addAction('剛理羅','自傷では気絶判定を行わない。戦闘不能をHP1で耐えた時、暴走率が90％未満なら90％まで上昇。戦闘終了時に上昇分を回復');
   addAction('怒髪天','超負荷でPPが不足しても発動。PP0、暴走率＋27％');
   section('カルマ／SPE');
   addAction('希少種','対抗判定で敗北時、出目1を6に置き換えて逆転できれば適用');
@@ -2333,7 +2343,10 @@ function hurt(u,n,{showHit=true,selfDamage=false,source=null,physicalAttack=fals
   popup(u,'剛理羅','#ffdf65');
   const gain=Math.max(0,90-u.rageNow);
   log(team(u)+' 剛理羅：HP1で耐えた'+(gain?'（暴走率＋'+gain+'％ → 90％）':''));
-  if(gain)rage(u,gain,true);
+  if(gain){
+   u.gorillaRageGain=(u.gorillaRageGain??0)+gain;
+   rage(u,gain,true);
+  }
  }
  if(wasAlive&&n>0&&!endure){
   if(!u.hp)saveDiaryBrother(u);
@@ -4740,6 +4753,7 @@ function tick(dt){const wallOrigins=iceWalls.length?units.map(u=>({u,x:u.x,y:u.y
  // A transformed Kuro fights alone but wins for the original team.
  const winner=factions===1?(beasts[0]?.originalSide??(alive[0]?0:1)):null;
 const message=winner===0?'青チームの勝利':winner===1?'赤チームの勝利':factions?'時間切れ・引き分け':'相討ち・引き分け';
+restoreGorillaRage();
 const banner=$('outcome');
 // Leave the centre of the field visible for a final collapse. The result is available immediately.
 banner.style.animationDelay=units.some(gridFalling)?'.35s':'0s';
