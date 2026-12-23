@@ -186,7 +186,6 @@ templates.push({name:'テセウス構成員',type:'enforcer',category:'generic',
 templates.push({name:'ジョン・ドゥ',type:'doe',category:'boss',p:[10,6,10,10,14,2,2],atk:[5,1],power:[5,1],unarmed:[1,0],range:6,srange:3,skill:'none',rage:80,spec:3,accuracy:12});
 templates.push({name:'雪向 咲',type:'saki',category:'pc',p:[1,1,18,6,18,1,2],atk:[4,1],power:[4,1],unarmed:[1,0],range:3,srange:3,skill:'none',rage:23,spec:2,accuracy:12});
 templates.push({name:'運び屋',type:'courier',category:'generic',p:[1,1,2,10,8,1,10],atk:[1,0],unarmed:[1,0],power:[3,0],range:3,srange:3,skill:'none',rage:32,spec:3,accuracy:9});
-templates.push({name:'卯白　分',type:'ushiro',category:'pc',normal:true,p:[1,1,14,12,4,2,14],atk:[2,0],power:[2,0],range:6,srange:6,skill:'none',rage:33,spec:0,accuracy:8});
 templates.push({name:'久遠',type:'kuon',category:'pc',p:[2,20,4,2,2,1,16],atk:[3,0],unarmed:[3,0],power:[2,0],range:6,srange:6,skill:'none',rage:40,spec:5,accuracy:2});
 templates.push({name:'アーロン・ランド',type:'aaron',category:'pc',p:[19,2,2,4,1,1,18],atk:[4,0],power:[4,0],unarmed:[4,0],range:1,srange:1,skill:'none',rage:30,spec:5,accuracy:2});
 const signs=[
@@ -230,6 +229,7 @@ templates.push({name:'少女',type:'girl',category:'pc',eventOnly:true,normal:tr
 templates.push({...templates.find(u=>u.type==='girl'),name:'キャロル',type:'carol',range:6,srange:6});
 templates.push({name:'作業ボット',type:'workBot',category:'pc',eventOnly:true,normal:true,p:[10,12,4,6,6,6,4],atk:[3,2],power:[3,0],range:1,srange:1,skill:'none',rage:30,spec:2,accuracy:6});
 templates.push(lusterTemplate,sisterTemplate,sisterDiaryTemplate);
+templates.push({name:'卯白　分',type:'ushiro',category:'pc',normal:true,p:[1,1,14,12,4,2,14],atk:[2,0],power:[2,0],range:6,srange:6,skill:'none',rage:33,spec:0,accuracy:8});
 function isBeautyUnit(u){return u.type==='girl'||u.type==='carol'}
 function isElectricRat(u){return u.type==='electroRat'||u.type==='badassElectroRat'}
 const genericTypes=new Set(['mohawk','clap']);
@@ -1347,6 +1347,7 @@ const tactics={
  flee:{label:'てったいしろ',icon:'return',help:'敵から離れ続け、射程内の敵には攻撃します。'}
 };
 const personalMovement={
+ ushiro:'上下に大きく回り込み、敵の側面から電子銃で攻撃します。',
  kagami:'反撃トラップを構え、罠が切れたら近くの敵から離れます。',
  yagi:'近距離では前蹴り。離れた敵には、半径2に敵が2体以上いればグレネードを優先し、それ以外は踏みつけます。どちらも使えないときは接近します。',
  richter:'射程に入るとその場で構え、敵が近づいても下がりません。',
@@ -1411,7 +1412,7 @@ function movementPlan(u){
 }
 function autoHelp(u){
  if(u.type==='workBot')return '味方と敵の間に立ち、接近した敵をドリルで攻撃します。';
- if(u.type==='ushiro')return '敵を射程に収めながら回り込み、電子銃で攻撃します。';
+ if(u.type==='ushiro')return personalMovement.ushiro;
  if(u.type==='carol')return '味方の背後に隠れながら電子ドラッグで攻撃します。';
  if(u.type==='girl')return '危機感で敵から素早く逃げ、射程内の敵に石を投げます。';
  if(u.type==='luster')return '行動待ちの間は歩いて接近します。手番が来ると、距離1以内ならその場で斬り、1を超えていれば「勇猛」で突進します。暴走率90％以上では、射程6の扇に敵を2体以上収められる時、またはボスを狙える時に、戦闘中1回だけ「超戦士の一撃」を優先します。';
@@ -3612,6 +3613,29 @@ function advanceFactor(u,target,dx,dy){
   (target===u.order?v.side!==u.side:v.side===target.side)&&v.id!==targetId&&v.hp>0&&!v.ambush&&distance(u,v)<=contactRadius&&clearFooting(u,v)&&!attackWall(u,v));
  return u.heldUp?contactMultiplier:1;
 }
+// 遠くでは斜めに接近し、射程内では敵を中心に旋回。旋回方向は左右の陣営に依存しない。
+function ushiroFlank(u,target,d,range){
+ const x=target.x-u.x,y=target.y-u.y;
+ const {back,front,left,right}=movementBounds;
+ if(!u.orbitSign){
+  const vertical=u.y<(back+front)/2?1:-1;
+  u.orbitSign=vertical*(Math.sign(x)||1);
+ }
+ const radius=Math.min(2.15,range*.65);
+ const inward=Math.max(-.35,Math.min(1.35,(d-radius)*.62));
+ const turn=()=>[x*inward-y*u.orbitSign,y*inward+x*u.orbitSign];
+ let [dx,dy]=turn();
+ // 端では外向きの成分を抑え、内側へ旋回できるときだけ方向転換する。
+ const blocked=(a,b)=>(u.y<back+.3&&b<0)||(u.y>front-.3&&b>0)||
+  (u.x<left+.3&&a<0)||(u.x>right-.3&&a>0);
+ if(blocked(dx,dy)){
+  u.orbitSign*=-1;
+  const [a,b]=turn();
+  if(!blocked(a,b)){dx=a;dy=b}
+  else u.orbitSign*=-1;
+ }
+ return [dx,dy];
+}
 function steer(u,target,range,enemies,dt){
  u.heldUp=false;
  const moving=target===u.order;
@@ -3644,6 +3668,9 @@ function steer(u,target,range,enemies,dt){
    u.retreat=plan==='flee';
   }
   if(!u.retreat&&(plan==='rush'||range<=1||d>range)&&followDetour(u,target,dt,speed))return;
+ }else if(u.type==='ushiro'){
+  u.retreat=false;
+  if(followDetour(u,target,dt,speed))return;
  }else if(u.type==='kagami'){
   if(u.mirrorTrap||td>=(u.retreat?4:3)){
    u.retreat=false;u.escapePoint=null;u.intent=u.mirrorTrap?'罠設置中':'警戒';
@@ -3676,11 +3703,8 @@ function steer(u,target,range,enemies,dt){
  }else if(cover){
   dx=target.x-u.x;dy=target.y-u.y;step=Math.min(step,Math.hypot(dx,dy));u.intent=protecting?'護衛':'味方の背後';
   if(Math.hypot(dx,dy)<.05)return faceMovement(u,threat);
- }else if(u.type==='ushiro'&&!moving&&!plan&&d<=range*.9){
-  const sign=u.y<.5?1:u.y>4.5?-1:u.orbitSign||1;
-  u.orbitSign=sign;
-  const x=target.x-u.x,y=target.y-u.y,radial=(d-range*.65)*.6;
-  dx=x*radial-y*sign;dy=y*radial+x*sign;u.intent='回り込み';
+ }else if(u.type==='ushiro'&&!plan){
+  [dx,dy]=ushiroFlank(u,target,d,range);u.intent='回り込み';
  }else if(d>approach){dx=target.x-u.x;dy=target.y-u.y;u.intent=moving?'指定地点へ':'接近'}
  let len=Math.hypot(dx,dy);if(!len)return faceMovement(u,target);dx/=len;dy/=len;
  // Deflect around bodies ahead without snapping to a grid.
@@ -3689,7 +3713,8 @@ function steer(u,target,range,enemies,dt){
  if(!u.retreat)step*=advanceFactor(u,target,dx,dy);
  const oldX=u.x,oldY=u.y;
  groundStep(u,dx/len*step,dy/len*step);
- if(cover||!plan&&(u.type==='kagami'||u.type==='ushiro'))faceMovement(u,threat);
+ if(!plan&&u.type==='ushiro')faceMovement(u,target);
+ else if(cover||!plan&&u.type==='kagami')faceMovement(u,threat);
  else faceMovement(u,target,u.x-oldX,u.y-oldY);
  if(Math.hypot(u.x-oldX,u.y-oldY)>.0001)u.walkUntil=time+.055;
 }
@@ -4815,6 +4840,14 @@ function gridBattleFrame(u,pose,now){
 
 // Anchor each frame to the boot; the airborne frame keeps its built-in lift.
 const ipponFeet=[158,146,144,143,155,165,131,143,166,164,123,175];
+// 卯白の原画は行の間隔が不均等。各コマの左右端と足元の基準点を原画座標で指定。
+const ushiroFrames=[
+ // [left, right, pivotX, groundY]
+ [0,362,175,318], [362,724,547,318], [724,1060,906,318], [1060,1448,1274,318],
+ [0,362,184,674], [362,724,532,674], [724,1060,883,674], [1060,1448,1228,674],
+ [0,362,187,1057], [362,724,541,1057], [724,1060,871,1052], [1060,1448,1255,1049]
+];
+const ushiroRows=[0,332,688,1086];
 function drawPose(c,u,pose,index){
  const base=unitAtlas(u);
  if(u.type==='luster')return drawLuster(c,u,pose,index);
@@ -4896,7 +4929,14 @@ function drawPose(c,u,pose,index){
   c.drawImage(base,(frame%4)*cell,Math.floor(frame/4)*cell,cell,cell,-48,-89,96,96);
   return;
  }
- if(base===ushiroArt||base===workBotArt||base===carolArt||base===girlArt||base===hakuratoArt){
+ if(base===ushiroArt){
+  const frame=pose==='hit'?9:index,row=F(frame/4);
+  const [left,right,x,y]=ushiroFrames[frame];
+  const top=ushiroRows[row],w=right-left,h=ushiroRows[row+1]-top,scale=100/362;
+  c.drawImage(base,left,top,w,h,(left-x)*scale,(top-y)*scale,w*scale,h*scale);
+  return;
+ }
+ if(base===workBotArt||base===carolArt||base===girlArt||base===hakuratoArt){
   const cell=base.naturalWidth/4,frame=pose==='hit'?9:index;
   // キャロルの倒れた足先は左隣のコマにまたがる。境界だけをずらし、倍率と位置は保つ。
   const overlap=base===carolArt?18:0;
