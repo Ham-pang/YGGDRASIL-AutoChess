@@ -1856,7 +1856,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   for(const check of ['命中','回避'])addAction(check+'エール','PP3 ／ 他の味方の'+check+'判定時、80％で＋2D6（絆込み）');
   addAction('抵抗コンセLv3','PP3 ／ 精神攻撃を受ける時、抵抗＋3');
  }else if(u.type==='hayato'){
-  addAction('違法改造・ガトリング型ブラスター'+(u.gunBroken?'（故障）':''),'消費なし ／ 遠距離扇形 5D6＋5D6。出目合計の1/3を反動で失う。使用後1D6で1・2なら故障。');
+  addAction('違法改造・ガトリング型ブラスター'+(u.gunBroken?'（故障）':''),'消費なし ／ 遠距離扇形 5D6＋5D6。倍差命中時を除き、防御適用前に半減。出目合計の1/3を反動で失う。使用後1D6で1・2なら故障。');
   addAction('武器攻撃','消費なし ／ 故障後は拳銃で遠距離単体に3D6。');
   section('パッシブ能力');
   addAction('戦闘用飛行ユニット','移動速度＋2.0。オート時はその場で敵を待ち構え、射程内に入ると攻撃する。');
@@ -3438,7 +3438,7 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
  if(kind==='train'&&u.side===t.side)raw=F(raw/2);
  const defense=penetrates?0:(useRes?ts.res:ts.def+defBuff(t))+raiderGuard(t)+defenseCon-nekoPenalty(t);
  const damageReduction=defense+(penetrates&&fullPierce?0:enhancement(t));
- let n=Math.max(1,(!doubleHit&&halfArea&&kind!=='hayatoFan'?Math.floor(raw/2):raw)-damageReduction);
+ let n=Math.max(1,(!doubleHit&&halfArea?Math.floor(raw/2):raw)-damageReduction);
  n=Math.max(0,n-armsReduction);
  if(flame&&t.type==='doe'){n=F(n*1.2);popup(t,'弱点：炎','#ff9966')}
  if(flame&&t.type==='cherry'&&!psychicJammed(t)){t.fireCharge+=n;popup(t,'炎無効 ＋'+n,'#ffd760');log(team(t)+' ASSERT DOMINANCE! 炎を無効化。次回攻撃＋'+t.fireCharge);return}
