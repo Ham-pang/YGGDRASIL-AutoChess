@@ -1784,8 +1784,8 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
  if(live&&u.faint)el.append(node('p',faintLabel(u)+' ／ HP'+u.faint.hp+'で復帰'));
  if(live&&time<u.iaBlindUntil)el.append(node('p','視覚異常 ／ 残り'+(u.iaBlindUntil-time).toFixed(1)+'秒（ミッシング・ピース）'));
  if(penalty)el.append(node('p','ねこ　各判定・防御・精神抵抗−4（反映済み） ／ 解除判定：精神'));
- if(groupBonus)el.append(node('p','多きがゆえに　各判定＋'+groupBonus+'（反映済み）'));
- if(s.exploration)el.append(skillPanel(s.exploration,1+charisma,checkMod));
+ if(groupBonus)el.append(node('p','多きがゆえに　戦闘判定＋'+groupBonus+'（反映済み）'));
+ if(s.exploration)el.append(skillPanel(s.exploration,1+charisma,checkMod-groupBonus));
  if(live&&u.symptoms.length){const line=document.createElement('p');line.textContent='暴走侵蝕：'+u.symptoms.join('・');el.append(line)}
  const title=document.createElement('h3');title.textContent='アクション一覧';title.prepend(ui.icon('star'));el.append(title);
  const addAction=(name,detail,icon)=>{const item=document.createElement('div'),heading=document.createElement('strong'),desc=document.createElement('div');item.className='actionItem';if(name instanceof Node)heading.append(name);else heading.textContent=name;if(icon)heading.prepend(icon);desc.textContent=detail;item.append(heading,desc);el.append(item)};
@@ -1959,7 +1959,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   addAction('粗末な銃'+(u.gunBroken?'（破損）':''),'遠距離 ／ 威力3D6 ／ 命中＋3 ／ 使用時に1/3の確率で破損する');
   addAction('また逢う日まで','片方の武器が破損した次の行動で一度だけ50％の確率で選択。両方が破損すると必ず選択。手榴弾を抱えて敵に接近し、3秒後に自爆。半径2の敵に威力5D6の範囲攻撃（通常命中時は半減）');
   section('パッシブ能力');
-  addAction('多きがゆえに','自身を含む味方全体の各判定に＋1。［グリゴリシリーズ］にはさらに＋1。複数体の効果は重複する');
+  addAction('多きがゆえに','戦闘中、自身を含む味方全体の戦闘判定に＋1。探索技能には適用しない。［グリゴリシリーズ］にはさらに＋1。複数体の効果は重複する');
  }else if(u.type==='kuro'){
   addAction('破砕の爪','PP'+crushingClawCost+' ／ 近距離 ／ 腕から爪にかけて巨大化し、敵を引き裂く（6D6）');
   section('SPE');
@@ -2035,6 +2035,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   section('パッシブ能力');
   addAction('ぶっちゃけお前等に全部任せたーい！','生存中の味方がいれば直接狙われない。範囲攻撃には巻き込まれる。');
   addAction('当たると思ったか？そういう展開も見てたがな。','PP11 ／ 確定で倍差回避し、通常のカウンター条件を適用。戦闘中2回。');
+  for(const p of tomiSkills)addAction(p.name,'PP'+p.pp+' ／ イベント時、【'+p.skills.join('】【')+'】の'+(p.fixed?'固定値を9に変更し、さらに':'判定に')+'＋9。');
   addAction('不如一見','遠見のエールを受けた判定が失敗すると1回振り直す。');
   section('SPE／カルマ');addAction('逆転','命中・回避の失敗時、相手の判定を振り直す。戦闘中2回、各判定1回。');addAction('寵愛','PP半分以下で味方全員のPP・暴走率を2D6回復。戦闘中1回。');
   section('汎用AE');addAction('命中エール／回避エール','各PP3 ／ 味方の対象判定時、50％で＋1D6。');

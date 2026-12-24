@@ -503,11 +503,20 @@ function eventAttack(unit,replay,slot){
  const rate=replay||slot==null?unit.rage:nextDeployment(slot).rage;
  return [dice+checkBonusDice(unit,rate),base+eventWish(unit,replay)+enhancement(unit,rate)];
 }
-function eventSkillValue(unit,skill,replay){
- const value=derive(unit).exploration?.checks[skill];
+const tomiSkills=[
+ {name:'そういう卑怯なのも、実は得意なのだ。',skills:['隠密','察知'],pp:6,fixed:9},
+ {name:'わし様って愛されキャラだからなぁ～',skills:['話術','威圧'],pp:5},
+ {name:'あ～見た見た。知っておる知っておる。',skills:['観察眼','知識'],pp:5}
+];
+function eventSkillInfo(unit,skill,replay,slot){
+ const passive=unit.type==='tomi'&&tomiSkills.find(p=>p.skills.includes(skill)&&(replay||nextDeployment(slot).pp>=p.pp));
+ const base=passive?.fixed??derive(unit).exploration?.checks[skill];
  // Events allow the entire owned roster. Replays only simulate the selected actor.
  const allies=replay?[unit]:run.owned.map(i=>templates[i]);
- return value+grigoriBonus(unit,allies)+revolutionBonus(unit,allies)+holyNightBonus(unit,allies);
+ const front=revolutionBonus(unit,allies),holy=holyNightBonus(unit,allies);
+ const value=base+front+holy;
+ const label=String(base)+(front?'＋'+front+'（革命）':'')+(holy?'＋'+holy+'（聖夜）':'')+(passive?'＋9（PP'+passive.pp+'）':'');
+ return {value,label,passive};
 }
 function eventLuck(unit,slot,preview,lucky=false){
  if(unit.type!=='marina'||preview)return luckTier(unit,lucky);
@@ -543,14 +552,15 @@ function expertSkill(unit,skill){
 }
 function rollEventSkill(slot,skill,previewUnit=null,difficulty=0,below=false){
  const unit=previewUnit??templates[run.owned[slot]];
- const value=eventSkillValue(unit,skill,previewUnit!=null);
+ const {value,label,passive}=eventSkillInfo(unit,skill,previewUnit!=null,slot);
  if(!Number.isFinite(value))return null;
  const boost=unit.type==='kagami'&&['力技','俊敏'].includes(skill)&&(previewUnit||nextDeployment(slot).pp>=5);
  if(boost&&!previewUnit)unitCondition(slot).ppMissing+=5;
  const inspired=revelation(unit,skill,slot,!!previewUnit);
  if(inspired&&!previewUnit)unitCondition(slot).ppMissing+=3;
  const expert=expertSkill(unit,skill);
- const bonus=boost?12:inspired?6:expert?(unit.type==='ushiro'?8:4):0;
+ if(passive&&!previewUnit)unitCondition(slot).ppMissing+=passive.pp;
+ const bonus=passive?9:boost?12:inspired?6:expert?(unit.type==='ushiro'?8:4):0;
  const luck=eventLuck(unit,slot,!!previewUnit);
  const dice=eventDice(skill,previewUnit)+girlSupport(slot,previewUnit)+(previewUnit?0:frontEventYell(slot,unit));
  const roll=()=>eventCheck(slot,dice,luck,!!previewUnit);
@@ -566,7 +576,7 @@ function rollEventSkill(slot,skill,previewUnit=null,difficulty=0,below=false){
  const total=(value+bonus+rolled)*(triple?3:1);
  const doubleSuccess=!below&&difficulty>0&&total>=difficulty*2;
  if(doubleSuccess&&!previewUnit)awardPersonalFactor(slot,1);
- return {value,bonus,roll:rolled,total,dice,detail,triple,doubleSuccess};
+ return {value,label,passive,bonus,roll:rolled,total,dice,detail,triple,doubleSuccess};
 }
 function skillResult(success,doubleSuccess){
  return doubleSuccess?'倍差成功！ 因子＋1Rd':success?'成功！':'失敗';
@@ -858,11 +868,11 @@ function renderBeauty(el,replay=false){
   const skill=ev.method,select=node('select');
   select.setAttribute('aria-label',skill+'判定を行うユニット');
   pool.forEach((_,slot)=>{
-   const unit=actor(slot),value=eventSkillValue(unit,skill,replay);
+   const unit=actor(slot),{value,label}=eventSkillInfo(unit,skill,replay,slot);
    const [n,b]=eventAttack(unit,replay,slot);
    const boost=unit.type==='kagami'&&(replay||nextDeployment(slot).pp>=5)?'＋12（PP5）':expertSkill(unit,skill)?'＋4':'';
    if(skill!=='ダメージ'&&!Number.isFinite(value))return;
-   const stat=skill==='ダメージ'?n+'D6'+(b?'＋'+b:''):value+boost+'＋'+(1+girlSupport(slot,replay))+'D6';
+   const stat=skill==='ダメージ'?n+'D6'+(b?'＋'+b:''):label+boost+'＋'+(1+girlSupport(slot,replay))+'D6';
    select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+stat,slot));
   });
   const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
@@ -1015,8 +1025,8 @@ function renderBeauty2(el,replay=false){
   const list=node('select');
   list.setAttribute('aria-label','読心判定を行うユニット');
   pool.forEach((id,i)=>{
-   const u=actor(i),v=eventSkillValue(u,'読心',replay);
-   if(Number.isFinite(v))list.add(new Option((id===byKey.girl?name:u.name)+'　読心 '+v+'＋'+(1+girlSupport(i,replay))+'D6',i));
+   const u=actor(i),{value:v,label}=eventSkillInfo(u,'読心',replay,i);
+   if(Number.isFinite(v))list.add(new Option((id===byKey.girl?name:u.name)+'　読心 '+label+'＋'+(1+girlSupport(i,replay))+'D6',i));
   });
   const check=button('読心判定',()=>{
    const i=Number(list.value),r=rollEventSkill(i,'読心',replay?actor(i):null,12);
@@ -1193,16 +1203,16 @@ function renderBeauty3(el,replay=false){
   const list=node('select');
   list.setAttribute('aria-label',skill+'判定を行うユニット');
   pool.forEach((id,i)=>{
-   const u=actor(i),v=eventSkillValue(u,skill,replay);
+   const u=actor(i),{value:v,label}=eventSkillInfo(u,skill,replay,i);
    if(!Number.isFinite(v))return;
    const bonus=expertSkill(u,skill)?'＋4':skill==='俊敏'&&u.type==='kagami'&&(replay||nextDeployment(i).pp>=5)?'＋12（PP5）':
     skill==='幸運'&&u.type==='marina'&&(replay||nextDeployment(i).pp>=3)?'＋6（PP3）':'';
-   list.add(new Option(u.name+'　'+skill+' '+v+bonus+'＋'+(1+girlSupport(i,replay))+'D6',i));
+   list.add(new Option(u.name+'　'+skill+' '+label+bonus+'＋'+(1+girlSupport(i,replay))+'D6',i));
   });
   const check=button(skill+'判定',()=>{
    const i=Number(list.value),u=actor(i),r=rollEventSkill(i,skill,replay?u:null,15);
    ev.found=r.total>=15;
-   ev.report=u.name+'　'+skill+' '+r.value+(r.bonus?'＋'+r.bonus:'')+'＋'+r.dice+'D6（'+r.detail+'）＝'+r.total+' ／ 難易度15　'+skillResult(ev.found,r.doubleSuccess);
+   ev.report=u.name+'　'+skill+' '+r.label+(r.bonus&&!r.passive?'＋'+r.bonus:'')+'＋'+r.dice+'D6（'+r.detail+'）＝'+r.total+' ／ 難易度15　'+skillResult(ev.found,r.doubleSuccess);
    go('report');
   },'primary');
   check.disabled=!list.length;
@@ -1355,9 +1365,9 @@ function renderSkillScene(el,replay,event,story){
   let report='',success=false;
   if(slot!==undefined){
    const unit=replay?templates[pool[slot]]:ownedUnit(slot),skill=ev.skill||skills[0];
-   const {value,bonus,total,detail,dice,triple,doubleSuccess}=rollEventSkill(slot,skill,replay?unit:null,difficulty,story.below);
+   const {label,passive,bonus,total,detail,dice,triple,doubleSuccess}=rollEventSkill(slot,skill,replay?unit:null,difficulty,story.below);
    success=story.below?total<difficulty:total>=difficulty;
-   report=unit.name+'　'+skill+' '+(triple?'（':'')+value+(bonus?'＋'+bonus+([4,8].includes(bonus)?'（エキスパート）':'（天啓！ PP3）'):'')+' ＋ '+dice+'D6（'+detail+'）'+(triple?'）×3':'')+'＝ '+total+' ／ '+(story.below?difficulty+'未満で成功':'難易度'+difficulty)+'　'+skillResult(success,doubleSuccess);
+   report=unit.name+'　'+skill+' '+(triple?'（':'')+label+(bonus&&!passive?'＋'+bonus+([4,8].includes(bonus)?'（エキスパート）':'（天啓！ PP3）'):'')+' ＋ '+dice+'D6（'+detail+'）'+(triple?'）×3':'')+'＝ '+total+' ／ '+(story.below?difficulty+'未満で成功':'難易度'+difficulty)+'　'+skillResult(success,doubleSuccess);
   }
   ev.result={success,report,ignored:!!story.help&&!ev.helping,...story.resolve(success,pool,slot!==undefined)};
   ev.line=0;
@@ -1392,9 +1402,9 @@ function renderSkillScene(el,replay,event,story){
    const select=node('select');
    select.setAttribute('aria-label',skill+'判定を行うユニット');
    pool.forEach((i,slot)=>{
-    const unit=replay?templates[i]:ownedUnit(slot),value=eventSkillValue(unit,skill,replay);
+    const unit=replay?templates[i]:ownedUnit(slot),{value,label}=eventSkillInfo(unit,skill,replay,slot);
     const support=girlSupport(slot,replay);
-    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+value+(expertSkill(unit,skill)?(unit.type==='ushiro'?'＋8':'＋4')+'（エキスパート）':revelation(unit,skill,slot,replay)?'＋6（天啓！ PP3）':'')+'＋'+(dice+support)+'D6'+(support?'（魔性込み）':'')+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''),slot));
+    if(Number.isFinite(value))select.add(new Option((slot+1)+'. '+unit.name+'　'+skill+' '+label+(expertSkill(unit,skill)?(unit.type==='ushiro'?'＋8':'＋4')+'（エキスパート）':revelation(unit,skill,slot,replay)?'＋6（天啓！ PP3）':'')+'＋'+(dice+support)+'D6'+(support?'（魔性込み）':'')+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''),slot));
    });
    const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;
@@ -1476,7 +1486,7 @@ function wallHitStats(unit,slot,replay){
  if(!replay)prepareBattleStats({...unit,slot,side:0},stats);
  const rate=replay?unit.rage:nextDeployment(slot).rage;
  const allies=replay?[unit]:run.owned.map(i=>templates[i]);
- const value=stats.hit+grigoriBonus(unit,allies)+revolutionBonus(unit,allies)+holyNightBonus(unit,allies)+(isReactionType(unit)?enhanced(rate):0);
+ const value=stats.hit+revolutionBonus(unit,allies)+holyNightBonus(unit,allies)+(isReactionType(unit)?enhanced(rate):0);
  const dice=(stats.hitDice??stats.dice)+checkBonusDice(unit,rate)+Number(!replay&&owns('hitDie'));
  return {value,dice,lucky:!replay&&owns('luck')};
 }
@@ -1596,7 +1606,7 @@ function renderWallEvent(el,replay=false){
   let total,report,success;
   if(ev.action==='威圧'||ev.action==='技術'){
    const skill=ev.action,r=rollEventSkill(slot,skill,replay?unit:null,10);
-   ev.cat={success:r.total>=10,report:unit.name+'　'+skill+' '+(r.triple?'（':'')+r.value+'＋'+r.dice+'D6（'+r.detail+'）'+(r.triple?'）×3':'')+'＝ '+r.total+' ／ 難易度10　'+skillResult(r.total>=10,r.doubleSuccess)};
+   ev.cat={success:r.total>=10,report:unit.name+'　'+skill+' '+(r.triple?'（':'')+r.label+'＋'+r.dice+'D6（'+r.detail+'）'+(r.triple?'）×3':'')+'＝ '+r.total+' ／ 難易度10　'+skillResult(r.total>=10,r.doubleSuccess)};
    ev.line=0;
    return choose('method');
   }
@@ -1655,11 +1665,11 @@ function renderWallEvent(el,replay=false){
    const force=ev.action==='force',skill=force?'力技':ev.action==='attack'?null:ev.action,select=node('select');
    select.setAttribute('aria-label','壁を壊すユニット');
    pool.forEach((i,slot)=>{
-    const unit=replay?templates[i]:ownedUnit(slot),value=skill&&eventSkillValue(unit,skill,replay);
+    const unit=replay?templates[i]:ownedUnit(slot),{value,label}=eventSkillInfo(unit,skill,replay,slot);
     if(skill&&!Number.isFinite(value))return;
     const [n,b]=eventAttack(unit,replay,slot);
     const extra=expertSkill(unit,skill)?(unit.type==='ushiro'?'＋8':'＋4')+'（エキスパート）':unit.type==='kagami'&&(replay||nextDeployment(slot).pp>=5)?'＋12（PP5）':'';
-    const stat=skill?skill+' '+value+(force?extra:'')+(girlSupport(slot,replay)?'＋3D6（魔性込み）':'＋1D6')+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''):'攻撃 '+n+'D6'+(b?'＋'+b:'');
+    const stat=skill?skill+' '+label+(force?extra:'')+(girlSupport(slot,replay)?'＋3D6（魔性込み）':'＋1D6')+(triplesIntimidation(unit,skill,replay)?'（合計×3）':''):'攻撃 '+n+'D6'+(b?'＋'+b:'');
     select.add(new Option((slot+1)+'. '+unit.name+'　'+stat,slot));
    });
    const go=button(skill?skill+'判定':'攻撃する',()=>attempt(Number(select.value)),'primary');
