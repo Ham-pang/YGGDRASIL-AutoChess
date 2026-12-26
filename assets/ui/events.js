@@ -541,13 +541,13 @@ const tomiSkills=[
  {name:'あ～見た見た。知っておる知っておる。',skills:['観察眼','知識'],pp:5}
 ];
 function eventSkillInfo(unit,skill,replay,slot){
- const passive=unit.type==='tomi'&&tomiSkills.find(p=>p.skills.includes(skill)&&(replay||nextDeployment(slot).pp>=p.pp));
+ const passive=unit.type==='seer'&&['観察眼','察知'].includes(skill)&&(replay||nextDeployment(slot).pp>=3)?{pp:3,bonus:8}:unit.type==='tomi'&&tomiSkills.find(p=>p.skills.includes(skill)&&(replay||nextDeployment(slot).pp>=p.pp));
  const base=passive?.fixed??derive(unit).exploration?.checks[skill];
  // Events allow the entire owned roster. Replays only simulate the selected actor.
  const allies=replay?[unit]:run.owned.map(i=>templates[i]);
  const front=revolutionBonus(unit,allies),holy=holyNightBonus(unit,allies);
  const value=base+front+holy;
- const label=String(base)+(front?'＋'+front+'（革命）':'')+(holy?'＋'+holy+'（聖夜）':'')+(passive?'＋9（PP'+passive.pp+'）':'');
+ const label=String(base)+(front?'＋'+front+'（革命）':'')+(holy?'＋'+holy+'（聖夜）':'')+(passive?'＋'+(passive.bonus??9)+'（PP'+passive.pp+'）':'');
  return {value,label,passive};
 }
 function eventLuck(unit,slot,preview,lucky=false){
@@ -592,7 +592,7 @@ function rollEventSkill(slot,skill,previewUnit=null,difficulty=0,below=false){
  if(inspired&&!previewUnit)unitCondition(slot).ppMissing+=3;
  const expert=expertSkill(unit,skill);
  if(passive&&!previewUnit)unitCondition(slot).ppMissing+=passive.pp;
- const bonus=passive?9:boost?12:inspired?6:expert?(unit.type==='ushiro'?8:4):0;
+ const bonus=passive?(passive.bonus??9):boost?12:inspired?6:expert?(unit.type==='ushiro'?8:4):0;
  const luck=eventLuck(unit,slot,!!previewUnit);
  const dice=eventDice(skill,previewUnit)+girlSupport(slot,previewUnit)+(previewUnit?0:frontEventYell(slot,unit));
  const roll=()=>eventCheck(slot,dice,luck,!!previewUnit);

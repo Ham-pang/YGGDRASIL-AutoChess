@@ -23,6 +23,10 @@ function orderTarget(u){
  return orderUnits().find(v=>v.id===u.order.id&&v.side!==u.side&&(state==='setup'||v.hp>0))||null;
 }
 function orderedEnemy(u,enemies){
+ if(u.lostTargetId!=null){
+  const redirected=enemies.find(v=>v.id===u.lostTargetId&&directlyTargetable(v));
+  if(redirected)return redirected;
+ }
  const target=orderTarget(u)||guardPlan(u)?.enemy;
  // Decoys and temporary untargetability still work. Resume focus when the target returns.
  return target&&enemies.find(v=>(v.ownerId??v.id)===target.id&&directlyTargetable(v));

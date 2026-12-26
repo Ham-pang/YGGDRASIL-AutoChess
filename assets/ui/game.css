@@ -1526,3 +1526,26 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
  .guidePreview:has(.motionChoices){max-height:none}
  .guidePreview:has(.motionChoices) canvas{max-height:min(33dvh,240px)}
 }
+
+#guideBody:has(.tagIndex){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:16px;height:65vh;min-height:0}
+.tagIndex,.tagResults .unitLists{overflow:auto;scrollbar-width:thin;scrollbar-color:#5a85bb #0b1730}
+.tagResults{min-width:0;min-height:0;display:flex;flex-direction:column}
+.tagIndex section,.tagResults h3{--tag:#88caff}
+.tagIndex [data-group="1"],.tagResults [data-group="1"]{--tag:#81e6bb}
+.tagIndex [data-group="2"],.tagResults [data-group="2"]{--tag:#e3afff}
+.tagIndex h3,.tagResults h3{margin:0 0 10px;color:var(--tag);border-left:4px solid;padding-left:10px;font-size:16px}
+.tagIndex section{margin-bottom:18px}
+.tagIndex button{color:var(--tag);border:1px solid var(--tag);padding:6px 9px;font-size:14px;margin:2px 5px 5px 0;min-height:34px}
+.tagIndex button[aria-pressed=true]::before,.tagIndex button[aria-pressed=true]::after{content:none}
+.tagIndex button[aria-pressed=true]{background:var(--tag);color:#0c1832;text-shadow:none}
+.tagResults .unitGrid tbody{grid-template-columns:repeat(auto-fill,minmax(min(148px,100%),1fr))}
+#librarySlot #library{flex-wrap:wrap}
+#librarySlot #library button{min-width:0;gap:4px;padding-inline:4px}
+@media(max-width:700px){
+ #guideBody:has(.tagIndex){grid-template-columns:1fr;grid-template-rows:38% minmax(0,1fr);gap:8px}
+ #librarySlot #library button .icon{display:none}
+}
+
+.identity .tags span[data-group]{color:#88caff;border-color:currentColor;background:#112847}
+.identity .tags span[data-group="1"]{color:#81e6bb;background:#103333}
+.identity .tags span[data-group="2"]{color:#e3afff;background:#2b2044}
