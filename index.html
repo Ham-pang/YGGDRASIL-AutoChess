@@ -155,7 +155,7 @@
 <script src="assets/ui/battle-effects.js?v=6"></script>
 <script src="assets/ui/duo.js?v=counter3"></script>
 <script src="assets/ui/duo-art.js"></script>
-<script src="assets/ui/jill.js?v=guard1"></script>
+<script src="assets/ui/jill.js?v=adapt3"></script>
 <script src="assets/ui/doe.js?v=9"></script>
 <script src="assets/ui/luster.js?v=guard1"></script>
 <script src="assets/ui/terrain.js?v=boss1"></script>
@@ -1321,7 +1321,7 @@ function useDefenseRise(u){
  u.defenseRiseUses--;log(team(u)+' 防御ライズ：防御＋5（残り'+u.defenseRiseUses+'回）');return 5;
 }
 function defBuff(u){return (hasRoundBuff(u,'gorillaGuard')?4:0)+(hasRoundBuff(u,'eggArmor')?5:0)+(hasRoundBuff(u,'harden')?5:0)+(hasRoundBuff(u,'shield')?6:0)+(time<u.gatlingGuardUntil?u.gatlingGuard:0)}
-function actionHitBonus(u){return -(time+1e-8<u.winterFogUntil?sleighMistPenalty:0)+(u.chaosHit||0)+adaptation(u)+(hasRoundBuff(u,'haloAim')?6:0)+4*kagamiStage(u)+(hasRoundBuff(u,'mirrorAim')?12:0)+(time<u.prismUntil?8:0)-(time<u.aimDownUntil?8:0)+(time<u.bulletUntil?8:0)+(time<u.skateUntil?4:0)+(hasRoundBuff(u,'effect')?6:0)+(hasRoundBuff(u,'track')?10:0)+(hasRoundBuff(u,'lock')?8:0)}
+function actionHitBonus(u){return -(time+1e-8<u.winterFogUntil?sleighMistPenalty:0)+(u.chaosHit||0)+adaptationGain(u)+(hasRoundBuff(u,'haloAim')?6:0)+4*kagamiStage(u)+(hasRoundBuff(u,'mirrorAim')?12:0)+(time<u.prismUntil?8:0)-(time<u.aimDownUntil?8:0)+(time<u.bulletUntil?8:0)+(time<u.skateUntil?4:0)+(hasRoundBuff(u,'effect')?6:0)+(hasRoundBuff(u,'track')?10:0)+(hasRoundBuff(u,'lock')?8:0)}
 const resonanceChance=.5;
 const skillNames={none:'なし',strike:'物理攻撃',mental:'精神攻撃',heal:'回復',stun:'物理攻撃＋制止'};
 let roster=[],units=[],selected=null,nextId=1,state='setup',time=0,acc=0,last=0,effects=[],logs=[],rng=Math.random;
@@ -1822,7 +1822,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
  const rows=[
   [['HP',live?(u.faint?.hp??u.hp)+'/'+s.hp:carry?carry.hp+'/'+s.hp:s.hp],['PP',(unitCategory(u)==='boss')?'∞':live?u.pp+'/'+s.pp:carry?carry.pp+'/'+s.pp:s.pp],['暴走率',rate+'%'],['因子D',live?u.factorD:carry?.c.factor??initialFactor(u)]],
   [['防御',s.def-penalty+raiderGuard(u,lineup)+(live?defBuff(u):0)],['抵抗',s.res-penalty+raiderGuard(u,lineup)],['行動値',agility],['移動速度',walkSpeed.toFixed(2)]],
-  [['SS',(s.ss+checkMod+(live?adaptation(u):0))+'+'+(s.dice+bonusDice)+'D6'],['命中',(s.hit+checkMod+unity+(live?actionHitBonus(u):traitPreview))+'+'+((s.hitDice??s.dice)+bonusDice)+'D6'],['回避',(s.evade+checkMod+unity+(live?stanceEvade(u):traitPreview))+('+'+((s.evadeDice??s.dice)+bonusDice+(u.type==='courier'?2:0)+(live?featherDice(u)+(u.smokeReady?2:0):0))+'D6')]],
+  [['SS',(s.ss+checkMod)+'+'+(s.dice+bonusDice)+'D6'],['命中',(s.hit+checkMod+unity+(live?actionHitBonus(u):traitPreview))+'+'+((s.hitDice??s.dice)+bonusDice)+'D6'],['回避',(s.evade+checkMod+unity+(live?stanceEvade(u):traitPreview+adaptationEvade(u,0)))+('+'+((s.evadeDice??s.dice)+bonusDice+(u.type==='courier'?2:0)+(live?featherDice(u)+(u.smokeReady?2:0):0))+'D6')]],
   (u.type==='hayato'?[['武器攻撃',dice(u.atk)],['能力攻撃',dice(u.power)]]:u.type==='roland'?[['格闘攻撃',dice(u.atk)],['能力攻撃',dice(u.power)]]:u.type==='badassElectroRat'?[['通常攻撃',dice(u.atk)],['能力攻撃',dice(u.power)]]:[['攻撃力',dice(wish?[strongest[0],strongest[1]+wish]:strongest)+(u.servantBonus?' ＋'+u.servantBonus:'')+(u.chaosDamage?' ＋'+u.chaosDamage:'')+(live&&hasRoundBuff(u,'mirrorPower')?' ＋12':'')+(live&&time<u.failSafeUntil?' −12':'')+(live&&hasRoundBuff(u,'damage')?' ＋8':'')+(u.resolveUsed?' ＋1D6':'')+(u.fireCharge?' ＋'+u.fireCharge+'（次回）':'')]]),
   [['スペック',u.type==='chikira'?'∞':u.type==='electroRat'?'2（3）':u.spec+(live&&['meta','tact','richter'].includes(u.type)?enhanced(u.rageNow):0)],['精度',u.accuracy]]];
  if(u.type==='nikolaus'){
@@ -2591,7 +2591,7 @@ function hurt(u,n,{showHit=true,selfDamage=false,source=null,physicalAttack=fals
  if(n>0&&u.hp>0&&u.hp<=u.s.hp/2&&triggerRelic(u,'hp'))u.hp=u.s.hp;
  if(n||u.type!=='luster')popup(u,'−'+n,'#ffada5');
  return n}
-function stanceEvade(u){return adaptation(u)+(hasRoundBuff(u,'haloEvade')?6:0)+4*kagamiStage(u)+(time<u.lightDashUntil?8:0)+(time<u.expressUntil?8:0)+(time<u.skateUntil?4:0)-(time<u.slipUntil?8:0)+(hasRoundBuff(u,'dodge')?10:0)+(hasRoundBuff(u,'fraud')?6:0)+(time<u.crouchUntil?3:0)}
+function stanceEvade(u){return adaptationEvade(u)+(hasRoundBuff(u,'haloEvade')?6:0)+4*kagamiStage(u)+(time<u.lightDashUntil?8:0)+(time<u.expressUntil?8:0)+(time<u.skateUntil?4:0)-(time<u.slipUntil?8:0)+(hasRoundBuff(u,'dodge')?10:0)+(hasRoundBuff(u,'fraud')?6:0)+(time<u.crouchUntil?3:0)}
 function isReactionType(u){return isApostle(u)||['roland','sisterDiary','sister','frontMember','hakurato','marina','ia','grigori','electroRat','badassElectroRat','jiro','aiou','salt','viznar','mom','zeed','aaron','courier','clap','waku','omerta','yagi','ydf'].includes(u.type)}
 function reactionBonus(u){return isReactionType(u)?enhanced(u.rageNow):0}
 function hasCohesion(u){return ['ydf','officer','enforcer','mohawk','clap'].includes(u.type)}
@@ -2695,7 +2695,7 @@ function fixedEvade(u,attacker){
 }
 const jillBoostRates=[.8,.8,.5,.25];
 function boostChance(u){
- if(u.type==='jill')return jillBoostRates[adaptation(u)/3];
+ if(u.type==='jill')return jillBoostRates[adaptationLevel(u)];
  if(u.type==='marina')return .8;if(u.type==='ippon')return .7;if(u.type==='zeed')return .70;return ['waku','enforcer','courier'].includes(u.type)?.50:u.type==='meta'?.80:u.type==='cherry'?.30:.25}
 function usesStandardRecoveryB(u){
  return isApostle(u)||['sister','frontMember','grigori','mohawk','clap','ydf','officer','enforcer','courier','electroRat'].includes(u.type);
@@ -4468,12 +4468,12 @@ function applyEvadePenalty(u,agility){
  return hasRoundBuff(u,'doubleEvadePenalty')?F(agility/2):agility;
 }
 function noiseAgility(u){
- return applyEvadePenalty(u,u.s.agi+hamAgility(u)+5*charismaDice(u)+miracleBonus(u));
+ return applyEvadePenalty(u,u.s.agi+hamAgility(u)+adaptationGain(u)+5*charismaDice(u)+miracleBonus(u));
 }
 function railSpeed(u){
  const base=(u.s??baseStats(u,settings())).agi;
  const fatigue=mode==='rogue'&&run?.fatigue&&u.side===0&&time<roundSeconds?5:0;
- let bonus=hamAgility(u)+miracleBonus(u)+5*charismaDice(u)+(u.dawnSpeed||0)+adaptation(u)+piola(u)-fatigue+4*kagamiStage(u)+(isSensory(u)?enhanced(u.rageNow):0)+(time<u.speedUntil?u.speedBonus:0)+(time<u.leadUntil?8:0);
+ let bonus=hamAgility(u)+adaptationGain(u)+miracleBonus(u)+5*charismaDice(u)+(u.dawnSpeed||0)+piola(u)-fatigue+4*kagamiStage(u)+(isSensory(u)?enhanced(u.rageNow):0)+(time<u.speedUntil?u.speedBonus:0)+(time<u.leadUntil?8:0);
  if(mode==='rogue'&&run?.wallDetour&&u.side===0&&time<roundSeconds)bonus=Math.max(1-base,bonus-10);
  return applyEvadePenalty(u,base+bonus)-base;
 }
@@ -4914,9 +4914,9 @@ function tick(dt){const wallOrigins=iceWalls.length?units.map(u=>({u,x:u.x,y:u.y
  refreshGuardPlans();
  let order=units.filter(u=>u.hp>0).slice();for(let i=order.length-1;i>0;i--){let j=F(rng()*(i+1));[order[i],order[j]]=[order[j],order[i]];}for(let u of order){if(u.hp<=0)continue;u.heldUp=false;tickDamage(u);if(u.hp<=0)continue;
  if(u.neko){tickNeko(u);if(u.hp<=0)continue}
- if(u.type==='jill'&&adaptation(u)>adaptation(u,time-dt)){
-  popup(u,'適応 ＋'+adaptation(u),'#ffcc91');
-  log(team(u)+' 適応の極限点：命中・回避判定と行動値＋'+adaptation(u));
+ if(u.type==='jill'&&adaptationLevel(u)>adaptationLevel(u,time-dt)){
+  popup(u,'適応 Lv'+adaptationLevel(u),'#ffcc91');
+  log(team(u)+' 適応の極限点 '+adaptationStatus(u));
  }
  checkFavor(u);
  if(u.type==='kuon'){checkKuonSpirit(u);checkKuonPP(u);if(!u.hp)continue}
@@ -5211,7 +5211,7 @@ const yagiAtlas=new Image();yagiAtlas.src='assets/images/sprites/yagi.webp';
 const metaAtlas=new Image();metaAtlas.src='assets/images/sprites/meta.webp';
 const sawDisc=new Image();sawDisc.src='assets/images/objects/sawDisc.png';
 const omertaAtlas=new Image();omertaAtlas.src='assets/images/sprites/omerta.webp';
-const hamAtlas=new Image();hamAtlas.src='assets/images/sprites/ham.webp?v=nail2';
+const hamAtlas=new Image();hamAtlas.src='assets/images/sprites/ham.webp?v=nail3';
 const cherryAtlas=new Image();cherryAtlas.src='assets/images/sprites/cherry.webp';
 const flameAtlas=new Image();flameAtlas.src='assets/images/sprites/flame.webp';
 const mohawkAtlas=new Image();mohawkAtlas.src='assets/images/sprites/mohawk.webp';
@@ -5259,7 +5259,8 @@ function mohawkPose(u){
  if(u.type==='luster'&&u.weaponPose==='flurry'&&u.swingUntil>time)return 'attack';
  if(u.type==='luster'&&(u.shieldUntil>time||time-u.coverAt<.26))return 'guard';
  if(u.chargeTarget!=null&&u.stun<=0)return 'charge';
- if((u.type==='omerta'||u.type==='yagi'&&u.weaponPose==='sobat')&&u.swingUntil>time)return 'attack';
+ // 相打ちでも剛理羅拳の溜めと残像を被弾ポーズで途切れさせない。
+ if(u.swingUntil>time&&(u.type==='omerta'||u.type==='yagi'&&u.weaponPose==='sobat'||u.type==='roland'&&rolandBonus(u)))return 'attack';
  if(!['doe','aaron','mom'].includes(u.type)&&u.hitUntil>time&&!(u.type==='ham'&&u.swingUntil>time))return 'hit';
  if((hammerBearer(u)||u.type==='ippon')&&u.hammerReady&&u.cd<=.22&&u.cd>0&&!u.stun)return 'windup';
  if(u.throwUntil>time)return 'throw';
@@ -5271,12 +5272,14 @@ function mohawkPose(u){
 // Using one height per atlas keeps the nameplate steady as poses change.
 const spriteTop={kyle:94,tony:96,rain:96,nikolaus:136,snowGolem:76,hayato:96,roland:95,doe:94,sisterDiary:84,workBot:95,ushiro:92,carol:92,girl:92,sister:84,luster:109,hakurato:96,apostle:91,blackApostle:91,frontMember:91,jill:94,yagi:90,marina:100,eggra:91,chikira:92,ia:85,neko:77,pj:82,grigori:78,kuro:75,badassElectroRat:78,electroRat:78,ippon:112,aaron:89,mom:89,mohawk:68,cherry:64,ham:88,totori:76,waku:80,omerta:88,aiou:88,jiro:92,tomi:94,salt:92,zeed:87};
 const unitScale={roland:1.18,sisterDiary:.9,sister:.9,eggra:1.08,chikira:1.17,neko:.72,grigori:.8,kuro:1.15,badassElectroRat:.78,electroRat:.62,pom:.58,viznar:.46,mom:1.55,zeed:1.23,aaron:1.38,doe:1.27,cherry:1.15,ham:1.38,meta:.90};
-const kagamiColumns=[0,362,724,1086,1448],kagamiDownColumns=[0,362,724,1060,1448],kagamiRows=[0,355,714,1086];
+const kagamiColumns=[0,362,724,1086,1448],kagamiDownColumns=[0,362,714,1060,1448],kagamiRows=[0,355,714,1086];
+// 歩行・術・待機とダウンで余白が異なるため、原画の各コマで足が接地するY座標を使う。
+const kagamiFeet=[327,324,327,327,678,682,682,680,1022,1026,1024,1022];
 const kagamiAtlas=new Image();kagamiAtlas.src='assets/images/sprites/kagami.png';
 const tomiAtlas=new Image();tomiAtlas.src='assets/images/sprites/tomi.webp';
 const jiroAtlas=new Image();jiroAtlas.src='assets/images/sprites/jiro.webp';
-const [rolandArt,rolandGold,rolandReadyArt]=['roland','roland-gold','roland-ready'].map(file=>{
- const img=new Image();img.src='assets/images/sprites/'+file+'.png';return img;
+const [rolandArt,rolandGold,rolandReadyArt]=['roland.png','roland-gold.png?v=horns2','roland-ready.png'].map(file=>{
+ const img=new Image();img.src='assets/images/sprites/'+file;return img;
 });
 const hayatoArt=new Image();hayatoArt.src='assets/images/sprites/hayato.png';
 function unitAtlas(u){if(isTrio(u))return trioArt[u.type];if(winterUnit(u))return winterArt[u.type];if(u.type==='hayato')return hayatoArt;if(u.type==='roland')return rolandBonus(u)||u.weaponPose==='gold'?rolandGold:rolandArt;if(u.type==='ushiro')return ushiroArt;if(u.type==='sisterDiary')return diaryAtlas;if(u.type==='sister')return sisterAtlas;if(u.type==='luster')return lusterAtlas;if(u.type==='workBot')return workBotArt;if(u.type==='carol')return carolArt;if(u.type==='girl')return girlArt;if(u.type==='hakurato')return hakuratoArt;if(u.type==='jill')return jillAtlas;if(u.type==='marina')return marinaArt;if(isDuo(u))return duoAtlases[u.type];if(u.type==='ia')return iaAtlas;if(u.type==='neko')return nekoAtlas;if(u.type==='pj')return pjAtlas;if(u.type==='grigori')return variantAtlases[u.grigoriLook]??variantAtlases.grigori;if(memberVariants[u.type])return variantAtlases[u.memberLook]??variantAtlases[memberVariants[u.type][0]];if(u.type==='kuro')return u.transformed?kuroBeastAtlas:kuroAtlas;if(u.type==='badassElectroRat')return packAtlas;if(u.type==='electroRat')return ratAtlas;if(u.type==='ippon')return ipponArt;if(u.type==='kagami')return kagamiAtlas;if(u.type==='jiro')return jiroAtlas;if(u.type==='tomi')return tomiAtlas;return u.weapon==='nightstick'?policeRobotAtlas:u.type==='richter'?richterAtlas:u.type==='pom'?pomAtlas:u.type==='hamcel'?hamcelAtlas:u.type==='tact'?tactAtlas:u.type==='aiou'?aiouAtlas:u.type==='salt'?saltAtlas:u.type==='viznar'?viznarAtlas:u.type==='zeed'?zeedAtlas:hammerBearer(u)?aaronAtlas:u.type==='kuon'?kuonAtlas:u.type==='courier'?courierAtlas:u.type==='saki'?sakiAtlas:u.type==='doe'?doeAtlas:u.type==='enforcer'?enforcerAtlas:u.type==='officer'?officerAtlas:u.weapon==='blaster'?blasterAtlas:u.type==='ydf'?ydfAtlas:u.type==='clap'?clapAtlas:u.type==='totori'?totoriAtlas:u.type==='family'?familyAtlas:u.type==='waku'?wakuAtlas:u.type==='yagi'?yagiAtlas:u.type==='meta'?metaAtlas:u.type==='omerta'?omertaAtlas:u.type==='ham'?hamAtlas:u.type==='cherry'?cherryAtlas:u.weapon==='flamer'?flameAtlas:mohawkAtlas}
@@ -5295,6 +5298,10 @@ const reactionIndex=new Map([
 ]);
 const pomEndings=new WeakMap();
 const gridIdle=8;
+// 剛理羅拳は溜めから振り切りに直結。残像と風切りは拳のコマに含む。
+function rolandGoldPunchFrame(age){
+ return age<.16?4:age<.27?5:age<.38?6:age<.55?7:gridIdle;
+}
 function gridFrame(pose,seconds){
  const t=Math.max(0,seconds);
  if(pose==='walk'||pose==='charge')return Math.floor(t/(pose==='charge' ? .08 : .15)+1e-6)%4;
@@ -5390,6 +5397,7 @@ function gridBattleFrame(u,pose,now){
  }
  if(pose==='attack'||pose==='throw'){
   const throwing=pose==='throw',duration=throwing ? .32 : (u.type==='hayato'||isBeautyUnit(u)||u.type==='ushiro'||u.type==='roland'||u.type==='workBot') ? .55 : .38;
+  if(!throwing&&u.type==='roland'&&unitAtlas(u)===rolandGold)return rolandGoldPunchFrame(motionTime(now)-u.swingUntil+duration);
   const elapsed=t-((throwing?u.throwUntil:u.swingUntil)-duration);
   if(elapsed>=duration)return gridIdle;
   // Play the remaining frames even when the target entered range late.
@@ -5509,13 +5517,17 @@ function drawPose(c,u,pose,index){
  }
  if(u.type==='roland'){
   const frame=pose==='hit'?9:index,scale=100/362;
-  // 同じ奥の腕を構えてから伸ばす。差し替えコマも両足の中心を原点に置く。
-  if(frame===5){
-   const gold=base===rolandGold,k=scale*328/790;
-   c.drawImage(rolandReadyArt,gold?887:0,0,887,887,-(gold?416:452)*k,-829*k,887*k,887*k);
+  const row=F(frame/4),col=frame%4;
+  if(base===rolandGold){
+   c.drawImage(base,col*576,row*384,576,384,-216*scale,-352*scale,576*scale,384*scale);
    return;
   }
-  const row=F(frame/4),col=frame%4;
+  // 通常のゴリラパンチだけ、奥の腕を引いた構えに差し替える。
+  if(frame===5){
+   const k=scale*328/790;
+   c.drawImage(rolandReadyArt,0,0,887,887,-452*k,-829*k,887*k,887*k);
+   return;
+  }
   const edges=row===2?[0,350,696,1051,1448]:[0,362,726,1086,1448];
   const left=edges[col],w=edges[col+1]-left,top=[0,342,730][row],h=[342,388,356][row];
   const pivot=[166,534,897,1268,172,520,866,1230,164,519,869,1251][frame];
@@ -5563,11 +5575,10 @@ function drawPose(c,u,pose,index){
   if(row>=0){atlas=actionAtlas;index=row*4+(index-4)}
  }
  if(base===kagamiAtlas){
-  // The transparent sheet has small offsets between rows and a wider final pose.
-  const x=kagamiColumns,y=kagamiRows;
-  const row=F(index/4),col=index%4;
-  const bounds=row===2?kagamiDownColumns:x;
-  c.drawImage(atlas,bounds[col],y[row],bounds[col+1]-bounds[col],y[row+1]-y[row],-48,-86,96,96);
+  const row=F(index/4),col=index%4,scale=96/362;
+  const bounds=row===2?kagamiDownColumns:kagamiColumns;
+  const left=bounds[col],top=kagamiRows[row],w=bounds[col+1]-left,h=kagamiRows[row+1]-top;
+  c.drawImage(base,left,top,w,h,-w*scale/2,(top-kagamiFeet[index])*scale,w*scale,h*scale);
   return;
  }
  const cell=atlas.naturalWidth/columns;
@@ -5916,12 +5927,12 @@ function drawGuidePreview(now){
  if(start==null){guidePreview.stillWidth=canvas.width;guidePreview.stillHeight=canvas.height}
  c.clearRect(0,0,420,360);
  if(pose==='read')return drawDiaryPreview(c,unit,variant,local);
- if(pose==='smoke'){
+ if(unit.type==='jill'&&pose==='smoke'){
   const age=unit.previewPhase*jillSmokeDuration;
   c.save();c.translate(300-170*flipProgress(age),310);c.scale(1.82,1.82);
   drawJillSmoke(c,age);c.restore();return;
  }
- if(pose==='leap'||pose==='dive'||variant==='emerge'){
+ if(unit.type==='jill'&&(pose==='leap'||pose==='dive'||variant==='emerge')){
   const up=pose==='leap',rise=variant==='emerge';
   c.save();c.translate(up?202:274,rise?250:307);c.scale(1.92,1.92);
   if(rise)drawJillRise(c,unit.previewPhase*.65-.35);
@@ -5937,7 +5948,8 @@ function drawGuidePreview(now){
  }
  unit.hitUntil=pose==='hit'?local+.24*Math.max(0,1-local/1.15):0;
  const breath=variant==='eggFire'||variant==='eggIce';
- const scale=unit.transformed?3.8/2.05:(breath?1.41:variant==='birdRock'?1.75:isDuo(unit)?2:unit.type==='nikolaus'?2.14:unit.type==='luster'?2.5:unit.type==='ham'?2.68:2.85)/(unitScale[unit.type]||1);
+ const goldPunch=atlas===rolandGold&&pose==='attack';
+ const scale=unit.transformed?3.8/2.05:(goldPunch?2.65:breath?1.41:variant==='birdRock'?1.75:isDuo(unit)?2:unit.type==='nikolaus'?2.14:unit.type==='luster'?2.5:unit.type==='ham'?2.68:2.85)/(unitScale[unit.type]||1);
  let previewFrame;
  if(variant==='sleigh')return previewSleigh(c,unit.previewPhase);
  if(unit.type==='nikolaus'&&pose==='attack')return previewNikolaus(c,variant,unit.previewPhase);
@@ -5947,6 +5959,7 @@ function drawGuidePreview(now){
  else if(isTrio(unit)&&pose==='walk')previewFrame=trioWalkFrame(local*movementSpeed(baseStats(unit,settings()).agi,unit));
  else if(isTrio(unit)&&pose==='down')previewFrame=trioDownFrame(local*.5);
  else if(unit.type==='ham'&&pose==='walk')previewFrame=hamWalkFrame(local,variant==='bare');
+ else if(goldPunch)previewFrame=rolandGoldPunchFrame(local*.5);
  else if(unit.type==='ham'&&pose==='attack')previewFrame=hamAttackFrame(local*.5);
  else if(unit.type==='ham'&&pose==='discard')previewFrame=hamDiscardFrame(local*.5);
  else if(unit.type==='doe')return previewDoe(c,unit,variant||pose,local);
@@ -5954,7 +5967,7 @@ function drawGuidePreview(now){
  else if(variant==='superStrike')return drawLusterStrikePreview(c,unit,local);
  else if(pose==='faint')previewFrame=sisterFaintFrame(local*.45);
  else previewFrame=pose==='dig'?F(local*4/1.8):pose==='escape'?F(local*8/1.8):gridFrame(pose,(pose==='walk'||pose==='charge')?local:local*.5);
- c.save();c.translate(breath?102:202,breath?254:307);c.scale(scale,scale);drawMohawk(c,unit,pose,local,previewFrame);c.restore();
+ c.save();c.translate(goldPunch?148:breath?102:202,breath?254:307);c.scale(scale,scale);drawMohawk(c,unit,pose,local,previewFrame);c.restore();
  if(unit.type==='ia'&&pose==='attack'){
   c.save();c.translate(351,141);c.scale(1.7,1.7);
   drawKeyTurn(c,variant==='close',local/3-.055);c.restore();
