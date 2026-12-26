@@ -1564,3 +1564,8 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .identity .tags span[data-group]{color:#88caff;border-color:currentColor;background:#112847}
 .identity .tags span[data-group="1"]{color:#81e6bb;background:#103333}
 .identity .tags span[data-group="2"]{color:#e3afff;background:#2b2044}
+
+.alleyArt.handymanStation{background-image:url('../images/handyman-station.png')}
+.handymanActor{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:94%;aspect-ratio:1;background:url('../images/handyman-cast.png') left bottom/300% 100% no-repeat}
+.handymanActor[data-person="seer"]{background-position:center bottom}
+.handymanActor[data-person="hayato"]{background-position:right bottom}

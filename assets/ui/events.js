@@ -26,6 +26,8 @@ const journeyEvents = [
   canStart:()=>!run.owned.some(i=>templates[i].eventOnly&&['girl','carol','workBot'].includes(templates[i].type))},
  {id:'beauty2',after:'beauty',title:'美しくありたい②',render:renderBeauty2,canStart:()=>run.owned.includes(byKey.girl)},
  {id:'beauty3',after:'beauty2',title:'美しくありたい③',render:renderBeauty3},
+ {id:'handyman',title:'千里眼の便利屋',render:renderHandyman,
+  canStart:()=>!run.owned.some(id=>id===byKey.seer||id===byKey.hayato)},
 ];
 
 function eventPool(events,seen){
@@ -1894,6 +1896,75 @@ function renderYdfStop(el,replay=false){
   if(last&&key)title.prepend(ui.relicIcon(key));
   text.append(title,node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
   showMessage(text);
+ }
+ draw();
+}
+
+function renderHandyman(el,replay=false){
+ const ev=replay?{line:0}:run.event;
+ const intro=[
+  '人材派遣会社から人を紹介して貰った。',
+  'なんでも千里眼の持ち主で凄腕の便利屋らしい。',
+  '待ち合わせ場所はこのあたりのはずだけど…',
+  'あ、金髪で紫のヘアバンドをしてる。あの人だな。'
+ ];
+ const dialogue={
+  hayato:[
+   '「あんたが依頼人か！」',
+   '「俺を雇えるなんてついてるぜあんた！」',
+   '「俺の名前は【トオミ・ハヤト】……千里眼の名門エクシードである遠見一族」',
+   '「その遠見一族に生まれ付いたエリート千里眼、”人撃ちガトリング斎”といやぁ俺の事だぜ！」',
+   '「俺の高感度センｓ……じゃなかった、あー……千里眼があんたの道行を見通してやるぜ！」',
+   'トオミ…？何か違和感を感じたが、気のせいかな。',
+   'これからよろしく。',
+   '「おう！任せとけ！」'
+  ],
+  seer:[
+   '「オタクが依頼人か。」',
+   '「どーも。遠見家の落ちこぼれの遠見隼人だ。つってももう遠見家の本家とは無関係なんだがな。」',
+   '「俺にできるのは視界を操作する程度の事だ。”千里眼”と言えるほどのモンじゃねーぞ。」',
+   '「まぁ、それでよけりゃ、俺にできる範囲のことはやってやるよ。」',
+   '凄腕と聞いてたけど思ってたよりスレてるな…まぁ十分働いてくれるだろう。',
+   'これからよろしく。',
+   '「へいへい」'
+  ]
+ };
+ ev.contact??=(replay?Math.random():rng())<.7?'hayato':'seer';
+ const id=byKey[ev.contact],lines=intro.concat(dialogue[ev.contact]);
+ function finish(){
+  if(replay)return openEventGuide();
+  if(run?.event!==ev)return;
+  if(!ev.result){
+   ev.result={reward:templates[id].name+'が仲間になった！'};
+   if(!run.owned.includes(id))eventHire(id);
+  }
+  if(ev.invite)return saveInterlude();
+  finishInterlude();
+ }
+ // 旧版の結果画面や、満員時の入れ替え決定後から再開した場合。
+ if(ev.result||ev.line>=lines.length)return finish();
+ const scene=node('section',undefined,'alleyScene'),art=node('div',undefined,'alleyArt handymanStation');
+ const actor=node('div',undefined,'handymanActor'),panel=node('div',undefined,'alleyPanel');
+ panel.setAttribute('aria-live','polite');
+ art.append(actor,node('h1',this.title));
+ const show=mountEventPanel(scene,art,panel,ev,replay);
+ el.append(scene);
+ function draw(){
+  const last=ev.line===lines.length-1;
+  actor.hidden=ev.line<intro.length-1;
+  actor.dataset.person=ev.line<intro.length?'shadow':ev.contact;
+  const line=lines[ev.line];
+  const speaker=line.startsWith('「')?(ev.contact==='seer'?'隼人':'ハヤト'):'駅前広場';
+  const message=button('',()=>{
+   if(ev.invite||!message.isConnected)return;
+   if(last)return finish();
+   ev.line++;
+   draw();
+  },'alleyLine');
+  panel.replaceChildren();
+  message.append(node('b',speaker),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'仲間に迎える ▶'):'次へ ▼'));
+  show(message);
+  if(!replay)saveInterlude();
  }
  draw();
 }
