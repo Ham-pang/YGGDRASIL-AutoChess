@@ -333,7 +333,7 @@ function drawSuperStrike(c,e,screen=project){
  const horizon=screen===project?project(0,-.9).y:0;
  function drawCel(phase,p,size,face){
   const frame=Math.floor(8*phase),k=size*p.scale;
-  c.save();c.imageSmoothingEnabled=true;
+  c.save();
   c.globalAlpha*=Math.min(1,(1-phase)*6);
   c.transform(k*face,0,0,k,p.x,p.y);
   c.drawImage(lusterWaveAtlas,frame*256,0,256,224,-110,-212,256,224);

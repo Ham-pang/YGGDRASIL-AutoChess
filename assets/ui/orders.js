@@ -23,7 +23,7 @@ function orderTarget(u){
  return orderUnits().find(v=>v.id===u.order.id&&v.side!==u.side&&(state==='setup'||v.hp>0))||null;
 }
 function orderedEnemy(u,enemies){
- const target=orderTarget(u);
+ const target=orderTarget(u)||guardPlan(u)?.enemy;
  // Decoys and temporary untargetability still work. Resume focus when the target returns.
  return target&&enemies.find(v=>(v.ownerId??v.id)===target.id&&directlyTargetable(v));
 }
@@ -113,7 +113,7 @@ function fieldPointer({x,y}){
   if(state!=='setup'&&(u.hp<=0||u.ambush))continue;
   const p=projectUnit(u),height=u.transformed?146:(spriteTop[u.type]??75)*(unitScale[u.type]??1);
   const dx=(x-p.x)/p.scale,dy=(p.y-y)/p.scale;
-  if(Math.abs(dx)>=(u.transformed?74:30)||dy>=height||dy<=-12)continue;
+  if(Math.abs(dx)>=(u.winterCast?.kind==='sleigh'?78:u.type==='nikolaus'?44:u.transformed?74:30)||dy>=height||dy<=-12)continue;
   const score=dx*dx+(dy-height*.45)**2;
   if(score<best){best=score;hit=u}
  }
@@ -256,7 +256,7 @@ function drawOrders(c){
    const a=projectUnit(u);
    c.save();c.setLineDash([8,7]);c.lineDashOffset=-time*24;c.lineWidth=2.5;
    c.beginPath();c.moveTo(a.x,a.y);
-   if(activeFloor()&&(move||normalAttackRange(u)<=1)){
+   if(activeFloor()&&(move||meleeReach(u,normalAttackRange(u)))){
     for(const step of groundRoute(u,t)){const q=project(step.x,step.y);c.lineTo(q.x,q.y)}
    }else c.lineTo(p.x,p.y);
    c.stroke();c.restore();

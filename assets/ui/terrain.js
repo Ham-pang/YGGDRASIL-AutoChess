@@ -159,19 +159,23 @@ const plantProfile=[
  [4.3,488,456,265,384],[6.7,705,742,265,384],
  [8.2,870,844,322,460],[11.2,1114,1140,322,460]
 ];
+// Flat arenas align the back row with the artwork's floor in the 1200 x 600 view.
+const defaultBackY=175,flatFrontY=540;
 function project(x,y){
- if(activeFloor()){
+ const map=battleMaps[currentTerrain()];
+ if(map.floor){
   let i=1;
   while(i<plantProfile.length-1&&plantProfile[i][0]<x)i++;
   const a=plantProfile[i-1],b=plantProfile[i],t=(x-a[0])/(b[0]-a[0]),v=(y-.8)/3.4;
   const mix=k=>a[k]+(b[k]-a[k])*t;
   return {x:mix(1)*(1-v)+mix(2)*v,y:mix(3)*(1-v)+mix(4)*v,scale:.9+.15*Math.max(0,Math.min(1,v))};
  }
- const v=(y+.5)/6;
- return {x:600+(x-5.5)/12*(760+320*v),y:175+365*v,scale:1.3*(.75+.25*v)};
+ const v=(y+.5)/6,back=map.backY??defaultBackY;
+ return {x:600+(x-5.5)/12*(760+320*v),y:back+(flatFrontY-back)*v,scale:1.3*(.75+.25*v)};
 }
 function unproject(x,y){
- if(activeFloor()){
+ const map=battleMaps[currentTerrain()];
+ if(map.floor){
   // Invert the same trapezoids at pointer height. Only needed on pointer input.
   let lo=-1,hi=12,v;
   for(let i=0;i<32;i++){
@@ -181,7 +185,7 @@ function unproject(x,y){
   }
   return {x:(lo+hi)/2,y:.8+3.4*v};
  }
- const v=(y-175)/365;
+ const back=map.backY??defaultBackY,v=(y-back)/(flatFrontY-back);
  return {x:5.5+(x-600)/(760+320*v)*12,y:v*6-.5};
 }
 function floorRect(c,r,pad){

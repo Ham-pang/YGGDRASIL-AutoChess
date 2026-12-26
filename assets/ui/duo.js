@@ -59,8 +59,6 @@ function duoSheet(u,live,section,action){
  }
  const res=u.releaseDice;
  action('異常耐性','解除判定に失敗するたび、その能力値による解除判定に戦闘中ずっと＋2D6。'+(live&&res?'（精神＋'+(res.mind||0)+'D6、耐久＋'+(res.end||0)+'D6、筋力＋'+(res.str||0)+'D6）':''));
- section('汎用AE');
- action('カウンター','倍差回避時に追加行動。');
  if(!live)return;
  const active=[];
  for(const [key,label] of [['eggArmor','スクルト'],['birdPlumes','羽をまきちらす'],['birdGuard','だいぼうぎょ'],['tsukkomi','ツッコミ（状態異常無効）']]){
@@ -131,7 +129,7 @@ function duoPlan(u){
  return u.duoPlan=u.type==='eggra'?planEgg(u):planBird(u);
 }
 // The two bosses only assist their own living partner. Corrosion is unremovable.
-const duoDebuffTimers=['slipUntil','aimDownUntil','foreseenUntil','failSafeUntil','iaBlindUntil'];
+const duoDebuffTimers=['winterFogUntil','slipUntil','aimDownUntil','foreseenUntil','failSafeUntil','iaBlindUntil'];
 function tryTsukkomi(u){
  if(!actionReady(u))return false;
  const v=partnerOf(u);
@@ -172,8 +170,7 @@ function duoTurn(u,t,enemies,dt){
  if(move.range){
   const needsPath=move.contact&&!move.area;
   const inReach=()=>distance(u,t)<=move.range&&(!needsPath||clearFooting(u,t))&&(move.range>1||!attackWall(u,t));
-  if(!actionReady(u)||!inReach())steer(u,t,needsPath&&!clearFooting(u,t)?1:move.range,enemies,dt);
-  if(!inReach())return;
+  if(!actionReady(u)||!inReach())return steer(u,t,needsPath&&!clearFooting(u,t)?1:move.range,enemies,dt);
  }
  if(!actionReady(u))return;
  beginAction(u);
@@ -198,6 +195,13 @@ function advanceDuoCast(u){
  const cast=u.duoCast;
  if(!cast)return false;
  const move=duoMoves[cast.key],age=time-cast.at;
+ if(!cast.done&&cast.key==='eggThrow'){
+  const t=units.find(v=>v.id===cast.target&&v.hp>0);
+  if(t){
+   const hit=shotTarget(u,decoyFor(t));
+   cast.x=hit.x;cast.y=hit.y;
+  }
+ }
  if(!cast.done&&age+1e-8>=move.impact){
   cast.done=true;
   resolveDuoMove(u,cast);

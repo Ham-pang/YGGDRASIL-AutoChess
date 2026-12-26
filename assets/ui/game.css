@@ -32,7 +32,7 @@ body:not([data-screen="title"])::before{
   background:linear-gradient(#06102ada,#06102ada),url("../images/backgrounds/arena.png") center/cover;
   image-rendering:pixelated;
 }
-img{image-rendering:pixelated}
+img,#field,.guidePreview canvas{image-rendering:pixelated}
 [hidden]{display:none!important}
 ::selection{background:#ffd775;color:#171329}
 h1,h2,h3,h4,strong,b{font-weight:700;line-height:1.4}
@@ -669,7 +669,7 @@ body[data-screen=run] #journey{padding-top:clamp(12px,2vh,24px)}
 :is(#tacticOptions,#teamOptions){margin:7px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 :is(#tacticOptions,#teamOptions) button{white-space:nowrap;padding:6px 3px 9px;gap:4px;font-size:clamp(12px,1vw,15px);letter-spacing:0}
 :is(#tacticOptions,#teamOptions) .icon{width:16px;height:16px}
-#tacticOptions [data-tactic="manual"]{grid-column:1/-1}
+#teamOptions [data-tactic="auto"]{grid-column:1/-1}
 #orderSpeed{color:var(--gold);min-width:84px;text-align:center;font-weight:bold;font-variant-numeric:tabular-nums}
 [data-tactic="auto"],[data-plan="auto"]{--accent:#ffdf74;--shade:#ffbd46;--deep:#975014}
 [data-tactic="manual"],[data-plan="manual"]{--accent:#ffda62;--shade:#ffad33;--deep:#a85216}
@@ -677,6 +677,7 @@ body[data-screen=run] #journey{padding-top:clamp(12px,2vh,24px)}
 [data-tactic="spacing"],[data-plan="spacing"]{--accent:#ffa8cc;--shade:#f46fa8;--deep:#9c335e}
 [data-tactic="range"],[data-plan="range"]{--accent:#6feaff;--shade:#36bffe;--deep:#146ba5}
 [data-tactic="hold"],[data-plan="hold"]{--accent:#78f6ad;--shade:#3ed78f;--deep:#157353}
+[data-tactic="guard"],[data-plan="guard"]{--accent:#84eede;--shade:#35c9b1;--deep:#16716f}
 [data-tactic="flee"],[data-plan="flee"]{--accent:#ddafff;--shade:#c396ff;--deep:#7746b2}
 :is(#tacticOptions,#teamOptions) button[aria-pressed=true]{
  --frame:var(--accent);--lip:#ffffffbe;--edge-dark:var(--deep);--base:var(--deep);
@@ -1021,8 +1022,9 @@ body:has(dialog[open]){overflow:hidden}
 #journey[data-phase="event"]{max-width:1100px;padding:2vh 3vw}
 .alleyScene{border:3px solid #596182;outline:2px solid #080d22;box-shadow:0 14px 42px #0009;background:#10162e}
 .alleyScene{position:relative}
-.alleyScene .openEventHistory{position:absolute;right:8px;top:8px;z-index:12;min-height:32px;padding:5px 10px;font-size:clamp(12px,1.6vw,16px)}
-.alleyScene .openEventHistory:disabled{visibility:hidden}
+.alleyScene .eventTools{position:absolute;right:8px;top:8px;z-index:12;display:grid;gap:5px}
+.alleyScene .eventTools button{min-height:32px;padding:5px 10px;font-size:clamp(12px,1.6vw,16px)}
+.alleyScene .openEventHistory:disabled,.alleyScene:not(:has(.alleyLine:enabled,.memoryStill:enabled)) .skipEvent{display:none}
 dialog.eventHistory{position:fixed;inset:0;margin:auto;width:min(660px,93vw);max-height:84dvh;padding:0;color:#f4f7ff;background:#0e1630;border:3px solid #86a7cf;overflow:hidden}
 .eventHistory[open]{display:flex;flex-direction:column}
 .eventHistory::backdrop{background:#010716b8}

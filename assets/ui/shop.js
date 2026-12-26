@@ -1,8 +1,10 @@
 'use strict';
 
+function holdsFactors(unit){return unitCategory(unit)!=='generic'}
 // 戦闘中の factorD は制限しない。出撃人数は実際に戦った時点で固定する。
 function factorLimit(slot,haloSize=unitCondition(slot).haloSize??0){
  const unit=templates[run.owned[slot]];
+ if(!holdsFactors(unit))return 0;
  return 5+(hasBond(unit)?3:0)+(unit.type==='hamcel'?haloSize:0);
 }
 function bankSurplus(slot){
@@ -15,7 +17,7 @@ function awardPersonalFactor(slot,amount){
  unitCondition(slot).factor+=amount;
  return bankSurplus(slot);
 }
-function settleFactors(deployed,won){
+function settleFactors(deployed,won,sharedAwards=0){
  let overflow=0,halo=0;
  run.owned.forEach((id,slot)=>{
   if(id===byKey.hamcel){
@@ -26,16 +28,17 @@ function settleFactors(deployed,won){
   overflow+=bankSurplus(slot);
  });
  if(!won)return;
- run.clearPay={level:run.level,halo,overflow};
- run.sharedFactor+=run.level+halo;
+ run.clearPay={level:run.level,halo,overflow,sharedAwards};
+ run.sharedFactor+=run.level+halo+sharedAwards;
 }
 function clearPayText(){
- const {level,halo,overflow}=run.clearPay;
- return 'クリア報酬 ＋'+level+'Rd'+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'');
+ const {level,halo,overflow,sharedAwards}=run.clearPay;
+ return 'クリア報酬 ＋'+level+'Rd'+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'')+(sharedAwards?'　汎用 ＋'+sharedAwards+'Rd':'');
 }
 function prepareRunEconomy(){
  // 旧版の未選択報酬は、元のレリック候補を含む店に一度だけ移行する。
  run.sharedFactor??=0;
+ run.relicPurchases??=0;
  if(run.phase==='shop'&&run.clearPay?.level!==run.level)settleFactors(new Set(run.party),true);
  else run.owned.forEach((_,slot)=>bankSurplus(slot));
  if(run.phase!=='shop'||run.shop)return;
@@ -44,22 +47,22 @@ function prepareRunEconomy(){
  run.shop={stock:first.concat(sample(pool.filter(k=>!first.includes(k)),3-first.length))};
  delete run.rewardRelic;
 }
-function shopCandidates(){
+function shopCandidates(random=false){
  const generic=basics.filter(i=>!templates[i].eventOnly),unique=pcs.filter(i=>!run.owned.includes(i));
- const enemies=new Set(run.stage?enemyEntries(run.stage).map(([i])=>i):[]);
+ const enemies=new Set(!random&&run.stage?enemyEntries(run.stage).map(([i])=>i):[]);
  return {all:[generic,unique],pickup:[generic.filter(i=>enemies.has(i)),unique.filter(i=>enemies.has(i))]};
 }
-function drawShopHire(pools){
- const pickup=rng()<.5&&pools.pickup.some(list=>list.length);
+function drawShopHire(pools,random=false){
+ const pickup=!random&&rng()<.5&&pools.pickup.some(list=>list.length);
  const pool=pickup?pools.pickup:pools.all;
- const kind=rng()<(pickup ? .5 : .25)?1:0;
+ const kind=rng()<(random||pickup ? .5 : .25)?1:0;
  const list=pool[kind].length?pool[kind]:pool[1-kind];
  if(!list.length)return;
  return {i:pick(list),pickup};
 }
-function hireAtShop(){
- if(run.phase!=='shop'||run.sharedFactor<3)return;
- const drawn=drawShopHire(shopCandidates());
+function hireAtShop(random=false){
+ if(run.phase!=='shop'||run.sharedFactor<3||run.owned.length>=ownedLimit)return;
+ const drawn=drawShopHire(shopCandidates(random),random);
  if(!drawn)return;
  const {i,pickup}=drawn,type=templates[i].type;
  const looks=pickup&&(type==='grigori'||memberVariants[type])?enemyLooks(run.stage,type):[];
@@ -68,10 +71,14 @@ function hireAtShop(){
  gainUnit(i,looks.length?pick(looks):undefined);
  return {slot,pickup};
 }
+// イベントでの入手や没収とは独立して、ラン中の購入数だけで価格を決める。
+function relicPrice(){return 5+F(run.relicPurchases/2)}
 function buyRelic(key){
- if(run.phase!=='shop'||run.sharedFactor<5||!run.shop.stock.includes(key)||!availableRelics().includes(key))return false;
- run.sharedFactor-=5;
+ const price=relicPrice();
+ if(run.phase!=='shop'||run.sharedFactor<price||!run.shop.stock.includes(key)||!availableRelics().includes(key))return false;
+ run.sharedFactor-=price;
  acquireRelic(key);
+ run.relicPurchases++;
  sound.play('reward');
  return true;
 }
@@ -86,7 +93,7 @@ function treatAtShop(slot){
  return true;
 }
 function transferFactor(slot,delta){
- if(run.phase!=='shop'||!Number.isInteger(slot)||run.owned[slot]==null||![-1,1].includes(delta))return false;
+ if(run.phase!=='shop'||!Number.isInteger(slot)||run.owned[slot]==null||!holdsFactors(ownedUnit(slot))||![-1,1].includes(delta))return false;
  const c=unitCondition(slot);
  if(run.sharedFactor<delta||c.factor+delta<0||c.factor+delta>factorLimit(slot))return false;
  c.factor+=delta;
@@ -138,6 +145,66 @@ function sharedFactorDisplay(){
  return box;
 }
 
+function rosterManager(required=false){
+ const manager=node('div',undefined,'rosterManager');
+ const count=node('strong','所持 '+run.owned.length+' / '+ownedLimit);
+ const open=button('解雇',()=>chooseDismissal({required}));
+ open.disabled=run.owned.length<2;
+ manager.append(count,open);
+ return manager;
+}
+
+function dismissUnit(slot){
+ if(!Number.isInteger(slot)||run.owned[slot]==null||run.owned.length<=1)return false;
+ run.sharedFactor+=unitCondition(slot).factor;
+ removeLostSlots([slot]);
+ if(!run.party.length)run.party.push(0);
+ return true;
+}
+
+function chooseDismissal({required=false,incoming,onDecision}={}){
+ if(document.querySelector('.dismissDialog'))return;
+ const d=node('dialog',undefined,'dismissDialog');
+ d.setAttribute('aria-labelledby','dismissTitle');
+ const title=node('h2',incoming?incoming+' の加入':required?'所持上限を超えています':'仲間を解雇');
+ title.id='dismissTitle';
+ const reason=incoming?'満員です。入れ替える仲間を選ぶか、加入を断ってください。':
+  required?'あと'+(run.owned.length-ownedLimit)+'人を解雇すると続けられます。':'解雇する仲間を選んでください。';
+ const list=node('div',undefined,'dismissList'),detail=node('p','所持因子はすべて共有因子に戻ります。');
+ detail.setAttribute('aria-live','polite');
+ const actions=node('div',undefined,'dismissActions');
+ let chosen=null;
+ function finish(accept){
+  if(!d.open)return;
+  if(accept&&!dismissUnit(chosen))return;
+  d.close();d.remove();
+  if(onDecision)onDecision(accept);
+  if(accept||onDecision)showRun();
+ }
+ const cancel=button(incoming?'加入を断る':'キャンセル',()=>finish(false));
+ const confirm=button(incoming?'解雇して迎える':'解雇する',()=>finish(true));
+ confirm.disabled=true;
+ run.owned.forEach((_,slot)=>{
+  const member=runMember(slot),{hp,maxHP,pp,c}=nextDeployment(slot);
+  const row=button('',()=>{
+   chosen=slot;
+   for(const el of list.children)el.setAttribute('aria-pressed',String(el===row));
+   confirm.disabled=false;
+   detail.textContent=(slot+1)+'. '+member.name+' を解雇します。共有因子 ＋'+c.factor+'Rd';
+  });
+  const info=node('span',member.name);
+  info.append(node('small',(run.party.includes(slot)?'出撃':'控え')+'　HP '+hp+'/'+maxHP+'　PP '+pp+'　深度 '+c.depth+(holdsFactors(member)?'　'+c.factor+'Rd':'')));
+  row.setAttribute('aria-pressed','false');
+  row.append(node('small',String(slot+1)),unitFace(member),info);
+  list.append(row);
+ });
+ d.oncancel=e=>{e.preventDefault();finish(false)};
+ actions.append(cancel,confirm);
+ d.append(title,node('p',reason),list,detail,actions);
+ document.body.append(d);
+ d.showModal();
+}
+
 function renderShop(el){
  const shop=run.shop;
  const header=node('header',undefined,'shopHead'),title=node('div',undefined,'shopTitle');
@@ -146,7 +213,8 @@ function renderShop(el){
  title.append(stage,node('h1','ショップ'));
  const leave=button('店を出る',()=>{if(active())rewardDone()},'primary');
  leave.append(ui.icon('forward'));
- header.append(title,node('div',clearPayText(),'shopPay'),sharedFactorDisplay(),leave);
+ const manager=rosterManager();
+ header.append(title,node('div',clearPayText(),'shopPay'),manager,sharedFactorDisplay(),leave);
  const layout=node('div',undefined,'shopLayout');
  const counter=node('section',undefined,'shopCounter'),room=node('div',undefined,'shopRoom');
  const merchant=node('div',undefined,'shopMerchant');
@@ -161,7 +229,7 @@ function renderShop(el){
  rack.append(tabs,list);
  layout.append(counter,rack);
  el.append(header,layout);
- let page='goods';
+ let page=shop.page??'goods';
  function active(){return run?.phase==='shop'&&run.shop===shop&&layout.isConnected}
  function speak(kind,message,icon){
   const lines=shopLines[kind];
@@ -180,10 +248,10 @@ function renderShop(el){
   speak(kind,message,icon);
   refresh();
  }
- for(const [id,caption,icon] of [['goods','雇用・レリック','relic'],['care','回復・治療','heart'],['give','因子の譲渡','factor']]){
+ for(const [id,caption,icon] of [['goods','レリック','relic'],['hire','雇用','recruit'],['care','回復・治療','heart'],['give','因子の譲渡','factor']]){
   const tab=button(caption,()=>{
    if(!active()||page===id)return;
-   page=id;
+   shop.page=page=id;
    list.scrollTop=0;
    refresh();
   });
@@ -192,11 +260,14 @@ function renderShop(el){
   tabs.append(tab);
  }
  function refresh(){
+  manager.querySelector('strong').textContent='所持 '+run.owned.length+' / '+ownedLimit;
+  manager.querySelector('button').disabled=run.owned.length<2;
   for(const t of tabs.children)t.setAttribute('aria-pressed',String(t.dataset.page===page));
   const y=list.scrollTop,key=document.activeElement?.dataset.shopKey;
   list.replaceChildren();
   list.dataset.page=page;
   if(page==='goods')goods();
+  else if(page==='hire')hires();
   else services();
   list.scrollTop=y;
   if(key)list.querySelector('[data-shop-key="'+key+'"]')?.focus({preventScroll:true});
@@ -211,7 +282,7 @@ function renderShop(el){
   return b;
  }
 
- function goods(){
+ function hires(){
   const row=node('article',undefined,'shopRow shopHire');
   const pool=shopCandidates(),candidates=pool.pickup.flat();
   const info=node('div',undefined,'shopInfo');
@@ -229,21 +300,34 @@ function renderShop(el){
    faces.title='候補が片方の種別しかない場合は、その種別から抽選します。';
    info.append(faces);
   }
-  const hire=control('hire','雇う',3,pool.all.some(a=>a.length),'ランダムに1人雇う',()=>{
-   const hired=hireAtShop();
-   if(!hired)return;
-   const {slot,pickup}=hired,member=runMember(slot);
-   complete(pickup?'pickup':'hire',(isPC(run.owned[slot])?'固有':'汎用')+' ／ '+member.name+' が加入',unitFace(member));
-  });
-  row.append(ui.icon('recruit'),info,hire);
-  list.append(row);
+  const full=run.owned.length>=ownedLimit;
+  function hireButton(random){
+   return control(random?'randomHire':'hire',full?'満員':'雇う',3,!full&&pool.all.some(a=>a.length),random?'完全ランダムで1人雇う':'ランダムに1人雇う',()=>{
+    const hired=hireAtShop(random);
+    if(!hired)return;
+    const {slot,pickup}=hired,member=runMember(slot);
+    complete(pickup?'pickup':'hire',(isPC(run.owned[slot])?'固有':'汎用')+' ／ '+member.name+' が加入',unitFace(member));
+   });
+  }
+  row.append(ui.icon('recruit'),info,hireButton(false));
+  const random=node('article',undefined,'shopRow shopHire'),summary=node('div',undefined,'shopInfo');
+  summary.append(node('strong','完全ランダム雇用'),node('p','直近の敵に関係なく全候補から抽選。'+(pool.all.every(a=>a.length)?'固有50％・汎用50％。':uniqueRate(pool.all,50)+'。')));
+  random.append(ui.icon('recruit'),summary,hireButton(true));
+  list.append(row,random);
+ }
+ function goods(){
+  const price=relicPrice();
+  if(shop.stock.some(key=>!run.relics.includes(key))){
+   const remaining=2-run.relicPurchases%2;
+   list.append(node('p','累計購入 '+run.relicPurchases+'点　あと'+remaining+'点買うと次から'+(price+1)+'Rd','shopHelp'));
+  }
   for(const key of shop.stock){
    const [name,description]=relicBook[key],owned=run.relics.includes(key);
    const item=node('article',undefined,'shopRow'+(owned?' sold':''));
    const info=node('div',undefined,'shopInfo');
    info.append(node('strong',name),node('p',description));
-   const buy=control(key,owned?'売切れ':'購入',owned?0:5,!owned,name+(owned?' 売切れ':'を購入'),()=>{
-    if(buyRelic(key))complete('relic',name+' を購入',ui.relicIcon(key));
+   const buy=control(key,owned?'売切れ':'購入',owned?0:price,!owned,name+(owned?' 売切れ':'を購入'),()=>{
+    if(buyRelic(key))complete('relic',name+' を購入（'+price+'Rd）',ui.relicIcon(key));
    });
    item.append(ui.relicIcon(key),info,buy);
    list.append(item);
@@ -252,10 +336,11 @@ function renderShop(el){
  }
  function services(){
   const care=page==='care';
-  const text=care?'HPB・PPBは各1D6回復。治療はHP・PP全快、崩壊深度を1軽減。':'共有因子と個人因子を1Rdずつ移動できます。戦闘中の所持上限はありません。';
+  const text=care?'HPB・PPBは各1D6回復。治療はHP・PP全快、崩壊深度を1軽減。':'共有因子と個人因子を1Rdずつ移動できます。汎用ユニットは因子を持てません。';
   list.append(node('p',text,'shopHelp'));
   const order=[...run.party,...run.owned.map((_,i)=>i).filter(i=>!run.party.includes(i))];
   for(const slot of order){
+   if(!care&&!holdsFactors(ownedUnit(slot)))continue;
    const member=runMember(slot),{hp,maxHP,pp,maxPP,c}=nextDeployment(slot);
    const row=node('article',undefined,'shopRow shopMember'),info=node('div',undefined,'shopInfo');
    const name=node('strong',member.name);

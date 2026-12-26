@@ -176,9 +176,10 @@ function createGameAudio($) {
       if (paused) currentTrack?.audio.pause();
       else currentTrack?.play();
     },
-    play(key) {
+    play(key, {priority = false} = {}) {
       if (!unlocked || document.hidden || !volume('fx')) return;
-      if (cues.has(key)) { playEffect(key); return; }
+      // Keep timed cinematic cues audible even when normal attacks fill the voice limit.
+      if (cues.has(key) || (priority && effects.has(key))) { playEffect(key); return; }
       const now = performance.now();
       if (now - (recent.get(key) ?? -2000) < 100) return;
       if (now - windowStart > 95) { windowStart = now; voices = 0; }

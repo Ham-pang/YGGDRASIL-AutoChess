@@ -231,7 +231,6 @@ function drawJillAmbush(c,u){
  const travel=Math.min(sky?100:76,Math.max(0,space-45));
  c.save();
  c.translate(p.x,p.y);c.scale(p.scale*point.facing,p.scale);
- c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
  if(sky){
   const phase=up?age/.55:(age-.6)/.4;
   const shadow=up?1-phase:phase;

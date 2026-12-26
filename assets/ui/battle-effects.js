@@ -4,21 +4,27 @@
 // (ground level for area effects, centre of the strike for contact effects).
 const battleSprites=(()=>{
  const rows={};
- function sheet(file,specs){
+ function sheet(file,specs,pixelRows){
   const img=new Image();
-  img.src='assets/images/sprites/'+file+'.png';
-  for(const [name,top,bottom,base,cuts,centres] of specs){
-   rows[name]={img,top,bottom,base,cuts,centres};
-  }
+  img.src='assets/images/sprites/'+file;
+  for(const [name,...original] of specs)rows[name]={img,original,pixel:pixelRows?.[name]};
  }
- sheet('battle-effects',[
+ // The pixel sheet was repacked, so its frame boundaries are not a uniform scale of the original.
+ const pixelCuts=[0,32,92,165,229,280];
+ sheet('battle-effects.png?v=2',[
   ['hit',0,253,137,[0,244,479,754,1004,1254],[130,377,619,872,1122]],
   ['slash',258,485,380,[0,241,472,755,1006,1254],[130,372,614,876,1123]],
   ['fire',488,732,702,[0,235,454,745,1001,1254],[128,356,604,869,1123]],
   ['ice',735,976,943,[0,232,457,748,1004,1254],[128,357,607,875,1122]],
   ['heal',979,1254,1176,[0,234,468,742,1002,1254],[127,363,614,875,1124]]
- ]);
- sheet('skill-effects',[
+ ],{
+  hit:  [0,62,31,pixelCuts,[9,70,131,194,256]],
+  slash:[62,120,92,pixelCuts,[9,69,130,194,256]],
+  fire: [120,180,172,pixelCuts,[8,65,128,194,257]],
+  ice:  [180,243,232,pixelCuts,[8,65,127,195,257]],
+  heal: [243,296,291,pixelCuts,[8,67,129,195,256]]
+ });
+ sheet('skill-effects.png',[
   ['shot',0,223,128,[0,222,449,759,1026,1269],[110,302,507,788,1077]],
   ['poison',224,481,372,[0,221,443,759,1026,1269],[113,338,600,887,1134]],
   ['quake',482,686,643,[0,209,442,762,1032,1269],[103,334,606,889,1145]],
@@ -27,9 +33,11 @@ const battleSprites=(()=>{
  ]);
  function paint(c,name,t,x,y,size,flip=false,angle=0){
   if(t<0||t>=1)return;
-  const {img,top,bottom,base,cuts,centres}=rows[name];
+  const {img,original,pixel}=rows[name];
   if(!img.naturalWidth)return;
-  const i=Math.floor(t*5),left=cuts[i],w=cuts[i+1]-left,h=bottom-top,k=size/260;
+  const compact=pixel&&img.naturalWidth===280&&img.naturalHeight===296;
+  const [top,bottom,base,cuts,centres]=compact?pixel:original;
+  const i=Math.floor(t*5),left=cuts[i],w=cuts[i+1]-left,h=bottom-top,k=size/(compact?64:260);
   c.save();
   c.imageSmoothingEnabled=false;
   c.translate(Math.round(x),Math.round(y));
@@ -50,7 +58,8 @@ function battleFlash(u,sprite,size,duration,height=36,flip=false,delay=0){
 function strikeFlash(u,t,kind,flame,mental){
  const flip=t.x<u.x;
  if(kind==='icicle'||kind==='blizzard')battleFlash(t,'ice',100,.5,0,flip,kind==='icicle'?.13:.05);
- else if(kind==='eruption')battleFlash(t,'fire',88,.46,0,flip,doeRelease.eruption+.36*distance(u,t)/eruptionRange);
+ // The point of impact flashes as the victim leaves the ground. The fan follows John's motion.
+ else if(kind==='eruption')battleFlash(t,'fire',88,.46,0,flip);
  else if(flame)battleFlash(t,'fire',88,.46,0,flip,kind==='blaze'?.23:.06);
  else if(mental||kind==='mirror'||kind==='revenge')battleFlash(t,'mind',91,.44,40,flip);
  else if(['blaster','lightRush','lightBeam','metalBurst'].includes(kind))battleFlash(t,'charge',89,.36,36,flip,.06);
@@ -122,7 +131,7 @@ function drawShot(c,e){
  }
  const muzzle=e.muzzle||e.burst;
  const sx=a.x+((muzzle||0)*(e.robotShot?29*(unitScale.clap??1):26))*a.scale;
- const sy=a.y-(e.blaster?55:e.burst||e.robotShot?41:e.muzzle?68:36)*a.scale;
+ const sy=a.y-(e.muzzleHeight??(e.blaster?55:e.burst||e.robotShot?41:e.muzzle?68:36))*a.scale;
  const dx=b.x-sx,dy=y-sy,angle=Math.atan2(dy,dx);
  if(e.icicle||e.bolt){
   const f=Math.min(1,t*1.23),x=sx+dx*f,py=sy+dy*f;
@@ -131,10 +140,11 @@ function drawShot(c,e){
   return;
  }
  if(e.flame){
+  const phase=e.duration?1-e.ttl/e.duration:t;
   const count=Math.max(3,Math.ceil(Math.hypot(dx,dy)/29));
   for(let i=0;i<=count;i++){
-   const f=i/count;
-   paint(c,'fire',t*1.55-.55*f,sx+dx*f,sy+dy*f+16,38+38*f,i%2);
+   const f=i/count,size=38+38*f;
+   paint(c,'fire',phase*1.55-.55*f,sx+dx*f,sy+dy*f+(muzzle?size*.32:16),size,i%2);
   }
   return;
  }

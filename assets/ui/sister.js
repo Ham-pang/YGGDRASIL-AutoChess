@@ -158,6 +158,7 @@ function diaryAction(u,t,enemies){
  effects.push(u.diaryCast);
 }
 function diaryShotPoint(u,from,t){
+ t=shotTarget(u,t,from);
  const wall=attackWall(u,t,from);
  if(!wall)return {x:t.x,y:t.y};
  return {x:wall.x,y:from.y+(t.y-from.y)*(wall.x-from.x)/(t.x-from.x)};

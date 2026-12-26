@@ -31,12 +31,17 @@ function doeAction(u,t,enemies){
 // Keep the five-second execution on the battle clock. A seized unit drops out
 // immediately, but none of the on-defeat callbacks may run before the burst.
 const venomDuration=5,venomBurstAt=4.35;
+// Tie the grip, four injection strokes and burst to the same clock as the sprites.
+const venomCues=[
+ [.19,'forcePunch'],[.8,'gas'],[1,'drugGun'],[1.74,'drugGun'],[2.48,'drugGun'],[3.22,'drugGun'],
+ [3.96,'strike'],[venomBurstAt,'grenade'],[venomBurstAt+.12,'stomp']
+];
 let venomGrabs=[];
 function beginPainVenom(actor,target,score){
  const face=Math.sign(target.x-actor.x)||actor.facing||1;
  const gap=distance(actor,target);
  const dx=gap?(target.x-actor.x)/gap:face,dy=gap?(target.y-actor.y)/gap:0;
- venomGrabs.push({actor,target,face,dx,dy,start:time,hp:target.hp});
+ venomGrabs.push({actor,target,face,dx,dy,start:time,hp:target.hp,cue:0});
  actor.venomCasting=true;
  actor.intent='ペインベノム';
  actor.facing=face;
@@ -54,10 +59,11 @@ function beginPainVenom(actor,target,score){
 function advancePainVenom(){
  for(let i=venomGrabs.length-1;i>=0;i--){
   const grab=venomGrabs[i],{actor,target,start,hp,dx,dy}=grab,age=time-start;
-  if(!grab.injected&&age>=.8){grab.injected=true;sound.play('gas')}
+  while(grab.cue<venomCues.length&&age+1e-8>=venomCues[grab.cue][0]){
+   sound.play(venomCues[grab.cue++][1],{priority:true});
+  }
   if(!grab.burst&&age+1e-8>=venomBurstAt){
    grab.burst=true;
-   sound.play('grenade');
    // Follow the same floor boundaries as other knockbacks, including the plant stairs.
    groundStep(target,dx*2.3,dy*2.3);
   }
@@ -76,6 +82,38 @@ function advancePainVenom(){
  }
 }
 
+const eruptionFlightTime=.45,eruptionPush=2.5;
+function launchEruption(source,target){
+ const gap=distance(source,target);
+ const dx=gap?(target.x-source.x)/gap:source.facing||1,dy=gap?(target.y-source.y)/gap:0;
+ releaseHold(target,'イラプション');
+ target.eruptionFlight={start:time,dx,dy};
+ target.hitUntil=time+eruptionFlightTime;
+ target.kx=target.ky=0;
+ target.walkUntil=time;
+ target.flash=.18;
+ target.intent='吹き飛ばし';
+}
+function eruptionHeight(u){
+ const p=Math.min(1,(motionTime()-u.eruptionFlight.start)/eruptionFlightTime);
+ return 30*4*p*(1-p);
+}
+function advanceEruptionFlight(u,dt){
+ const {start,dx,dy}=u.eruptionFlight,age=time-start;
+ if(age<=0)return;
+ const prev=Math.max(0,(age-dt)/eruptionFlightTime),p=Math.min(1,age/eruptionFlightTime);
+ const step=eruptionPush*((1-prev)**2-(1-p)**2);
+ groundStep(u,dx*step,dy*step);
+ u.kx=u.ky=0;
+ u.flash=Math.max(0,u.flash-dt);
+ // Pause wind-ups and multi-hit actions so they cannot resolve while airborne.
+ for(const cast of [u.duoCast,u.superCast,u.winterCast])if(cast)cast.at+=dt;
+ if(u.flurryCast){u.flurryAt+=dt;u.swingUntil+=dt}
+ if(age+1e-8>=eruptionFlightTime){
+  delete u.eruptionFlight;
+  if(u.intent==='吹き飛ばし')u.intent='';
+ }
+}
 function doeEruption(u,t,enemies){
  const near=enemies.filter(v=>v.side!==u.side&&!v.ambush&&distance(u,v)<=eruptionRange);
  const fan=fanTargets(u,near,eruptionArc,t),angle=fanCenter(u,fan,t);

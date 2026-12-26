@@ -59,9 +59,28 @@ function advanceAfterRewards(){
  }else finishInterlude();
 }
 
+// Keep the choice with the event so a reload cannot bypass the roster limit.
+function eventHire(id){
+ if(gainUnit(id)<0)run.event.invite={id};
+}
+function checkEventInvitation(){
+ const ev=run.event,offer=ev?.invite;
+ if(!offer||run.phase!=='event')return;
+ chooseDismissal({incoming:offer.name||templates[offer.id].name,onDecision(accept){
+  delete ev.invite;
+  if(!accept){
+   ev.declined=true;
+   if(ev.result)ev.result.reward='加入を断った。';
+  }else if(offer.id===byKey.girl){
+   recruitGirl(offer.name);run.beautyRescued=true;
+  }else if(!offer.onFinish)gainUnit(offer.id);
+ }});
+}
+
 function saveInterlude(){
  storeRun();
  updateRunIcons();
+ checkEventInvitation();
 }
 function battleNotice(replay,text){
  return !replay&&run.level===9?'次はボス戦のため、戦闘の変更はありません。':text;
@@ -141,7 +160,20 @@ function mountEventPanel(scene,art,panel,ev,replay){
  },'openEventHistory');
  open.setAttribute('aria-haspopup','dialog');
  open.disabled=!entries.length;
- scene.append(art,panel,open);
+ // Advance the same messages as a click, including the timed memory stills.
+ // A choice, name prompt, roll or invitation always returns control to the player.
+ const skip=button('スキップ ▶▶',()=>{
+  while(scene.isConnected&&!ev.invite){
+   const next=scene.querySelector('.alleyLine:enabled,.memoryStill:enabled');
+   if(!next)break;
+   next.click();
+   if(next.isConnected)break;
+  }
+ },'skipEvent');
+ skip.title='次の選択肢まで進む。選択肢がなければイベントを終了';
+ const tools=node('div',undefined,'eventTools');
+ tools.append(open,skip);
+ scene.append(art,panel,tools);
  let initial=true;
  return message=>{
   panel.append(message);
@@ -331,7 +363,7 @@ function renderCartEvent(el,replay=false){
     const loss=Math.max(0,total-def-wish);
     const left=Math.max(1,hp-loss);
     if(!replay)unitCondition(slot).hpMissing=nextDeployment(slot).maxHP-left;
-    report=unit.name+' が受け止めた！　（'+formula+'）− 防御'+def+(wish?' − 聖夜への願い'+wish:'')+' → '+loss+'ダメージ。HP '+hp+' → '+left+(loss>=hp?'（HP1で復活）':'');
+    report=unit.name+' が受け止めた！　（'+formula+'）− 防御'+def+(wish?' − '+apostleCamps[unit.type].passive+wish:'')+' → '+loss+'ダメージ。HP '+hp+' → '+left+(loss>=hp?'（HP1で復活）':'');
    }else{
     success=total>=cartHP;
     report=unit.name+' の攻撃！　'+formula+' ＝ '+total+'ダメージ。トロッコ HP '+cartHP+' → '+Math.max(0,cartHP-total);
@@ -339,11 +371,11 @@ function renderCartEvent(el,replay=false){
    if(success&&district){
     const owned=!replay&&run.owned.includes(byKey.hamcel);
     reward=owned?'ハムセル・デュシャンはすでに仲間です。':'固有PC ハムセル・デュシャンが仲間になった！';
-    if(!replay&&!owned)gainUnit(byKey.hamcel);
+    if(!replay&&!owned)eventHire(byKey.hamcel);
    }else if(success&&factory){
     reward='次の戦闘にモヒカン（火炎放射器）が敵として1体追加される。';
    }else if(success){
-    reward=unit.name+' に因子＋3Rd';
+    reward=holdsFactors(unit)?unit.name+' に因子＋3Rd':'共有因子＋3Rd';
     if(!replay)awardPersonalFactor(slot,3);
    }
   }
@@ -496,7 +528,7 @@ function eventDice(skill,preview){
  return !preview&&['知識','閃き'].includes(skill)&&owns('socrates')?3:1;
 }
 function eventWish(unit,replay){
- return replay||unit.type!=='apostle'?0:holyNightBonus(unit,run.owned.map(i=>templates[i]));
+ return replay||!isApostle(unit)?0:holyNightBonus(unit,run.owned.map(i=>templates[i]));
 }
 function eventAttack(unit,replay,slot){
  const [dice,base]=strongestAttack(unit);
@@ -609,7 +641,7 @@ function renderWisdom(el,replay=false){
   resolve(success,pool){
    if(!success)return {reward:'報酬なし'};
    const owned=!replay&&pool.includes(byKey.kagami);
-   if(!owned&&!replay)gainUnit(byKey.kagami);
+   if(!owned&&!replay)eventHire(byKey.kagami);
    return {reward:owned?'カガミ・カスレフティスはすでに仲間です。':'カガミ・カスレフティスが仲間になった！'};
   }
  });
@@ -890,6 +922,7 @@ function renderBeauty(el,replay=false){
    }
    ev.name=name;
    if(replay)beautyGuideName=name;
+   else if(run.owned.length>=ownedLimit&&![byKey.girl,byKey.carol,byKey.workBot].some(i=>run.owned.includes(i)))ev.invite={id:byKey.girl,name};
    else{recruitGirl(name);run.beautyRescued=true}
    go('named');
   };
@@ -901,7 +934,7 @@ function renderBeauty(el,replay=false){
   const part=ev.part||'intro',pages=lines[part].slice();
   if(ev.report)pages.unshift([ev.report,'angry','判定結果']);
   const end=['skip','lost','named'].includes(part);
-  if(end)pages.push([ev.name?ev.name+'（少女）が仲間になった！':'報酬なし',ev.name?'solo smile':'empty','イベント結果']);
+  if(end)pages.push([ev.declined?'加入を断った。':ev.name?ev.name+'（少女）が仲間になった！':'報酬なし',ev.name?'solo smile':'empty','イベント結果']);
   const page=pages[ev.line];
   if(!page&&part==='talk')ev.suggestedName??=pick(['ポチ','アン','リア','やすこ','まと']);
   if(!replay)saveInterlude();
@@ -1189,6 +1222,7 @@ function renderBeauty3(el,replay=false){
  function go(part){ev.part=part;ev.line=0;draw()}
  function finish(part){
   if(replay)return openEventGuide();
+  if(ev.declined)return finishInterlude();
   if(part==='found')recruitWorkBot();
   if(part==='accept'||part==='alias'){
    const slot=recruitCarol();
@@ -1223,7 +1257,15 @@ function renderBeauty3(el,replay=false){
   if(!replay)saveInterlude();
   const part=ev.part||'intro',lines=pages[part];
   const result=part in endings&&ev.line===lines.length;
-  const page=result?[endings[part]?endings[part]+'が仲間になった！':'報酬なし',lines.at(-1)[1],'イベント結果']:
+  if(!replay&&result&&endings[part]&&!ev.declined&&run.owned.length>=ownedLimit){
+   const id=part==='found'?byKey.workBot:byKey.carol;
+   if(!run.owned.includes(id)&&!run.owned.includes(byKey.girl)){
+    ev.invite={id,name:endings[part],onFinish:true};
+    saveInterlude();
+    return;
+   }
+  }
+  const page=result?[ev.declined?'加入を断った。':endings[part]?endings[part]+'が仲間になった！':'報酬なし',lines.at(-1)[1],'イベント結果']:
    part==='report'?[ev.report,'looking','捜索結果']:lines[ev.line];
   const [text,pose,who]=page||lines.at(-1);
   const alley=part==='found'||part==='lost';
@@ -1336,7 +1378,7 @@ function renderLostCat(el,replay=false){
   resolve(success,pool,attempted){
    if(!attempted)return {skipped:true,reward:'報酬なし'};
    if(success){
-    if(!replay&&!pool.includes(byKey.hakurato))gainUnit(byKey.hakurato);
+    if(!replay&&!pool.includes(byKey.hakurato))eventHire(byKey.hakurato);
     return {reward:'固有PC ハクラトが仲間になった！'};
    }
    if(!replay&&!owns('fearsomeFace'))acquireRelic('fearsomeFace');
@@ -1745,6 +1787,14 @@ const ydfRelicLines={
  scout:'「俺の脈が速いって？　お前が抵抗してくれりゃ、もっと上がるぜ？」',
  luck:'「奇数なら押収、偶数なら俺が預かる。ほら、好きな目ぇ出してみな」',
 };
+function ydfStopIds(){
+ const ydf=i=>hasAffiliation(templates[i],'YDF');
+ const others=pcs.filter(i=>i!==byKey.aiou&&ydf(i));
+ const guards=basics.filter(ydf);
+ const ids=[byKey.aiou,...sample(others,2+F(rng()*3))];
+ while(ids.length<10)ids.push(pick(guards));
+ return ids;
+}
 function renderYdfStop(el,replay=false){
  const ev=replay?{line:0,relic:'box'}:run.event;
  const intro=[
@@ -1789,7 +1839,7 @@ function renderYdfStop(el,replay=false){
    'しかしYDFは、まるで最初からわかっていたかのようにそれを躱して見せる。',
    '「自分が何をやってるのかわかってるのか？　公務執行妨害だ」',
    '言葉と裏腹に、YDFは凶悪な笑みを浮かべている。',
-   '次のステージは全ルートで靉翁を含むYDF10体と戦闘。勝利すれば【'+name+'】は没収されない。'
+   '次のステージは全ルートでYDF10体と戦闘。うち固有は靉翁を含む3〜5体。勝利すれば【'+name+'】は没収されない。'
   ]
  };
  const scene=node('section',undefined,'alleyScene ydfStop');
@@ -1831,7 +1881,7 @@ function renderYdfStop(el,replay=false){
    const give=button('【'+name+'】を渡す',()=>resolve('handover'));
    const refuse=button('引き渡しを拒否する',()=>resolve('fight'),'ydfRefuse');
    give.append(node('small','このレリックを失う'));
-   refuse.append(node('small','靉翁を含むYDF10体と戦闘'));
+   refuse.append(node('small','YDF10体と戦闘（靉翁を含む固有3〜5体）'));
    panel.append(give,refuse);
    return;
   }
