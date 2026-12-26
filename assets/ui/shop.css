@@ -48,6 +48,7 @@ body[data-screen=run]:has(#journey[data-phase=shop])::before{
 .shopList{display:flex;flex-direction:column;gap:7px;flex:1 1 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#966582 #1f1628}
 .shopRow{display:grid;grid-template-columns:66px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 14px;background:linear-gradient(110deg,#39263e,#252039);box-shadow:inset 0 0 0 2px #62435b,inset 0 4px #815770}
 .shopList:is([data-page=goods],[data-page=hire]) .shopRow{flex:1 0 auto}
+.shopHireNotice{margin:0;padding:6px 10px;color:#ffdb95;background:#29192b;border-left:3px solid #e4a75a;font-size:14px;line-height:1.5}
 .shopList .shopHire{background:linear-gradient(115deg,#4e2935,#362032);box-shadow:inset 0 0 0 2px #996045,inset 0 4px #b7825e}
 .shopRow.sold{filter:saturate(.4);background:#221b2c}
 .shopRow.sold>.icon{opacity:.55}

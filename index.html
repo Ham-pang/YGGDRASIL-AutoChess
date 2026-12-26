@@ -1212,8 +1212,8 @@ function showRun(animateRecruit=false){
   return;
  }
  if(run.phase==='event'){
+  if(run.event.awaitingSwap)return checkEventInvitation();
   journeyEvents.find(e=>e.id===run.event.id).render(el);
-  checkEventInvitation();
   return;
  }
  const top=node('div',undefined,'stageHead');

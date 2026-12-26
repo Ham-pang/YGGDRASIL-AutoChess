@@ -61,33 +61,55 @@ function advanceAfterRewards(){
  }else finishInterlude();
 }
 
-// Keep the choice with the event so a reload cannot bypass the roster limit.
-function eventHire(id){
- if(gainUnit(id)<0)run.event.invite={id};
+// 会話中は加入候補だけを保存。所持枠の変更はイベント終了時にまとめる。
+function eventHire(id,name){
+ run.event.invite={id,name};
+}
+function joinEventUnit(ev){
+ const {id,name}=ev.invite;
+ if(id===byKey.girl){
+  const slot=recruitGirl(name);
+  if(slot>=0)run.beautyRescued=true;
+  return slot;
+ }
+ if(id===byKey.workBot)return recruitWorkBot();
+ if(id===byKey.carol){
+  const slot=recruitCarol();
+  if(slot>=0){
+   if(ev.part==='alias')unitCondition(slot).givenName=name;
+   else delete unitCondition(slot).givenName;
+  }
+  return slot;
+ }
+ return run.owned.includes(id)?run.owned.indexOf(id):gainUnit(id);
 }
 function checkEventInvitation(){
  const ev=run.event,offer=ev?.invite;
- if(!offer||run.phase!=='event')return;
+ if(!offer||!ev.awaitingSwap||run.phase!=='event')return;
  chooseDismissal({incoming:offer.name||templates[offer.id].name,onDecision(accept){
-  delete ev.invite;
-  if(!accept){
-   ev.declined=true;
-   if(ev.result)ev.result.reward='加入を断った。';
-  }else if(offer.id===byKey.girl){
-   recruitGirl(offer.name);run.beautyRescued=true;
-  }else if(!offer.onFinish)gainUnit(offer.id);
+  delete ev.awaitingSwap;
+  if(!accept)delete ev.invite;
+  finishInterlude();
  }});
 }
-
 function saveInterlude(){
  storeRun();
  updateRunIcons();
- checkEventInvitation();
 }
 function battleNotice(replay,text){
  return !replay&&run.level===9?'次はボス戦のため、戦闘の変更はありません。':text;
 }
 function finishInterlude(){
+ const ev=run.event;
+ if(ev?.invite){
+  if(joinEventUnit(ev)<0){
+   ev.awaitingSwap=true;
+   storeRun();
+   checkEventInvitation();
+   return;
+  }
+  delete ev.invite;
+ }
  const {id,result}=run.event||{};
  const ambush=id==='picking'&&result?.success===false&&!result.refused?'picking':
   id==='factoryCart'&&result?.success?'factoryCart':
@@ -165,7 +187,7 @@ function mountEventPanel(scene,art,panel,ev,replay){
  // Advance the same messages as a click, including the timed memory stills.
  // A choice, name prompt, roll or invitation always returns control to the player.
  const skip=button('スキップ ▶▶',()=>{
-  while(scene.isConnected&&!ev.invite){
+  while(scene.isConnected&&!ev.awaitingSwap){
    const next=scene.querySelector('.alleyLine:enabled,.memoryStill:enabled');
    if(!next)break;
    next.click();
@@ -180,6 +202,14 @@ function mountEventPanel(scene,art,panel,ev,replay){
  return message=>{
   panel.append(message);
   const speaker=message.querySelector('b').textContent;
+  if(!replay&&speaker==='イベント結果'&&ev.invite&&run.owned.length>=ownedLimit){
+   const {id,name}=ev.invite;
+   const replacesGirl=(id===byKey.workBot||id===byKey.carol)&&run.owned.includes(byKey.girl);
+   if(!run.owned.includes(id)&&!replacesGirl){
+    message.querySelector('span').textContent=(name||templates[id].name)+'を仲間に迎えられます。所持枠がいっぱいです。';
+    message.querySelector('small').textContent='入れ替えへ ▶';
+   }
+  }
   const line=message.querySelector('span').textContent;
   const prior=entries.at(-1);
   const resumed=initial&&prior?.speaker===speaker&&prior.line===line;
@@ -924,8 +954,7 @@ function renderBeauty(el,replay=false){
    }
    ev.name=name;
    if(replay)beautyGuideName=name;
-   else if(run.owned.length>=ownedLimit&&![byKey.girl,byKey.carol,byKey.workBot].some(i=>run.owned.includes(i)))ev.invite={id:byKey.girl,name};
-   else{recruitGirl(name);run.beautyRescued=true}
+   else eventHire(byKey.girl,name);
    go('named');
   };
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();confirm()}};
@@ -1224,13 +1253,6 @@ function renderBeauty3(el,replay=false){
  function go(part){ev.part=part;ev.line=0;draw()}
  function finish(part){
   if(replay)return openEventGuide();
-  if(ev.declined)return finishInterlude();
-  if(part==='found')recruitWorkBot();
-  if(part==='accept'||part==='alias'){
-   const slot=recruitCarol();
-   if(part==='alias')unitCondition(slot).givenName=name;
-   else delete unitCondition(slot).givenName;
-  }
   finishInterlude();
  }
  function selectActor(skill){
@@ -1259,14 +1281,7 @@ function renderBeauty3(el,replay=false){
   if(!replay)saveInterlude();
   const part=ev.part||'intro',lines=pages[part];
   const result=part in endings&&ev.line===lines.length;
-  if(!replay&&result&&endings[part]&&!ev.declined&&run.owned.length>=ownedLimit){
-   const id=part==='found'?byKey.workBot:byKey.carol;
-   if(!run.owned.includes(id)&&!run.owned.includes(byKey.girl)){
-    ev.invite={id,name:endings[part],onFinish:true};
-    saveInterlude();
-    return;
-   }
-  }
+  if(!replay&&result&&!ev.declined&&endings[part])eventHire(part==='found'?byKey.workBot:byKey.carol,endings[part]);
   const page=result?[ev.declined?'加入を断った。':endings[part]?endings[part]+'が仲間になった！':'報酬なし',lines.at(-1)[1],'イベント結果']:
    part==='report'?[ev.report,'looking','捜索結果']:lines[ev.line];
   const [text,pose,who]=page||lines.at(-1);
@@ -1938,7 +1953,6 @@ function renderHandyman(el,replay=false){
    ev.result={reward:templates[id].name+'が仲間になった！'};
    if(!run.owned.includes(id))eventHire(id);
   }
-  if(ev.invite)return saveInterlude();
   finishInterlude();
  }
  // 旧版の結果画面や、満員時の入れ替え決定後から再開した場合。
@@ -1956,7 +1970,7 @@ function renderHandyman(el,replay=false){
   const line=lines[ev.line];
   const speaker=line.startsWith('「')?(ev.contact==='seer'?'隼人':'ハヤト'):'駅前広場';
   const message=button('',()=>{
-   if(ev.invite||!message.isConnected)return;
+   if(ev.awaitingSwap||!message.isConnected)return;
    if(last)return finish();
    ev.line++;
    draw();

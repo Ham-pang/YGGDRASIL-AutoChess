@@ -61,15 +61,20 @@ function drawShopHire(pools,random=false){
  return {i:pick(list),pickup};
 }
 function hireAtShop(random=false){
- if(run.phase!=='shop'||run.sharedFactor<3||run.owned.length>=ownedLimit)return;
+ if(run.phase!=='shop'||run.sharedFactor<3||run.shop.pendingHire)return;
  const drawn=drawShopHire(shopCandidates(random),random);
  if(!drawn)return;
  const {i,pickup}=drawn,type=templates[i].type;
  const looks=pickup&&(type==='grigori'||memberVariants[type])?enemyLooks(run.stage,type):[];
+ const look=looks.length?pick(looks):undefined;
  run.sharedFactor-=3;
- const slot=run.owned.length;
- gainUnit(i,looks.length?pick(looks):undefined);
- return {slot,pickup};
+ if(run.owned.length>=ownedLimit){
+  // 支払いと抽選を確定し、再開時も同じ候補で入れ替えを待つ。
+  run.shop.pendingHire={i,pickup,look};
+  storeRun();
+  return;
+ }
+ return {slot:gainUnit(i,look),pickup};
 }
 // イベントでの入手や没収とは独立して、ラン中の購入数だけで価格を決める。
 function relicPrice(){return 5+F(run.relicPurchases/2)}
@@ -162,13 +167,13 @@ function dismissUnit(slot){
  return true;
 }
 
-function chooseDismissal({required=false,incoming,onDecision}={}){
+function chooseDismissal({required=false,incoming,onDecision,paidHire=false}={}){
  if(document.querySelector('.dismissDialog'))return;
  const d=node('dialog',undefined,'dismissDialog');
  d.setAttribute('aria-labelledby','dismissTitle');
  const title=node('h2',incoming?incoming+' の加入':required?'所持上限を超えています':'仲間を解雇');
  title.id='dismissTitle';
- const reason=incoming?'満員です。入れ替える仲間を選ぶか、加入を断ってください。':
+ const reason=paidHire?'雇用料3Rdは支払い済みです。入れ替える仲間を選んでください。加入を断っても返金されません。':incoming?'満員です。入れ替える仲間を選ぶか、加入を断ってください。':
   required?'あと'+(run.owned.length-ownedLimit)+'人を解雇すると続けられます。':'解雇する仲間を選んでください。';
  const list=node('div',undefined,'dismissList'),detail=node('p','所持因子はすべて共有因子に戻ります。');
  detail.setAttribute('aria-live','polite');
@@ -178,8 +183,8 @@ function chooseDismissal({required=false,incoming,onDecision}={}){
   if(!d.open)return;
   if(accept&&!dismissUnit(chosen))return;
   d.close();d.remove();
-  if(onDecision)onDecision(accept);
-  if(accept||onDecision)showRun();
+  if(onDecision)return onDecision(accept);
+  if(accept)showRun();
  }
  const cancel=button(incoming?'加入を断る':'キャンセル',()=>finish(false));
  const confirm=button(incoming?'解雇して迎える':'解雇する',()=>finish(true));
@@ -282,6 +287,24 @@ function renderShop(el){
   return b;
  }
 
+ function hiredMember({slot,pickup}){
+  const member=runMember(slot);
+  complete(pickup?'pickup':'hire',(isPC(run.owned[slot])?'固有':'汎用')+' ／ '+member.name+' が加入',unitFace(member));
+ }
+ function resolveHire(){
+  const offer=shop.pendingHire;
+  if(!offer)return;
+  $('sharedBalance').textContent=run.sharedFactor+'Rd';
+  chooseDismissal({incoming:templates[offer.i].name,paidHire:true,onDecision(accept){
+   delete shop.pendingHire;
+   if(accept)hiredMember({slot:gainUnit(offer.i,offer.look),pickup:offer.pickup});
+   else{
+    storeRun();
+    speak('welcome',templates[offer.i].name+' の加入を断った（雇用料3Rd消費）',ui.icon('factor'));
+    refresh();
+   }
+  }});
+ }
  function hires(){
   const row=node('article',undefined,'shopRow shopHire');
   const pool=shopCandidates(),candidates=pool.pickup.flat();
@@ -301,12 +324,12 @@ function renderShop(el){
    info.append(faces);
   }
   const full=run.owned.length>=ownedLimit;
+  if(full)list.append(node('p','満員のため雇用後に入れ替えます。加入を断っても3Rdを消費します。','shopHireNotice'));
   function hireButton(random){
-   return control(random?'randomHire':'hire',full?'満員':'雇う',3,!full&&pool.all.some(a=>a.length),random?'完全ランダムで1人雇う':'ランダムに1人雇う',()=>{
+   return control(random?'randomHire':'hire','雇う',3,pool.all.some(a=>a.length),random?'完全ランダムで1人雇う':'ランダムに1人雇う',()=>{
     const hired=hireAtShop(random);
-    if(!hired)return;
-    const {slot,pickup}=hired,member=runMember(slot);
-    complete(pickup?'pickup':'hire',(isPC(run.owned[slot])?'固有':'汎用')+' ／ '+member.name+' が加入',unitFace(member));
+    if(hired)hiredMember(hired);
+    else resolveHire();
    });
   }
   row.append(ui.icon('recruit'),info,hireButton(false));
@@ -384,4 +407,5 @@ function renderShop(el){
  }
  speak(run.sharedFactor<3&&run.owned.some((_,i)=>unitCondition(i).factor)?'short':'welcome');
  refresh();
+ resolveHire();
 }
