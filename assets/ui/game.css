@@ -1539,7 +1539,22 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .tagIndex button[aria-pressed=true]::before,.tagIndex button[aria-pressed=true]::after{content:none}
 .tagIndex button[aria-pressed=true]{background:var(--tag);color:#0c1832;text-shadow:none}
 .tagResults .unitGrid tbody{grid-template-columns:repeat(auto-fill,minmax(min(148px,100%),1fr))}
-#librarySlot #library{flex-wrap:wrap}
+#librarySlot #library{
+ display:grid;
+ grid-template-columns:repeat(6,minmax(0,1fr));
+ gap:clamp(6px,1.1vh,12px);
+ container-type:inline-size;
+}
+#librarySlot #library button{
+ grid-column:span 2;
+ min-height:clamp(34px,5.7vh,62px);
+ font-size:clamp(10px,3.6cqw,18px);
+ padding-block:5px 8px;
+}
+#librarySlot #library button:nth-child(n+4){grid-column:span 3}
+@container (max-width:450px){
+ #librarySlot #library button .icon{display:none}
+}
 #librarySlot #library button{min-width:0;gap:4px;padding-inline:4px}
 @media(max-width:700px){
  #guideBody:has(.tagIndex){grid-template-columns:1fr;grid-template-rows:38% minmax(0,1fr);gap:8px}
