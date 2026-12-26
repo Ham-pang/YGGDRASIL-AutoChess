@@ -456,6 +456,8 @@ function openPosition(side,list){
  return {x:side?11:0,y:2};
 }
 const ratEncounter='ユグドラ民は電気鼠の夢を見るか';
+const dotInterval=2.5;
+const territoryNote='放電テリトリー ／ '+dotInterval+'秒ごとに全員に感電3ダメージ（ちくでんで無効）';
 const dollEncounter='人形部隊';
 const bomberEncounter='爆弾魔';
 // Fixed lineups are the deployed units, before start-of-battle summons.
@@ -463,20 +465,21 @@ const stageLineups={
  6:{
   'YDF軍団':{officer:4,nightstick:4,blaster:1,ydf:1},
   'モヒカン軍団':{mohawk:8,flamer:6},
-  'ロボット軍団':{clap:3,nightstick:4,ippon:3}
+  'ロボット軍団':{clap:4,nightstick:4,ippon:4}
  },
  7:{
   [ratEncounter]:{badassElectroRat:1,electroRat:5},
   'YDF鎮圧部隊':{ydf:4,blaster:3},
   '炎の女神':{flamer:6,cherry:1},
+  'クリスマス同盟':{kyle:1,apostle:3},
   [bomberEncounter]:{richter:1,pom:7} // G-BoM. adds the eighth.
  },
  8:{
-  '女子会':{marina:1,saki:1,ia:1,pj:1,family:1,courier:1},
+  '女子会':{marina:1,saki:1,ia:1,pj:1,family:1,courier:1,meta:1},
   'テセウス殴り込み部隊':{ham:1,omerta:1,yagi:1,enforcer:1,totori:1,family:1},
-  '何でも屋':{meta:1,waku:1,cherry:1,jiro:1},
-  'LUNA隊':{viznar:1,salt:1,aiou:1,officer:1,nightstick:3},
-  '動物園':{viznar:1,roland:1,badassElectroRat:1,kagami:1,electroRat:1}
+  '何でも屋':{waku:1,cherry:1,hakurato:1,seer:1,hayato:1},
+  'LUNA隊':{viznar:1,salt:1,aiou:1,luster:1,taroman:1},
+  '動物園':{viznar:1,roland:1,badassElectroRat:1,kagami:1,electroRat:1,kuro:1}
  }
 };
 function lineupIds(counts){
@@ -491,11 +494,20 @@ function tuneEncounter(stage,level){
  }
  if(stage.ydfStop)return stage;
  if(stage.wallAmbush||stage.cartAmbush||stage.socrates){stage.terrain='factory';return stage}
- if(stage.name===dollEncounter)return stage;
+ if(stage.name===dollEncounter){
+  if(level===7&&!stage.extraGrigori){
+   stage.ids.push(byKey.grigori);
+   stage.extraGrigori=true;
+  }
+  return stage;
+ }
+ if(level===9&&stage.name==='固有PC部隊'&&stage.ids.length===5){
+  stage.ids.push(pick(pcs.filter(id=>!stage.ids.includes(id))));
+ }
  if(level===8&&stage.name==='アワー・ファミリー')stage.name='女子会';
  const lineup=stageLineups[level]?.[stage.name];
  if(lineup){
-  const revision=stage.name==='女子会'?180:level===8?179:177;
+  const revision=220;
   if(stage.balanceRevision!==revision){
    stage.ids=lineupIds(lineup);
    stage.balanceRevision=revision;
@@ -561,7 +573,7 @@ function encounterOptions(level){
    name=fixed[j];
    if(name===dollEncounter)ids=[byKey.pj];
   }
-  else if(level===9){name='固有PC部隊';ids=sample(pcs,5)}
+  else if(level===9){name='固有PC部隊';ids=sample(pcs,6)}
   else{
    const unique=level>=3&&mixed[j]?1:0;
    const count=unique?[0,0,0,0,2,3][level]:[0,1,2,3,5,7][level];
@@ -606,7 +618,7 @@ function addEnemyFormation(stage,level){
   const n=ranks[rank]++;
   const x=[8,9.5,11][rank]+(n>=6?(rank===2?-.7:.7):0);
   const pos=activeFloor()?positionOnDeck(1,roster,stage.shape,rank):{x,y:lanes[n%6]};
-  roster.push({...unit,name:stage.socrates?socratesName:unit.name,...pos,boss:level===10,side:1,id:nextId++});
+  roster.push({...unit,ratTerritory:stage.name===ratEncounter,name:stage.socrates?socratesName:unit.name,...pos,boss:level===10,side:1,id:nextId++});
  }
  const extra=reinforcementId(stage);
  for(let i=0;i<reinforcementCount(stage);i++){
@@ -1147,6 +1159,7 @@ function formationPanel(grid){
  grid.className='runGrid formation';
  const enemy=node('div',undefined,'enemySummary');
  enemy.append(node('strong','敵編成 '+(run.stage.ids.length+reinforcementCount(run.stage))+'体'));
+ if(run.stage.name===ratEncounter)enemy.append(node('small',territoryNote));
  if(run.stage.name===bomberEncounter)enemy.append(node('small','開幕召喚でボム計8体 ／ 赤ドラム缶×5'));
  for(const [i,n,name] of enemyEntries(run.stage)){
   const item=node('span');item.append(face(i,run.stage),node('span',name+(n>1?' ×'+n:'')));enemy.append(item);
@@ -1246,6 +1259,7 @@ function showRun(animateRecruit=false){
   const map=battleMaps[b.dataset.map];
   b.style.setProperty('--map','url("'+map.art.src+'")');
   b.append(node('small','ルート '+['A','B','C'][j]+' ／ '+deploymentNames[stage.shape]),node('h2',stage.name),node('small',map.name+(stage.name===bomberEncounter?' ／ 赤ドラム缶×5・開幕にボム＋1':map.note?' ／ '+map.note:'')));
+  if(stage.name===ratEncounter)b.append(node('small',territoryNote));
   for(const [i,n,name] of enemyEntries(stage)){const row=node('div',undefined,'enemyEntry');row.append(face(i,stage),node('span',name),node('b','×'+n));b.append(row)}
   const action=node('span','このステージに進む','cardAction');
   action.append(ui.icon('forward'));b.append(action);
@@ -1286,7 +1300,7 @@ function choice(icon,name,detail,action){
 
 const roundSeconds=5;
 const counterUsers=new Set(['yagi','aiou','tomi','jill','ia']);
-const dotInterval=2.5;
+
 const momSummonInterval=10;
 // https://wolfuls.github.io/YggRW/data/karma.html の名称のみ。SPEや同名の通常技は対象外。
 const karmaNames=new Set('昇華者 駆け出し 新鋭 初心 失敗談 伏兵 調律者 崩壊者 喪失者 突然変異 覚醒者 探索者 巨魁 修羅 寵愛 英雄 凡骨 餓狼 殺人者 武器屋 守護者 反撃者 影の者 癒し手 使役者 不幸 抗体 愚者 不死身 奉仕者 闇商人 破壊者 職人 鷹の目 幻影 無血開城 人外 希少種 怠惰 拷問師 越境者 帝王 勇猛 魔性 下心 献身 孤高 恋愛 交渉人 二枚舌 魔術師 道化師 狂人 風雲児 無頼漢 少心翼翼 芸人 泥酔 自己愛 演技派 厨二病 ダイスの女神様'.split(' '));
@@ -2951,6 +2965,18 @@ function boost(u,check){if(u.type==='taroman'||winterUnit(u)||isTrio(u)||u.type=
 function burnAfterAction(u){
  if(u.hp>0&&has(u,'過負荷')){log(team(u)+' 過負荷');hurt(u,Math.max(1,F(u.accuracy/3)),{selfDamage:true})}
 }
+function dischargeTerritory(){
+ return mode==='rogue'?run?.level===7&&run.stage?.name===ratEncounter:roster.some(v=>v.side===1&&v.ratTerritory);
+}
+function pulseTerritory(dt){
+ if(F((time+1e-8)/dotInterval)===F((time-dt+1e-8)/dotInterval)||!dischargeTerritory())return;
+ for(const u of units.filter(onBattlefield)){
+  if(isElectricRat(u)){popup(u,'ちくでん','#ffe974');continue}
+  const amount=hurt(u,3,{showHit:false,attackKind:'territory'});
+  popup(u,'感電 −'+amount,'#ffe974');
+  log(team(u)+' 放電テリトリー：感電で'+amount+'ダメージ');
+ }
+}
 function tickDamage(u){
  for(const [active,clock,source,amount,label] of [
   ['bleedTurns','bleedAt','bleedSource',3,'出血'],
@@ -4461,6 +4487,7 @@ function start(){$('outcome').hidden=true;if(![0,1].every(side=>roster.some(u=>u
  for(const u of units.filter(v=>v.type==='ushiro'))startUshiro(u);
  for(const owner of units.filter(v=>v.type==='pj'))summonDolls(owner,cfg);
  for(const leader of units.filter(v=>v.type==='badassElectroRat'))summonPack(leader,cfg);
+ if(dischargeTerritory())log(territoryNote);
  for(const u of units.filter(v=>v.type==='taroman'))startTaro(u);
  for(const owner of units.filter(v=>v.type==='carol'||v.type==='ushiro')){
   const foe=nearest(owner,units.filter(v=>v.side!==owner.side&&v.hp>0));
@@ -5013,6 +5040,7 @@ function beginAction(u){
  u.actions++;
 }
 function tick(dt){const wallOrigins=iceWalls.length?units.map(u=>({u,x:u.x,y:u.y})):[];time+=dt;
+ pulseTerritory(dt);
  wakeFainted();
  winterTick();
  tickChristmasLight();
@@ -6252,6 +6280,25 @@ function drawDischarge(c,e){
  c.lineWidth=5;c.strokeStyle='#ff9c16';c.stroke();
  c.lineWidth=2;c.strokeStyle='#ffffbb';c.stroke();
 }
+function drawTerritory(c){
+ const t=state==='setup'?0:time;
+ const pulse=t<dotInterval?0:Math.max(0,1-(t%dotInterval)/.4);
+ c.save();
+ c.beginPath();
+ for(let i=0;i<18;i++){
+  const x=(i%6)*1.83+.32*Math.sin(i*9),y=.5+F(i/6)*2+.43*Math.cos(i*4);
+  const a=project(x,y),b=project(x+1.25,y+.35*Math.sin(i*3));
+  c.moveTo(a.x,a.y);
+  for(let j=1;j<=8;j++){
+   const offset=Math.sin(43*i+17*j+F(t*9))*(j===8?0:7+6*pulse);
+   c.lineTo(a.x+(b.x-a.x)*j/8,a.y+(b.y-a.y)*j/8+offset);
+  }
+ }
+ c.globalAlpha=.38+.42*pulse;
+ c.shadowBlur=9;c.shadowColor='#22baff';c.strokeStyle='#1583ff';c.lineWidth=4;c.stroke();
+ c.shadowBlur=0;c.strokeStyle='#e2fcff';c.lineWidth=1.6;c.stroke();
+ c.restore();
+}
 function drawThunderShock(c,e){
  const a=project(e.from.x,e.from.y),b=project(e.to.x,e.to.y),f=1-e.ttl/.38;
  const lightning=e.electric==='lightning',ty=b.y-35*b.scale;
@@ -6280,6 +6327,7 @@ function drawFactoryBoundary(c){
 }
 function draw(){if($('battleMain').hidden)return;let c=ctx;prepareSurface($('field'),c,1200,600);c.clearRect(0,0,1200,600);c.fillStyle='#101c2a';c.fillRect(0,0,1200,600);const backdrop=battleMaps[currentTerrain()].art;if(backdrop.complete&&backdrop.naturalWidth)c.drawImage(backdrop,0,0,1200,600);
  c.fillStyle='rgba(4,10,20,.12)';c.fillRect(0,0,1200,600);
+ if(dischargeTerritory())drawTerritory(c);
  if(isFactory())drawFactoryBoundary(c);
  if(state==='setup'){for(let side=0;side<2;side++){groundPath(c,side);c.fillStyle=side?'rgba(255,90,151,.09)':'rgba(63,210,255,.09)';c.fill();c.strokeStyle=side?'#ef6ba780':'#61d8ff80';c.lineWidth=1;c.stroke();let p=activeFloor()?project(side?9.7:1.3,5.93):project(side?9.5:1.5,5.35);c.font='16px DotGothic16, sans-serif';c.textAlign='center';c.fillStyle=side?'#ff9dc4':'#8ee3ff';c.fillText(side?'赤チーム 配置エリア':'青チーム 配置エリア',p.x,p.y)}}
  if(state!=='setup')for(const u of units)if(u.type==='doe'&&u.hp>0)drawPainVeil(c,u,motionTime());
