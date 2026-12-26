@@ -14,7 +14,7 @@ const trioArt=Object.fromEntries(christmasTrio.map(({type})=>{
  return [type,sheet];
 }));
 function isTrio(u){return u?.type==='kyle'||u?.type==='tony'||u?.type==='rain'}
-function recoveryType(u){return u.type==='pj'||isTrio(u)}
+function recoveryType(u){return u.type==='taroman'||u.type==='pj'||isTrio(u)}
 
 // Leave room for antlers, nameplates and the other member's feet at deployment.
 function trioPosition(kyle,j){

@@ -152,6 +152,7 @@
 </dialog>
 <script src="assets/audio/player.js?v=venom1"></script>
 <script src="assets/ui/interface.js?v=orders1"></script>
+<script src="assets/ui/taroman.js"></script>
 <script src="assets/ui/events.js?v=skip1"></script>
 <script src="assets/ui/battle-effects.js?v=6"></script>
 <script src="assets/ui/duo.js?v=counter3"></script>
@@ -259,6 +260,7 @@ templates.push(nikolausTemplate,snowGolemTemplate);
 templates.push(apostleTemplate('blackApostle'));
 templates.push(...christmasTrio);
 templates.push({name:'遠見 隼人',type:'seer',category:'pc',squad:'遠見家',p:[2,1,18,10,14,1,1],atk:[3,4],power:[3,4],range:6,srange:6,skill:'none',rage:26,spec:5,accuracy:12});
+templates.push({name:'タローマン',type:'taroman',category:'pc',squad:'LUNA隊',p:[2,1,18,10,1,1,14],atk:[3,0],power:[3,0],range:6,srange:6,skill:'none',rage:30,spec:9,accuracy:5});
 function isBeautyUnit(u){return u.type==='girl'||u.type==='carol'}
 function isElectricRat(u){return u.type==='electroRat'||u.type==='badassElectroRat'}
 const genericTypes=new Set(['mohawk','clap']);
@@ -298,6 +300,7 @@ function traits(u){
  if(winterUnit(u))return {faction:'キャロルランド住人',affiliations:['ニコラウス派'],species:'ミュータント',ability:'アンノウン'};
  if(isTrio(u))return {faction:'キャロルランド住人',affiliations:[apostleCamps.apostle.tag],species:'ミュータント',ability:'ノーマル'};
  if(isApostle(u))return {faction:'キャロルランド住人',affiliations:[apostleCamps[u.type].tag],species:'ミュータント',ability:'ノーマル'};
+ if(u.type==='taroman')return {faction:'YDF',species:'人間',ability:'エスパー'};
  if(u.type==='seer')return {faction:'フリーランス',species:'人間',ability:'エスパー'};
  if(u.type==='hayato')return {faction:'フリーランス',affiliations:['遠見家？'],species:'人間',ability:'ノーマル'};
  if(u.type==='roland')return {faction:'フリーランス',species:'動物',ability:'トランサー'};
@@ -1352,6 +1355,7 @@ function explorationSkills(u,ss){
  if(isTrio(u))return {fixed:true,checks:{力技:4,威圧:2,観察眼:7,察知:7,知識:9,技術:8,隠密:10,俊敏:9,話術:10,読心:5,閃き:3,幸運:1}};
  if(u.type==='nikolaus')return {fixed:true,checks:{力技:13,威圧:13,観察眼:14,察知:12,知識:18,技術:12,隠密:9,俊敏:14,話術:11,読心:15,閃き:8,幸運:6}};
  if(u.type==='doe')return {fixed:true,checks:{力技:9,威圧:21,観察眼:5,察知:4,知識:5,技術:14,隠密:7,俊敏:3,話術:8,読心:11,閃き:3,幸運:1}};
+ if(u.type==='taroman')return {fixed:true,checks:{力技:3,威圧:2,観察眼:15,察知:6,知識:19,技術:6,隠密:2,俊敏:2,話術:10,読心:11,閃き:13,幸運:15}};
  if(u.type==='seer')return {fixed:true,checks:{力技:1,威圧:0,観察眼:11,察知:3,知識:17,技術:11,隠密:6,俊敏:0,話術:15,読心:7,閃き:3,幸運:0}};
  if(u.type==='hayato')return {fixed:true,checks:{力技:5,威圧:5,観察眼:5,察知:12,知識:3,技術:10,隠密:10,俊敏:3,話術:10,読心:5,閃き:13,幸運:19}};
  if(u.type==='roland')return {fixed:true,checks:{力技:12,威圧:8,観察眼:4,察知:2,知識:5,技術:8,隠密:5,俊敏:1,話術:7,読心:5,閃き:2,幸運:1}};
@@ -1398,6 +1402,7 @@ function baseStats(u,cfg){
  if(isTrio(u))return {hp:20,pp:25,def:3,res:3,agi:8,ss:15,hit:15,evade:15,dice:1};
  if(u.type==='nikolaus')return {hp:240,pp:Infinity,def:7,res:10,agi:20,ss:22,hit:12,evade:24,dice:1};
  if(u.type==='snowGolem')return {hp:10,pp:0,def:8,res:8,agi:10,ss:10,hit:10,evade:10,dice:1};
+ if(u.type==='taroman')return {hp:15,pp:37,def:0,res:5,agi:6,ss:21,hit:1,evade:10,dice:2};
  if(u.type==='seer')return {hp:15,pp:30,def:0,res:5,agi:7,ss:14,hit:14,evade:10,dice:1};
  if(u.type==='hayato')return {hp:35,pp:30,def:2,res:1,agi:2,ss:11,hit:19,evade:4,dice:2};
  if(u.type==='roland')return {hp:42,pp:32,def:3,res:4,agi:3,ss:8,hit:17,evade:9,dice:1};
@@ -1507,6 +1512,7 @@ $('teamPanel').addEventListener('click',e=>{
 });
 // Keep the selected button independent of the movement used for this step.
 function tacticOf(u){
+ if(u.type==='taroman')return 'auto';
  if(u.side!==0)return null;
  return Object.hasOwn(tactics,u.tactic)?u.tactic:teamTactic();
 }
@@ -1649,7 +1655,7 @@ function updateTactics(u,member=false){
  const detail=slowed?'足止め中・移動速度'+Math.round(contactMultiplier*100)+'％':'';
  $('unitTitle').dataset.contact=u?.side===1?detail:'';
  $('contactState').textContent=detail;
- $('tactics').hidden=!u||u.side!==0;
+ $('tactics').hidden=!u||u.side!==0||u.type==='taroman';
  if($('tactics').hidden)return;
  const active=tacticOf(u);
  for(const b of $('tacticOptions').children){
@@ -1740,6 +1746,7 @@ const portraits={
  nikolaus:makePortrait('ニコラウス','assets/images/portraits/nikolaus.png?v=shoulder4'),
  snowGolem:makePortrait('スノーゴーレム','assets/images/portraits/snowGolem.png'),
  workBot:makePortrait('作業ボット','assets/images/portraits/workBot.png'),
+ taroman:makePortrait('タローマン','assets/images/portraits/taroman.png'),
  seer:makePortrait('遠見 隼人','assets/images/portraits/tomiHayato.png'),
  hayato:makePortrait('トオミ・“ガトリング”・ハヤト','assets/images/portraits/hayato.png'),
  roland:makePortrait('ローランド・G・マウンテン','assets/images/portraits/roland.png'),
@@ -1965,6 +1972,17 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   section('汎用AE');
   for(const check of ['命中','回避'])addAction(check+'エール','PP3 ／ 他の味方の'+check+'判定時、80％で＋2D6（絆込み）');
   addAction('抵抗コンセLv3','PP3 ／ 精神攻撃を受ける時、抵抗＋3');
+ }else if(u.type==='taroman'){
+  addAction('芸術は、爆発だ','PP2 ／ 遠距離精神攻撃 3D6。敵味方を問わず、ステージで自分から最も遠い1体を攻撃。');
+  addAction('明日の神話','PP5 ／ 生存者5人以上で使用。全域からランダムな3地点に中範囲の円形精神攻撃。全体化で半減し、自分を含む味方にはさらに半減。');
+  section('パッシブ能力');
+  addAction('マイナスに飛び込め','PP9 ／ 戦闘開始から2R、全員にギャンブル。1～3でファンブル、4～6でクリティカル。');
+  addAction('自分のさだめに楯をつけ','作戦を受け付けず、踊りながらステージ内をランダムに移動。');
+  addAction('でたらめをやってごらん','戦闘開始時、敵味方から各1体に混乱を付与。');
+  addAction('自分の中に毒を持て','自傷ダメージではHPが1残る。');
+  section('SPE／カルマ');
+  addAction('新鋭','PP半減時、因子消費なしでPP回復B3（3D6）。残り'+(u.taroRecovery?0:1)+'回');
+  addAction('共鳴','PP5 ／ 他の味方の命中・回避判定時、30％で＋3D6。');
  }else if(u.type==='seer'){
   addAction('手ブレ無補正','PP7 ／ 遠距離精神攻撃 3D6＋4。1R、命中−8・回避−4。');
   addAction('震度６','PP8 ／ 6マス以内の攻撃目標と隼人に近い敵、計最大3体に精神攻撃 3D6＋4。1R、命中−4・混乱。敵が複数なら優先。');
@@ -2358,7 +2376,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
  else addAction('通常攻撃','消費なし。バズアックスで近接攻撃。');
  }
  if(hasCohesion(u)){section('パッシブ能力');addAction('組織の結束力','自身を除く生存中の味方'+traits(u).faction+'ユニット1体につき命中・回避＋1（最大＋5）。現在＋'+unity);}
- if(u.type!=='seer'&&u.type!=='hayato'&&u.type!=='roland'&&u.type!=='ushiro'&&u.type!=='workBot'&&!isBeautyUnit(u)&&u.type!=='luster'&&u.type!=='hakurato'&&u.type!=='kagami'&&u.type!=='jiro'&&u.type!=='tomi'&&u.type!=='richter'&&u.type!=='hamcel'&&!hammerBearer(u)&&u.type!=='totori'&&u.type!=='salt'&&u.type!=='tact'&&!isElectricRat(u)&&u.type!=='kuro'&&!isTrio(u))showBoosts();
+ if(u.type!=='taroman'&&u.type!=='seer'&&u.type!=='hayato'&&u.type!=='roland'&&u.type!=='ushiro'&&u.type!=='workBot'&&!isBeautyUnit(u)&&u.type!=='luster'&&u.type!=='hakurato'&&u.type!=='kagami'&&u.type!=='jiro'&&u.type!=='tomi'&&u.type!=='richter'&&u.type!=='hamcel'&&!hammerBearer(u)&&u.type!=='totori'&&u.type!=='salt'&&u.type!=='tact'&&!isElectricRat(u)&&u.type!=='kuro'&&!isTrio(u))showBoosts();
  if(counterUsers.has(u.type)){
   const note=u.type==='aiou'?'（熟練で実消費0） ／ 物理攻撃には可能なら追加行動の代わりに三段ロッドで反撃。相手の回避固定値を半減。':
    u.type==='yagi'?' ／ 近距離では追加行動の代わりに【足を空】で反撃。':'';
@@ -2393,7 +2411,7 @@ function renderEditor(){let u=selectedUnit(),el=$('editor');updateTactics(u);con
  const next=!live&&mode==='rogue'&&u.side===0&&Number.isInteger(u.slot)?nextDeployment(u.slot):null;
  $('quickStats').textContent='HP '+(live?u.faint?.hp??u.hp:next?.hp??s.hp)+'   PP '+((unitCategory(u)==='boss')?'∞':live?u.pp:next?.pp??s.pp);
  $('unitTitle').textContent=(u.transformed?'全陣営と敵対':u.side?'赤チーム':'青チーム')+' / '+u.name;
-if(u.type==='seer'||winterUnit(u)||isTrio(u)||u.type==='hayato'||isApostle(u)||isSister(u)||u.type==='luster'||isDuo(u)||isRevolutionary(u)||u.type==='ia'||u.type==='neko'||u.type==='pj'||u.type==='grigori'||u.type==='kuro'||isElectricRat(u)||u.type==='ippon'||u.type==='mohawk'||u.type==='cherry'||u.type==='ham'||u.type==='meta'||u.type==='omerta'||u.type==='yagi'||u.type==='totori'||u.type==='family'||u.type==='waku'||u.type==='clap'||u.type==='ydf'||u.type==='officer'||u.type==='enforcer'||u.type==='doe'||u.type==='saki'||u.type==='courier'||u.type==='kuon'||u.type==='aaron'||u.type==='zeed'||u.type==='mom'||u.type==='viznar'||u.type==='salt'||u.type==='aiou'||u.type==='tact'||['kagami','jiro','tomi','richter','pom','hamcel','hakurato','girl','carol','workBot','ushiro','roland'].includes(u.type)){showUnitSheet(u,el,s,live);const skills=el.querySelector(".skillPanel");if(skillsOpen&&skills)skills.open=true;return}
+if(u.type==='taroman'||u.type==='seer'||winterUnit(u)||isTrio(u)||u.type==='hayato'||isApostle(u)||isSister(u)||u.type==='luster'||isDuo(u)||isRevolutionary(u)||u.type==='ia'||u.type==='neko'||u.type==='pj'||u.type==='grigori'||u.type==='kuro'||isElectricRat(u)||u.type==='ippon'||u.type==='mohawk'||u.type==='cherry'||u.type==='ham'||u.type==='meta'||u.type==='omerta'||u.type==='yagi'||u.type==='totori'||u.type==='family'||u.type==='waku'||u.type==='clap'||u.type==='ydf'||u.type==='officer'||u.type==='enforcer'||u.type==='doe'||u.type==='saki'||u.type==='courier'||u.type==='kuon'||u.type==='aaron'||u.type==='zeed'||u.type==='mom'||u.type==='viznar'||u.type==='salt'||u.type==='aiou'||u.type==='tact'||['kagami','jiro','tomi','richter','pom','hamcel','hakurato','girl','carol','workBot','ushiro','roland'].includes(u.type)){showUnitSheet(u,el,s,live);const skills=el.querySelector(".skillPanel");if(skillsOpen&&skills)skills.open=true;return}
 let label=(title,input)=>{let l=document.createElement('label');l.append(document.createTextNode(title),input);return l};let input=(value,fn,min,max)=>{let i=document.createElement('input');i.type=typeof value==='string'?'text':'number';i.value=value;if(min!==undefined){i.min=min;i.max=max}i.disabled=live;i.onchange=()=>{let v=i.type==='number'?Math.max(min,Math.min(max,Number(i.value)||0)):i.value.slice(0,18);fn(v);refresh()};return i};
 el.append(label('名前',input(u.name,v=>u.name=v)));let grid=document.createElement('div');grid.className='params';['筋力','耐久','知力','精神','器用','敏捷','運'].forEach((n,i)=>grid.append(label(n,input(u.p[i],v=>u.p[i]=F(v),1,20))));el.append(grid);let total=u.p.reduce((a,b)=>a+b,0),budget=u.normal?48:47;let note=document.createElement('div');note.className='hint';note.style.color=total>budget?'#ff8c83':'';note.textContent=`配分 ${total} / ${budget}点${total>budget?'：上限超過（開始できません）':''}`;el.append(note);let check=document.createElement('input');check.type='checkbox';check.checked=u.normal;check.disabled=live;check.onchange=()=>{u.normal=check.checked;if(u.normal)u.skill='none';refresh()};el.append(label('ノーマル（48点・能力なし）',check));let stats=document.createElement('div');stats.className='stats';for(let [n,v]of [['HP',live?Math.ceil(u.hp)+'/'+s.hp:s.hp],['PP',(unitCategory(u)==='boss')?'∞':live?u.pp+'/'+s.pp:s.pp],['SS',s.ss+'+'+s.dice+'d'],['命中',s.hit],['回避',s.evade],['防御',s.def+raiderGuard(u,live?units:roster)+(live?defBuff(u):0)],['抵抗',s.res+raiderGuard(u,live?units:roster)],['行動',s.agi+(live?railSpeed(u):0)]]){let a=document.createElement('div');a.className='stat';a.innerHTML='<small>'+n+'</small>'+v;stats.append(a)}el.append(stats);
 function pair(title,arr){let row=document.createElement('div');row.className='row';row.append(label(title+' d6',input(arr[0],v=>arr[0]=F(v),1,10)),label('固定値',input(arr[1],v=>arr[1]=F(v),0,30)));el.append(row)}pair('通常攻撃',u.atk);el.append(label('通常射程（距離）',input(u.range,v=>u.range=F(v),1,10)));let sel=document.createElement('select');for(let[k,v]of Object.entries(skillNames)){let o=new Option(v,k);sel.add(o)}sel.value=u.skill;sel.disabled=live||u.normal;sel.onchange=()=>{u.skill=sel.value;refresh()};el.append(label('能力',sel));if(u.skill!=='none'){pair('能力威力',u.power);let row=document.createElement('div');row.className='row';row.append(label('消費PP',input(u.cost,v=>u.cost=F(v),1,30)),label('何行動ごと',input(u.every,v=>u.every=F(v),1,10)),label('能力射程',input(u.srange,v=>u.srange=F(v),1,10)));el.append(row)}el.append(label(live?'開始時暴走率（現在 '+u.rageNow+'%）':'開始時暴走率 %',input(u.rage,v=>u.rage=F(v),0,150)));if(live){let n=document.createElement('p');n.textContent=`与ダメージ ${u.dealt} / 回復 ${u.healed} / 行動 ${u.actions}`+(u.hp<=0?' / 戦闘不能':'');el.append(n)}}
@@ -2428,7 +2446,7 @@ function die(){return 1+F(rng()*6)}function roll(n,lucky=false,record=null){
 function damage(a){return Array.from({length:a[0]},die).reduce((x,y)=>x+y,0)+a[1]}
 function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}function directlyTargetable(v){if(v.venomPending||v.faint||v.ambush||time<v.distrustUntil)return false;return v.type!=='tomi'||!units.some(a=>a!==v&&a.side===v.side&&a.hp>0)}
 function nearest(u,list){return list.slice().sort((a,b)=>distance(u,a)-distance(u,b)||a.id-b.id)[0]}
-function popup(u,text,color,height=90,delay=0){effects.push({x:u.x,y:u.y,text,color,height,ttl:1+delay})}function canRevive(u){return isTrio(u)||['seer','hayato','roland','ushiro','sisterDiary','workBot','carol','girl','luster','hakurato','jill','marina','ia','pj','kuro','badassElectroRat','kagami','jiro','tomi','richter','hamcel','tact','aiou','salt','viznar','zeed','aaron','kuon','saki','waku','totori','yagi','meta','omerta','ham','cherry'].includes(u.type)}
+function popup(u,text,color,height=90,delay=0){effects.push({x:u.x,y:u.y,text,color,height,ttl:1+delay})}function canRevive(u){return isTrio(u)||['taroman','seer','hayato','roland','ushiro','sisterDiary','workBot','carol','girl','luster','hakurato','jill','marina','ia','pj','kuro','badassElectroRat','kagami','jiro','tomi','richter','hamcel','tact','aiou','salt','viznar','zeed','aaron','kuon','saki','waku','totori','yagi','meta','omerta','ham','cherry'].includes(u.type)}
 function kuonRecover(u,dice){
  const amount=Math.min(Math.max(0,u.s.hp-u.hp),F(damage([dice,0])/2));
  u.hp+=amount;u.healed+=amount;if(amount){battleFlash(u,'heal',94,.64,0);popup(u,'＋'+amount,'#8ff3cf')}
@@ -2549,11 +2567,12 @@ function hurt(u,n,{showHit=true,selfDamage=false,source=null,physicalAttack=fals
  if(n>0&&!selfDamage&&source!==u&&source?.side===0&&u.side===0&&owns('unagi'))n=1;
  if(n>0&&showHit&&u.type!=='doe')u.hitUntil=time+.24;
  const wasAlive=u.hp>0;
- const endure=wasAlive&&u.type==='roland'&&(selfDamage||source===u);
+ const endure=wasAlive&&(u.type==='roland'||u.type==='taroman')&&(selfDamage||source===u);
  const heldOn=endure&&n>=u.hp;
  if(heldOn)n=u.hp-1;
  u.hp=Math.max(0,u.hp-n);
- if(heldOn){
+ if(heldOn&&u.type==='taroman')popup(u,'自分の中に毒を持て','#ffdf65');
+ if(heldOn&&u.type==='roland'){
   popup(u,'剛理羅','#ffdf65');
   const gain=Math.max(0,90-u.rageNow);
   log(team(u)+' 剛理羅：HP1で耐えた'+(gain?'（暴走率＋'+gain+'％ → 90％）':''));
@@ -2803,6 +2822,11 @@ function spendPP(u,cost,multiplier=1){
  if(unitCategory(u)==='boss')return;
  if(!cost)return;
  u.pp=multiplier>1?Math.max(0,u.pp-cost):u.pp-cost;
+ if(u.type==='taroman'&&!u.taroRecovery&&u.pp<=u.s.pp/2){
+  u.taroRecovery=true;
+  const gain=Math.min(u.s.pp-u.pp,die()+die()+die());
+  u.pp+=gain;log(team(u)+' 新鋭：PP＋'+gain);
+ }
  if(u.s.pp&&u.pp<=u.s.pp/2&&triggerRelic(u,'pp'))u.pp=u.s.pp;
  const previous=Math.floor(u.ppSpent/5);u.ppSpent+=cost;
  const gained=Math.floor(u.ppSpent/5)-previous;
@@ -2887,7 +2911,7 @@ function rollBoostLevel(u,lv1Chance,lv2Chance=.5){
  if(level===3&&u.pp<9&&!creationAvailable(u,9))return u.pp>=6?2:1;
  return level;
 }
-function boost(u,check){if(winterUnit(u)||isTrio(u)||u.type==='roland'||u.type==='girl'||u.type==='workBot')return 0;if(u.type==='marina'&&check!=='回避')return 0;if(isDuo(u)||u.type==='kuro')return 0;if(u.type==='ippon'&&check!=='回避')return 0;if(['kagami','jiro','tomi','richter','pom'].includes(u.type))return 0;
+function boost(u,check){if(u.type==='taroman'||winterUnit(u)||isTrio(u)||u.type==='roland'||u.type==='girl'||u.type==='workBot')return 0;if(u.type==='marina'&&check!=='回避')return 0;if(isDuo(u)||u.type==='kuro')return 0;if(u.type==='ippon'&&check!=='回避')return 0;if(['kagami','jiro','tomi','richter','pom'].includes(u.type))return 0;
  if(['hamcel','tact','aiou','salt','viznar'].includes(u.type))return 0;
  if(['aaron','kuon'].includes(u.type))return 0;
  if(u.type==='saki')return 0;
@@ -3294,9 +3318,9 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
   return
  }const blast=kind==='rocket'||kind==='pod',revenge=kind==='revenge';
  const mirror=kind==='mirror';
- const mental=kind==='quake'||kind==='blur'||kind==='bat20'||kind==='cradle'||kind==='friendship'||kind==='mental'||kind==='drugGun';
+ const mental=kind==='myth'||kind==='artBlast'||kind==='quake'||kind==='blur'||kind==='bat20'||kind==='cradle'||kind==='friendship'||kind==='mental'||kind==='drugGun';
  const diaryHit=kind==='sisterShot'||kind==='sisterMeteor';
- const halfArea=kind==='quake'||kind==='hayatoFan'||!!duoMoves[kind]?.area||['sisterMeteor','superStrike','cradle','discharge','richterBomb','pomBlast','rocket','pod','incinerate','metalBurst','grenade','tiger','eruption','blizzard'].includes(kind);
+ const halfArea=kind==='myth'||kind==='quake'||kind==='hayatoFan'||!!duoMoves[kind]?.area||['sisterMeteor','superStrike','cradle','discharge','richterBomb','pomBlast','rocket','pod','incinerate','metalBurst','grenade','tiger','eruption','blizzard'].includes(kind);
  const contact=duoMoves[kind]?!!duoMoves[kind].contact:kind==='bokken'||kind==='doePunch'||kind==='painVenom'||kind==='chaosBlade'||kind==='flurry'||kind==='selection'||kind==='ambush'||kind==='knife'||kind==='quickAttack'||kind==='sobat'||meleeReach(u,ability?u.srange:kind==='normal'?normalAttackRange(u):u.range);
  const groundTrap=kind==='trapBomb'||kind==='tripWire';
  // Check delayed strikes and counters here as well as at action selection.
@@ -3445,7 +3469,7 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
   const raised=u.type==='hakurato';
   effects.push({flame:true,muzzle:u.facing||1,muzzleHeight:raised?58:39,duration:raised?.31:.38,
    from:{x:u.x,y:u.y},to:{x:t.x,y:t.y},ttl:.38});
- }else if(!gas&&!diaryHit&&!groundTrap&&!duoMoves[kind]&&kind!=='giftShot'&&kind!=='snowball'&&kind!=='chaosBlade'&&kind!=='flurry'&&kind!=='superStrike'&&kind!=='cradle'&&kind!=='discharge'&&kind!=='staff'&&kind!=='fatedStaff'&&kind!=='diamond'&&kind!=='lightBeam'&&kind!=='lightRush'&&kind!=='rod'&&kind!=='counterRod'&&kind!=='train'&&!blast&&!revenge&&!hammer&&u.type!=='zeed'&&kind!=='blizzard'&&kind!=='eruption'&&kind!=='doePunch'&&kind!=='painVenom'&&kind!=='nightstick'&&kind!=='baton'&&kind!=='fullbox'&&kind!=='bokken'&&kind!=='stomp'&&kind!=='richterBomb'&&kind!=='pomBlast'&&kind!=='grenade'&&kind!=='blade')effects.push({contact:true,forcePunch:kind==='forcePunch',icicle:kind==='icicle',blaster:kind==='blaster',robotShot:kind==='robotShot',burst:['kirin','tiger','smg','robotShot'].includes(kind)?(u.facing||1):0,muzzle:(kind==='drugGun'||kind==='blaster'||kind==='robotShot'||kind==='pistol'||kind==='shot'||kind==='support')?(u.facing||1):0,bolt:kind==='blaze',flame,from:{x:u.x,y:u.y},to:{x:t.x,y:t.y},color:kind==='blaster'?'#86edff':mental?'#c1a0ff':u.side?'#ff8c83':'#65c8ff',ttl:flame?.38:.22});
+ }else if(kind!=='myth'&&!gas&&!diaryHit&&!groundTrap&&!duoMoves[kind]&&kind!=='giftShot'&&kind!=='snowball'&&kind!=='chaosBlade'&&kind!=='flurry'&&kind!=='superStrike'&&kind!=='cradle'&&kind!=='discharge'&&kind!=='staff'&&kind!=='fatedStaff'&&kind!=='diamond'&&kind!=='lightBeam'&&kind!=='lightRush'&&kind!=='rod'&&kind!=='counterRod'&&kind!=='train'&&!blast&&!revenge&&!hammer&&u.type!=='zeed'&&kind!=='blizzard'&&kind!=='eruption'&&kind!=='doePunch'&&kind!=='painVenom'&&kind!=='nightstick'&&kind!=='baton'&&kind!=='fullbox'&&kind!=='bokken'&&kind!=='stomp'&&kind!=='richterBomb'&&kind!=='pomBlast'&&kind!=='grenade'&&kind!=='blade')effects.push({contact:true,forcePunch:kind==='forcePunch',icicle:kind==='icicle',blaster:kind==='blaster',robotShot:kind==='robotShot',burst:['kirin','tiger','smg','robotShot'].includes(kind)?(u.facing||1):0,muzzle:(kind==='drugGun'||kind==='blaster'||kind==='robotShot'||kind==='pistol'||kind==='shot'||kind==='support')?(u.facing||1):0,bolt:kind==='blaze',flame,from:{x:u.x,y:u.y},to:{x:t.x,y:t.y},color:kind==='blaster'?'#86edff':mental?'#c1a0ff':u.side?'#ff8c83':'#65c8ff',ttl:flame?.38:.22});
  if((!gas&&kind!=='train'&&!blast&&!revenge&&u.hp<=0&&kind!=='richterBomb'&&kind!=='pomBlast'&&kind!=='grenade'&&kind!=='blade')||t.hp<=0)return;
  const misses=()=>a<b||(a===b&&rng()<.5);
  const failedHit=!guaranteed&&!evadeCertain&&falseYell(t,u,.5,'命中');
@@ -3614,7 +3638,7 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
   log(team(u)+' 倍差命中（'+(autoHit?'自動命中':a+'／'+b)+'）：ダメージ＋'+dice+'D6');
  }
  if(smashDice){raw+=attackDamage(kind,[smashDice,0]);log(team(u)+' スマッシュクリティカル：6が'+hitRecord.sixes+'個、ダメージ＋'+smashDice+'D6')}
- if(kind==='train'&&u.side===t.side)raw=F(raw/2);
+ if((kind==='train'||kind==='myth')&&u.side===t.side)raw=F(raw/2);
  const defense=penetrates?0:(useRes?ts.res:ts.def+defBuff(t))+raiderGuard(t)+defenseCon-nekoPenalty(t);
  const damageReduction=defense+(penetrates&&fullPierce?0:enhancement(t));
  let n=Math.max(1,(!doubleHit&&halfArea?Math.floor(raw/2):raw)-damageReduction);
@@ -3680,7 +3704,7 @@ function enhanced(rate){return Number(rate>=50)+Number(rate>=60)+Number(rate>=70
 const facelessRage=2;
 // Charge once per actual check, including a reroll, never per die or stat preview.
 function rollCheck(u,n,lucky=false,record=null){
- const luck=luckTier(u,lucky);
+ const luck=hasRoundBuff(u,'gamble')?2:luckTier(u,lucky);
  const trial=record??{};
  let result=roll(n,luck,trial);
  while(trial.fumble&&equipped(u,'halo')&&(u.haloUses??0)<2){
@@ -4023,6 +4047,13 @@ function allyYell(target,check='回避',checks={}){
  let bonus=trioYell(target,check);
  for(const supporter of units){
   if(supporter===target||supporter.side!==target.side||supporter.hp<=0||supporter.holdLink)continue;
+  if(supporter.type==='taroman'){
+   if(activationReady(supporter,5,.3)){
+    spendPP(supporter,5);bonus+=3;
+    log(team(supporter)+' 共鳴 → '+target.name+' '+check+'＋3D6');
+   }
+   continue;
+  }
   if(frontYellChance(supporter)){bonus+=frontYell(supporter,target,check);continue}
   if(supporter.type!=='workBot'&&!isBeautyUnit(supporter)&&supporter.type!=='tomi'&&supporter.type!=='zeed'&&!(supporter.type==='saki'&&check==='回避'))continue;
   const cost=supporter.type==='saki'?2:3;
@@ -4430,6 +4461,7 @@ function start(){$('outcome').hidden=true;if(![0,1].every(side=>roster.some(u=>u
  for(const u of units.filter(v=>v.type==='ushiro'))startUshiro(u);
  for(const owner of units.filter(v=>v.type==='pj'))summonDolls(owner,cfg);
  for(const leader of units.filter(v=>v.type==='badassElectroRat'))summonPack(leader,cfg);
+ for(const u of units.filter(v=>v.type==='taroman'))startTaro(u);
  for(const owner of units.filter(v=>v.type==='carol'||v.type==='ushiro')){
   const foe=nearest(owner,units.filter(v=>v.side!==owner.side&&v.hp>0));
   const traps=[['tripWire',6.4]];
@@ -5070,6 +5102,15 @@ function tick(dt){const wallOrigins=iceWalls.length?units.map(u=>({u,x:u.x,y:u.y
   burnAfterAction(u);continue
  }
  if(time<u.iaEscape?.healUntil)continue;
+ if(u.type==='taroman'){
+  if(!actionReady(u))wanderTaro(u,dt);
+  else{
+   beginAction(u);
+   if(!loseMainAction(u)){tryRecoveryB(u);taroAttack(u)}
+   burnAfterAction(u);
+  }
+  continue;
+ }
  if(followMoveOrder(u,dt))continue;
  if(pursueBox(u,dt))continue;
  if(isDuo(u)&&tryTsukkomi(u))continue;
@@ -5356,7 +5397,7 @@ function mohawkPose(u){
 }
 // Top of the tallest standing or action frame, measured above the feet in a 96px sprite.
 // Using one height per atlas keeps the nameplate steady as poses change.
-const spriteTop={seer:95,kyle:94,tony:96,rain:96,nikolaus:136,snowGolem:76,hayato:96,roland:95,doe:94,sisterDiary:84,workBot:95,ushiro:92,carol:92,girl:92,sister:84,luster:109,hakurato:96,apostle:91,blackApostle:91,frontMember:91,jill:94,yagi:90,marina:100,eggra:91,chikira:92,ia:85,neko:77,pj:82,grigori:78,kuro:75,badassElectroRat:78,electroRat:78,ippon:112,aaron:89,mom:89,mohawk:68,cherry:64,ham:88,totori:76,waku:80,omerta:88,aiou:88,jiro:92,tomi:94,salt:92,zeed:87};
+const spriteTop={taroman:96,seer:95,kyle:94,tony:96,rain:96,nikolaus:136,snowGolem:76,hayato:96,roland:95,doe:94,sisterDiary:84,workBot:95,ushiro:92,carol:92,girl:92,sister:84,luster:109,hakurato:96,apostle:91,blackApostle:91,frontMember:91,jill:94,yagi:90,marina:100,eggra:91,chikira:92,ia:85,neko:77,pj:82,grigori:78,kuro:75,badassElectroRat:78,electroRat:78,ippon:112,aaron:89,mom:89,mohawk:68,cherry:64,ham:88,totori:76,waku:80,omerta:88,aiou:88,jiro:92,tomi:94,salt:92,zeed:87};
 const unitScale={roland:1.18,sisterDiary:.9,sister:.9,eggra:1.08,chikira:1.17,neko:.72,grigori:.8,kuro:1.15,badassElectroRat:.78,electroRat:.62,pom:.58,viznar:.46,mom:1.55,zeed:1.23,aaron:1.38,doe:1.27,cherry:1.15,ham:1.38,meta:.90};
 const kagamiColumns=[0,362,724,1086,1448],kagamiDownColumns=[0,362,714,1060,1448],kagamiRows=[0,355,714,1086];
 // 歩行・術・待機とダウンで余白が異なるため、原画の各コマで足が接地するY座標を使う。
@@ -5371,7 +5412,7 @@ const hayatoArt=new Image();hayatoArt.src='assets/images/sprites/hayato.png';
 const seerDownArt=new Image();seerDownArt.src='assets/images/sprites/tomiHayatoDown.png';
 function seerDownFrame(age){return 9+Math.min(4,Math.floor(Math.max(0,age)*10+1e-6))}
 const seerArt=new Image();seerArt.src='assets/images/sprites/tomiHayato.png';
-function unitAtlas(u){if(u.type==='seer')return seerArt;if(isTrio(u))return trioArt[u.type];if(winterUnit(u))return winterArt[u.type];if(u.type==='hayato')return hayatoArt;if(u.type==='roland')return rolandBonus(u)||u.weaponPose==='gold'?rolandGold:rolandArt;if(u.type==='ushiro')return ushiroArt;if(u.type==='sisterDiary')return diaryAtlas;if(u.type==='sister')return sisterAtlas;if(u.type==='luster')return lusterAtlas;if(u.type==='workBot')return workBotArt;if(u.type==='carol')return carolArt;if(u.type==='girl')return girlArt;if(u.type==='hakurato')return hakuratoArt;if(u.type==='jill')return jillAtlas;if(u.type==='marina')return marinaArt;if(isDuo(u))return duoAtlases[u.type];if(u.type==='ia')return iaAtlas;if(u.type==='neko')return nekoAtlas;if(u.type==='pj')return pjAtlas;if(u.type==='grigori')return variantAtlases[u.grigoriLook]??variantAtlases.grigori;if(memberVariants[u.type])return variantAtlases[u.memberLook]??variantAtlases[memberVariants[u.type][0]];if(u.type==='kuro')return u.transformed?kuroBeastAtlas:kuroAtlas;if(u.type==='badassElectroRat')return packAtlas;if(u.type==='electroRat')return ratAtlas;if(u.type==='ippon')return ipponArt;if(u.type==='kagami')return kagamiAtlas;if(u.type==='jiro')return jiroAtlas;if(u.type==='tomi')return tomiAtlas;return u.weapon==='nightstick'?policeRobotAtlas:u.type==='richter'?richterAtlas:u.type==='pom'?pomAtlas:u.type==='hamcel'?hamcelAtlas:u.type==='tact'?tactAtlas:u.type==='aiou'?aiouAtlas:u.type==='salt'?saltAtlas:u.type==='viznar'?viznarAtlas:u.type==='zeed'?zeedAtlas:hammerBearer(u)?aaronAtlas:u.type==='kuon'?kuonAtlas:u.type==='courier'?courierAtlas:u.type==='saki'?sakiAtlas:u.type==='doe'?doeAtlas:u.type==='enforcer'?enforcerAtlas:u.type==='officer'?officerAtlas:u.weapon==='blaster'?blasterAtlas:u.type==='ydf'?ydfAtlas:u.type==='clap'?clapAtlas:u.type==='totori'?totoriAtlas:u.type==='family'?familyAtlas:u.type==='waku'?wakuAtlas:u.type==='yagi'?yagiAtlas:u.type==='meta'?metaAtlas:u.type==='omerta'?omertaAtlas:u.type==='ham'?hamAtlas:u.type==='cherry'?cherryAtlas:u.weapon==='flamer'?flameAtlas:mohawkAtlas}
+function unitAtlas(u){if(u.type==='taroman')return taroArt;if(u.type==='seer')return seerArt;if(isTrio(u))return trioArt[u.type];if(winterUnit(u))return winterArt[u.type];if(u.type==='hayato')return hayatoArt;if(u.type==='roland')return rolandBonus(u)||u.weaponPose==='gold'?rolandGold:rolandArt;if(u.type==='ushiro')return ushiroArt;if(u.type==='sisterDiary')return diaryAtlas;if(u.type==='sister')return sisterAtlas;if(u.type==='luster')return lusterAtlas;if(u.type==='workBot')return workBotArt;if(u.type==='carol')return carolArt;if(u.type==='girl')return girlArt;if(u.type==='hakurato')return hakuratoArt;if(u.type==='jill')return jillAtlas;if(u.type==='marina')return marinaArt;if(isDuo(u))return duoAtlases[u.type];if(u.type==='ia')return iaAtlas;if(u.type==='neko')return nekoAtlas;if(u.type==='pj')return pjAtlas;if(u.type==='grigori')return variantAtlases[u.grigoriLook]??variantAtlases.grigori;if(memberVariants[u.type])return variantAtlases[u.memberLook]??variantAtlases[memberVariants[u.type][0]];if(u.type==='kuro')return u.transformed?kuroBeastAtlas:kuroAtlas;if(u.type==='badassElectroRat')return packAtlas;if(u.type==='electroRat')return ratAtlas;if(u.type==='ippon')return ipponArt;if(u.type==='kagami')return kagamiAtlas;if(u.type==='jiro')return jiroAtlas;if(u.type==='tomi')return tomiAtlas;return u.weapon==='nightstick'?policeRobotAtlas:u.type==='richter'?richterAtlas:u.type==='pom'?pomAtlas:u.type==='hamcel'?hamcelAtlas:u.type==='tact'?tactAtlas:u.type==='aiou'?aiouAtlas:u.type==='salt'?saltAtlas:u.type==='viznar'?viznarAtlas:u.type==='zeed'?zeedAtlas:hammerBearer(u)?aaronAtlas:u.type==='kuon'?kuonAtlas:u.type==='courier'?courierAtlas:u.type==='saki'?sakiAtlas:u.type==='doe'?doeAtlas:u.type==='enforcer'?enforcerAtlas:u.type==='officer'?officerAtlas:u.weapon==='blaster'?blasterAtlas:u.type==='ydf'?ydfAtlas:u.type==='clap'?clapAtlas:u.type==='totori'?totoriAtlas:u.type==='family'?familyAtlas:u.type==='waku'?wakuAtlas:u.type==='yagi'?yagiAtlas:u.type==='meta'?metaAtlas:u.type==='omerta'?omertaAtlas:u.type==='ham'?hamAtlas:u.type==='cherry'?cherryAtlas:u.weapon==='flamer'?flameAtlas:mohawkAtlas}
 // 4 × 3 sprites: walk 0–3, attack 4–7, idle 8, down 9–11.
 const reactionAtlas=new Image();reactionAtlas.src='assets/images/sprites/reactions.webp';
 const actionAtlas=new Image();actionAtlas.src='assets/images/sprites/special-actions.webp';
@@ -5474,6 +5515,7 @@ function gridBattleFrame(u,pose,now){
   if(pose==='attack')return hamAttackFrame(motionTime(now)-u.swingUntil+hamSwingSeconds);
   if(pose==='discard')return hamDiscardFrame(motionTime(now)-u.hammerBreakAt);
  }
+ if(u.type==='taroman')return taroFrame(pose,t-clip.start);
  if(u.type==='seer'&&pose==='down')return seerDownFrame(t-clip.start);
  if(pose==='faint')return sisterFaintFrame(t-clip.start);
  if(u.type==='doe'){
@@ -5512,6 +5554,7 @@ const ushiroFrames=[
 const ushiroRows=[0,332,688,1086];
 function drawPose(c,u,pose,index){
  const base=unitAtlas(u);
+ if(u.type==='taroman')return drawTaro(c,index);
  if(isTrio(u))return drawTrioPose(c,base,pose,index);
  if(u.type==='ham')return drawHamPose(c,base,u,pose,index);
  if(u.type==='seer'){
@@ -5831,6 +5874,7 @@ const guideStart=[['idle','静止'],['walk','移動']],guideEnd=[['hit','被弾'
 const guidePoses=[...guideStart,['attack','攻撃'],...guideEnd];
 const hammerGuidePoses=[...guideStart,['attack','攻撃'],['down','ダウン']];
 const specialGuidePoses={
+ taroman:[['idle','踊り'],['walk','移動'],['attack','芸術は、爆発だ'],['attack','明日の神話','myth'],...guideEnd],
  seer:[...guideStart,['attack','視界操作'],...guideEnd],
  ...Object.fromEntries(christmasTrio.map(({type})=>[type,[...guideStart,['attack','武器攻撃'],['throw','手榴弾'],...guideEnd]])),
  nikolaus:[...guideStart,['attack','冬将軍','general',1200],['attack','悪夢の贈り物','giftShot',1200],['attack',sleighLabel,'sleigh',2250],...guideEnd],
@@ -6035,6 +6079,10 @@ function drawGuidePreview(now){
  if(start==null){guidePreview.stillWidth=canvas.width;guidePreview.stillHeight=canvas.height}
  c.clearRect(0,0,420,360);
  if(pose==='read')return drawDiaryPreview(c,unit,variant,local);
+ if(variant==='myth'){
+  const radius=Math.min(100,Math.max(0,local-.45)*250);
+  drawMyths(c,[[98,196],[302,196],[208,285]].map(([x,y])=>({x,y,w:2*radius,h:1.2*radius,alpha:1})));
+ }
  if(unit.type==='jill'&&pose==='smoke'){
   const age=unit.previewPhase*jillSmokeDuration;
   c.save();c.translate(300-170*flipProgress(age),310);c.scale(1.82,1.82);
@@ -6070,6 +6118,7 @@ function drawGuidePreview(now){
  else if(goldPunch)previewFrame=rolandGoldPunchFrame(local*.5);
  else if(unit.type==='ham'&&pose==='attack')previewFrame=hamAttackFrame(local*.5);
  else if(unit.type==='ham'&&pose==='discard')previewFrame=hamDiscardFrame(local*.5);
+ else if(unit.type==='taroman')previewFrame=taroFrame(pose,local*.5);
  else if(unit.type==='seer'&&pose==='down')previewFrame=seerDownFrame(local*.5);
  else if(unit.type==='doe')return previewDoe(c,unit,variant||pose,local);
  else if(variant==='flurry')return previewFlurry(c,unit,local);
@@ -6234,6 +6283,7 @@ function draw(){if($('battleMain').hidden)return;let c=ctx;prepareSurface($('fie
  if(isFactory())drawFactoryBoundary(c);
  if(state==='setup'){for(let side=0;side<2;side++){groundPath(c,side);c.fillStyle=side?'rgba(255,90,151,.09)':'rgba(63,210,255,.09)';c.fill();c.strokeStyle=side?'#ef6ba780':'#61d8ff80';c.lineWidth=1;c.stroke();let p=activeFloor()?project(side?9.7:1.3,5.93):project(side?9.5:1.5,5.35);c.font='16px DotGothic16, sans-serif';c.textAlign='center';c.fillStyle=side?'#ff9dc4':'#8ee3ff';c.fillText(side?'赤チーム 配置エリア':'青チーム 配置エリア',p.x,p.y)}}
  if(state!=='setup')for(const u of units)if(u.type==='doe'&&u.hp>0)drawPainVeil(c,u,motionTime());
+ if(state!=='setup'&&effects.some(e=>e.myth))drawMyths(c,effects.filter(e=>e.myth).map(mythBounds));
  if(state!=='setup')for(const e of effects){
   if(e.winter==='mist')drawSleighMist(c,project(e.x,e.y),sleighMistLife-e.ttl,e.seed,e.dir);
  }

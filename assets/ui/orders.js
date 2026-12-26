@@ -3,7 +3,7 @@
 const manualPlan={label:'めいれいさせろ',icon:'flag'};
 function orderUnits(){return state==='setup'?roster:units}
 function canIssueOrders(){return state==='setup'||state==='running'||state==='paused'}
-function canCommand(u){return canIssueOrders()&&u?.side===0&&(state==='setup'||u.hp>0)}
+function canCommand(u){return canIssueOrders()&&u?.type!=='taroman'&&u?.side===0&&(state==='setup'||u.hp>0)}
 function orderPlan(u){return u.order?'manual':tacticOf(u)}
 function updateFieldHint(u){
  const hint=$('fieldHint');
