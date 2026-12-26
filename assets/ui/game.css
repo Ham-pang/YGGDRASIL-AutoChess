@@ -1569,3 +1569,19 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .handymanActor{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:94%;aspect-ratio:1;background:url('../images/handyman-cast.png') left bottom/300% 100% no-repeat}
 .handymanActor[data-person="seer"]{background-position:center bottom}
 .handymanActor[data-person="hayato"]{background-position:right bottom}
+
+.alleyArt.eelShop{container-type:size;background-image:url('../images/eel-shop.png')}
+.eelDog{position:absolute;height:65%;aspect-ratio:1;--road:min(85%,calc(100% - 50cqh * .75));left:var(--road);bottom:0;transform:translateX(-50%) scaleX(-1);background:url('../images/eel-cast.png') 0 0 / 300% 100% no-repeat;filter:drop-shadow(0 5px 3px #22102277)}
+.eelDog[data-pose=alert]{animation:eelHop .28s ease-out}
+.eelDog[data-pose=happy],.eelDog[data-pose=run]{background-position:50% 0;animation:eelHop .42s infinite}
+.eelDog[data-pose=angry],.eelDog[data-pose=ready]{background-position:100% 0}
+.eelDog[data-pose=ready]{height:75%}
+.eelDog[data-pose=gone]{display:none}
+.eelDog[data-pose=run]{animation:eelDash 2s linear infinite,eelHop .32s infinite}
+@keyframes eelHop{50%{bottom:6%}}
+@keyframes eelDash{
+ 0%,100%{left:var(--road);transform:translateX(-50%) scaleX(-1)}
+ 49.99%{left:35%;transform:translateX(-50%) scaleX(-1)}
+ 50%{left:35%;transform:translateX(-50%)}
+ 99.99%{left:var(--road);transform:translateX(-50%)}
+}

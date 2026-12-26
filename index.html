@@ -272,6 +272,7 @@ const relicBook={
  birth:['誕生の祝福','味方全滅時、戦場の味方全員が復活し、HP・PP・暴走率と状態異常を完全回復する。発動後に消滅。'],
  creation:['創造の祝福','戦闘ごとに味方それぞれが1回、PP不足時に自動でPPを全回復する。'],
  collector:['取り立て人','戦闘勝利後の基本因子報酬が1Dから2Dになる。'],
+ unagi:['うな重','取得時、控えを含む味方全員のHPを全回復。自軍ユニットが他の味方に与えるダメージを1にする。'],
  fearsomeFace:['恐ろしい顔','威圧の判定結果が3倍になる。'],
  halo:['光輪','ファンブル時に判定を振り直す。味方1人につき各戦闘で2回、各イベントでも2回。'],
  socrates:['ソクラテスの無駄知識','知識・閃きの技能判定に＋2D6。'],
@@ -579,6 +580,7 @@ function reinforcementCount(stage){
  return stage.reinforcement==='picking'?2:Number(reinforcementId(stage)!=null);
 }
 function reinforcementId(stage){
+ if(stage.reinforcement==='unagi')return byKey.viznar;
  if(stage.reinforcement==='picking')return byKey.enforcer;
  return stage.reinforcement==='socrates'?byKey.mohawk:stage.reinforcement==='factoryCart'?byKey.flamer:null;
 }
@@ -738,7 +740,7 @@ function gainUnit(i,look){
  if(run.party.length<partyLimit&&(!isPC(i)||!run.party.some(s=>run.owned[s]===i)))run.party.push(slot);
  return slot;
 }
-const eventRelics=new Set(['birth','creation','cursedFace','socrates','wallBreaker','wallMaster','speedStar','essentialism','halo','fearsomeFace','collector']);
+const eventRelics=new Set(['unagi','birth','creation','cursedFace','socrates','wallBreaker','wallMaster','speedStar','essentialism','halo','fearsomeFace','collector']);
 function availableRelics(){return Object.keys(relicBook).filter(k=>!eventRelics.has(k)&&!run.relics.includes(k))}
 function beginRun(){
  run={phase:'starter',level:1,losses:0,sharedFactor:0,owned:[],party:[],relics:[],positions:{},options:sample(pcs,3)};
@@ -747,7 +749,7 @@ function beginRun(){
 function nextLevel(ambush){
  run.phase='route';run.losses=0;
  run.routes=encounterOptions(run.level);
- if(ambush==='socrates'||ambush==='factoryCart'||ambush==='picking'){
+ if(ambush==='unagi'||ambush==='socrates'||ambush==='factoryCart'||ambush==='picking'){
   for(const stage of run.routes)stage.reinforcement=ambush;
  }
  if(run.level===10)return showRun();
@@ -764,7 +766,13 @@ function nextLevel(ambush){
  showRun();
 }
 function chooseRoute(index){
- run.stage=run.routes[index];run.phase='prep';run.notice='';showRun();
+ run.stage=run.routes[index];run.phase='prep';run.notice='';
+ if(run.stage.reinforcement==='unagi'){
+  run.party=run.party.filter(slot=>run.owned[slot]!==byKey.viznar);
+  const other=run.owned.findIndex(id=>id!==byKey.viznar);
+  if(!run.party.length&&other>=0)run.party.push(other);
+ }
+ showRun();
 }
 function openDeployment(){
  prepareRoster();view('battle');$('backPrep').disabled=false;
@@ -783,6 +791,7 @@ function prepareRoster(){
 function acquireRelic(key){
  discover('relics',key);
  if(key==='max'&&!run.relics.includes(key))run.owned.forEach((_,i)=>{const c=unitCondition(i);c.hpMissing+=10;c.ppMissing+=10});
+ if(key==='unagi')run.owned.forEach((_,slot)=>{unitCondition(slot).hpMissing=0});
  run.relics.push(key);
 }
 function confiscateRelic(key){
@@ -1169,7 +1178,8 @@ function formationPanel(grid){
    }
    showRun();
   },active?'unitSelect deployed':'unitSelect');
-  b.disabled=duplicate;
+  const forced=run.stage.reinforcement==='unagi'&&i===byKey.viznar;
+  b.disabled=duplicate||forced;
   const range=unitRangeLabel(unit);
   const identity=node('span',undefined,'unitIdentity'),name=node('strong');
   const split=unit.name.indexOf('・')+1;
@@ -1178,6 +1188,7 @@ function formationPanel(grid){
   identity.append(name,node('small',affiliationLabel(unit)+' ／ '+range));
   b.append(unitFace(runMember(slot)),identity);
   addFormationStats(container,b,slot,unit,refreshCards);
+  if(forced)b.append(node('small','今回の戦闘は強制控え','duplicate'));
   if(duplicate)b.append(node('small','同じ固有PCが出撃中','duplicate'));
   return container;
  }
@@ -2535,6 +2546,7 @@ function hurt(u,n,{showHit=true,selfDamage=false,source=null,physicalAttack=fals
    u.shieldUntil=time+.26;popup(u,'最強の盾','#ffe889');log(team(u)+' 最強の盾：'+n+'ダメージを無効化');n=0;
   }
  }
+ if(n>0&&!selfDamage&&source!==u&&source?.side===0&&u.side===0&&owns('unagi'))n=1;
  if(n>0&&showHit&&u.type!=='doe')u.hitUntil=time+.24;
  const wasAlive=u.hp>0;
  const endure=wasAlive&&u.type==='roland'&&(selfDamage||source===u);

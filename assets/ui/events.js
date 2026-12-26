@@ -28,6 +28,8 @@ const journeyEvents = [
  {id:'beauty3',after:'beauty2',title:'美しくありたい③',render:renderBeauty3},
  {id:'handyman',title:'千里眼の便利屋',render:renderHandyman,
   canStart:()=>!run.owned.some(id=>id===byKey.seer||id===byKey.hayato)},
+ {id:'unagi',title:'うなぎの時間です。',render:renderUnagi,
+  canStart:()=>run.owned.length>=2&&run.sharedFactor>=10},
 ];
 
 function eventPool(events,seen){
@@ -111,7 +113,8 @@ function finishInterlude(){
   delete ev.invite;
  }
  const {id,result}=run.event||{};
- const ambush=id==='picking'&&result?.success===false&&!result.refused?'picking':
+ const ambush=id==='unagi'&&result?.refused?'unagi':
+  id==='picking'&&result?.success===false&&!result.refused?'picking':
   id==='factoryCart'&&result?.success?'factoryCart':
   id==='socrates'&&result?.success===false?'socrates':
   id==='wall3'&&result?.outcome!=='detour'?'wall3':
@@ -1978,6 +1981,71 @@ function renderHandyman(el,replay=false){
   panel.replaceChildren();
   message.append(node('b',speaker),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'仲間に迎える ▶'):'次へ ▼'));
   show(message);
+  if(!replay)saveInterlude();
+ }
+ draw();
+}
+
+function renderUnagi(el,replay=false){
+ const ev=replay?{line:0}:run.event;
+ const intro=[
+  ['ビシュナルがうなぎ屋さんの前で立ち止まっている...。'],
+  ['「僕のフキダシに感嘆符を1文字。」','alert'],
+  ['目が合ってしまった。','alert'],
+  ['「うなぎの時間です。あなたは僕にご馳走をしましょう！」','happy'],
+  ['...うな重を奢れと言ってるのか？']
+ ];
+ const treat=[
+  ['「！！！！」','alert'],
+  ['「あなたは偉業！あなたはうなぎの先生です！」','happy'],
+  ['ビシュナルは喜び店の前を駆け回っている。','run'],
+  ['「先生！先生！」','run'],
+  ['店へと入り、ビシュナルとうな重を堪能した。','gone'],
+  ['レリック獲得　'+relicBook.unagi.join(' ／ '),'gone']
+ ];
+ const refuse=[
+  ['...流石に良い値段をしている。とてもじゃないが奢ることはできない。'],
+  ['「！！！！」','alert'],
+  ['「あなたは悪魔！うなぎを愛していません。」','angry'],
+  ['「あなたにうなぎへの愛を教えます教えます。それはミサイル。」','angry'],
+  ['......ビシュナルはロケットランチャーを構え始めた！','ready'],
+  ['次の戦闘で【右藤 ビシュナル】は強制控え。敵として1体追加される。','ready']
+ ];
+ const scene=node('section',undefined,'alleyScene'),art=node('div',undefined,'alleyArt eelShop');
+ const actor=node('div',undefined,'eelDog'),panel=node('div',undefined,'alleyPanel');
+ art.append(actor,node('h1',this.title));
+ const show=mountEventPanel(scene,art,panel,ev,replay);
+ el.append(scene);
+ function choose(refused){
+  if(ev.result)return;
+  if(!replay&&!refused){
+   run.sharedFactor-=10;
+   acquireRelic('unagi');
+  }
+  ev.result={refused};
+  ev.line=0;
+  draw();
+ }
+ function draw(){
+  panel.replaceChildren();
+  const lines=!ev.result?intro:ev.result.refused?refuse:treat;
+  const last=!!ev.result&&ev.line===lines.length-1;
+  if(ev.line===lines.length){
+   panel.append(button('うな重を奢る（共有因子10Rd消費）',()=>choose(false),'primary'),
+    button('冗談じゃない',()=>choose(true)));
+  }else{
+   const [line,pose='idle']=lines[ev.line];
+   actor.dataset.pose=pose;
+   const speaker=last?'イベント結果':line.startsWith('「')?'ビシュナル':'うなぎ屋の前';
+   const message=button('',()=>{
+    if(!message.isConnected)return;
+    if(last)return replay?openEventGuide():finishInterlude();
+    ev.line++;
+    draw();
+   },'alleyLine');
+   message.append(node('b',speaker),node('span',line),node('small',last?(replay?'イベント一覧へ ▶':'終了 ▶'):'次へ ▼'));
+   show(message);
+  }
   if(!replay)saveInterlude();
  }
  draw();
