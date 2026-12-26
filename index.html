@@ -300,8 +300,8 @@ function traits(u){
  if(u.type==='seer')return {faction:'フリーランス',species:'人間',ability:'エスパー'};
  if(u.type==='hayato')return {faction:'フリーランス',affiliations:['遠見家？'],species:'人間',ability:'ノーマル'};
  if(u.type==='roland')return {faction:'フリーランス',species:'動物',ability:'トランサー'};
- if(u.type==='sisterDiary')return {faction:'妹',species:'妹',speciesTags:['ミュータント'],ability:'クリエイター',affiliations:['賢者の石']};
- if(u.type==='sister')return {faction:'妹',species:'妹',speciesTags:['ミュータント'],ability:'ノーマル'};
+ if(u.type==='sisterDiary')return {faction:'妹',species:'ミュータント',ability:'クリエイター',affiliations:['賢者の石']};
+ if(u.type==='sister')return {faction:'妹',species:'ミュータント',ability:'ノーマル'};
  if(isRevolutionary(u))return {faction:frontTag,affiliations:['犯罪者'],species:'ミュータント',ability:'トランサー'};
  if(u.type==='workBot')return {faction:'フリーランス',species:'サイボーグ',ability:'ノーマル'};
  if(isBeautyUnit(u))return {faction:'フリーランス',species:'コーディネーター',ability:'ノーマル'};
