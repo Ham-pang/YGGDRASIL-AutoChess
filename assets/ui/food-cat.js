@@ -33,7 +33,7 @@ function foodCatSheet(section,add){
  add('猫を被る','SSの固定値を回避の固定値と同じにする');
  add('逃げ足','移動速度は5固定');
  add('迷い猫','作戦を受け付けず、ステージ内をランダムに移動');
- add('きまぐれ','2R経過後、その場に寝ころび解除不能の制止');
+ add('きまぐれ','2R経過後、ステージ外に逃走して戦闘から離脱する');
  section('汎用AE');
  add('回避ブーストLv1','PP3 ／ 回避時に100％で＋1D6');
 }
@@ -41,7 +41,7 @@ function foodCatFrame(pose,t){
  if(pose==='walk')return 4+F(Math.max(0,t)*12)%4;
  if(pose==='hit')return 8;
  if(pose==='down')return 9+Math.min(2,F(Math.max(0,t)*8));
- return pose==='nap'?3:2;
+ return 2;
 }
 function foodCatCoat(u){return Math.max(0,memberVariants.beckoningCat.indexOf(u.memberLook))}
 function drawFoodCat(c,u,index){
@@ -53,4 +53,24 @@ function drawFoodCat(c,u,index){
  const k=index===11?.13:.15;
  const feet=[0,0,224,221,235,235,235,220,245,230,230,221][index];
  c.drawImage(sheet,col*543,y[row],543,h,(col*543-center)*k,-feet*k,543*k,h*k);
+}
+// Keep the running sprite independent of targeting and victory checks.
+function escapeFoodCat(u){
+ const p=projectUnit(u),dir=p.x<600?-1:1;
+ const speed=500*p.scale,duration=(Math.min(p.x,1200-p.x)+55)/speed;
+ effects.push({catExit:u,...p,dir,speed,duration,ttl:duration});
+ log(team(u)+' きまぐれ：ステージ外へ逃走し、戦闘から離脱');
+ releaseHold(u,'逃走');droppedFromBattle(u);cancelAmbushTarget(u);
+ if(u.neko)clearNeko(u);
+ u.leftBattle=true;
+ units=units.filter(v=>v!==u);
+ if(selected===u.id)selected=units.find(v=>v.side===u.side&&v.hp>0)?.id??null;
+}
+function drawCatExit(c,e){
+ const age=e.duration-e.ttl;
+ c.save();
+ c.translate(e.x+age*e.speed*e.dir,e.y);
+ c.scale(e.dir*e.scale,e.scale);
+ drawFoodCat(c,e.catExit,foodCatFrame('walk',age));
+ c.restore();
 }

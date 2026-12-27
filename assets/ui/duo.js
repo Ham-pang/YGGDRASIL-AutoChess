@@ -155,7 +155,7 @@ function resolveTsukkomi(v){
  releaseHold(v,'ツッコミ');
  if(v.neko)clearNeko(v);
  Object.assign(v,{
-  stun:v.catNap?Infinity:0,stunAccuracy:null,controlled:false,confused:false,weak:0,
+  stun:0,stunAccuracy:null,controlled:false,confused:false,weak:0,
   burnTurns:0,burnAt:null,burnSource:null,burnDamage:0,
   venomTicks:0,venomAt:null,venomSource:null,
   bleedTurns:0,bleedAt:null,bleedSource:null

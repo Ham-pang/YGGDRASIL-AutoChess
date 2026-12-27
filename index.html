@@ -177,7 +177,7 @@
 </dialog>
 <script src="assets/audio/player.js?v=venom1"></script>
 <script src="assets/ui/interface.js?v=cat1"></script>
-<script src="assets/ui/food-cat.js?v=catLooks1"></script>
+<script src="assets/ui/food-cat.js?v=escape1"></script>
 <script src="assets/ui/gaston.js?v=strong1"></script>
 <script src="assets/ui/mina.js?v=immature1"></script>
 <script src="assets/ui/meika.js?v=heal2"></script>
@@ -185,7 +185,7 @@
 <script src="assets/ui/taroman.js?v=sneak1"></script>
 <script src="assets/ui/events.js?v=eventChecks3"></script>
 <script src="assets/ui/battle-effects.js?v=6"></script>
-<script src="assets/ui/duo.js?v=cat1"></script>
+<script src="assets/ui/duo.js?v=rareRoll1"></script>
 <script src="assets/ui/duo-art.js"></script>
 <script src="assets/ui/jill.js?v=counter1"></script>
 <script src="assets/ui/doe.js?v=11"></script>
@@ -2686,7 +2686,7 @@ function checkFaint(u,killer){
 // 技の反動だけは被弾ポーズを開始しない。自分の設置物を踏んだ場合などは通常の被弾扱い。
 function takeRecoil(u,n){return hurt(u,n,{selfDamage:true,showHit:false})}
 function hurt(u,n,{showHit=true,selfDamage=false,source=null,physicalAttack=false,mentalAttack=false,killer=false,attackKind=null}={}){
- if(u.venomPending||u.faint||doeImmune(u,attackKind))return 0;
+ if(u.leftBattle||u.venomPending||u.faint||doeImmune(u,attackKind))return 0;
  if(u.type==='gaston'&&source&&source!==u&&(physicalAttack||mentalAttack||attackKind==='avalanche')){
   if(!hasRoundBuff(u,'gastonSpeed'))popup(u,'強いぜ、ガストン！','#ffda79');
   refreshRoundBuff(u,'gastonSpeed');
@@ -3476,7 +3476,7 @@ function hitDistancePenalty(from,target){
 }
 function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,counters=new Set(),origin=u,aimFrom=origin){
  if(studied(u,'殺人者')&&!mods.includes('killer'))mods=[...mods,'killer'];
- if(t.venomPending||t.faint||t.ambush)return;
+ if(t.leftBattle||t.venomPending||t.faint||t.ambush)return;
  // Rebind only this attack, before defenses, distance modifiers and opposed rolls.
  const intended=t,counter=counters.has(u.id);
  const avalanche=kind==='avalanche',snowStrike=avalanche||kind==='snowFist';
@@ -4432,7 +4432,7 @@ function attackingInPlace(u){
  return u.chargeTarget==null&&(u.swingUntil>time||u.throwUntil>time||discardingHammer(u));
 }
 function stationary(u){
- if(u.catNap)return true;
+
  if(u.holdLink||u.venomCasting||u.eruptionFlight||attackingInPlace(u)||u.haloCast||u.duoCast||u.superCast||u.diaryCast)return true;
  if(u.order?.kind==='move')return false;
  const plan=movementPlan(u);
@@ -4726,14 +4726,14 @@ function start(){$('outcome').hidden=true;if(![0,1].every(side=>roster.some(u=>u
  refresh()}
 const electricSkills={thunderShock:'でんきショック',lightning:'らいげき',discharge:'ほうでん'};
 function releaseStunOnHit(t){
- if(!(t.stun>0)||t.catNap)return;
+ if(!(t.stun>0))return;
  const label=sleepingFromGas(t)?'睡眠':'制止';
  t.stun=0;t.stunKind=null;t.stunAccuracy=null;t.stunSourceId=null;
  popup(t,label+'解除','#a8ffe1');
  log(team(t)+' 自動命中で'+label+'解除');
 }
 function applyStun(t,source,kind,accuracy=null){
- if(t.catNap)return;
+
  t.stun=2;
  t.stunKind=kind;
  t.stunAccuracy=accuracy??(kind==='lightning'?source.accuracy+checkModifier(source):null);
@@ -5253,6 +5253,9 @@ function beginAction(u,replyTo){
  if(u.extraActions>0)u.extraActions--;else u.cd=settings().interval/(1+u.s.agi*settings().agility);
 }
 function tick(dt){const wallOrigins=iceWalls.length?units.map(u=>({u,x:u.x,y:u.y})):[];time+=dt;
+ if(time+1e-8>=2*roundSeconds){
+  for(const u of units)if(u.type==="beckoningCat"&&u.hp>0&&!u.eruptionFlight)escapeFoodCat(u);
+ }
  pulseTerritory(dt);
  wakeFainted();
  winterTick();
@@ -5302,10 +5305,6 @@ function tick(dt){const wallOrigins=iceWalls.length?units.map(u=>({u,x:u.x,y:u.y
  }
  if(u.type==='mom'&&time+1e-8>=u.nextRaider){u.nextRaider+=momSummonInterval;summonRaider(u,settings());summonRaider(u,settings())}
  if(u.type==='aaron'&&time>=u.nextRaider){u.nextRaider+=10;if(!units.some(v=>v.raiderOwner===u.id&&v.hp>0)&&activationReady(u,10)){spendPP(u,10);if(u.hp>0)summonRaider(u,settings());else continue}}
- if(u.type==='beckoningCat'&&time+1e-8>=2*roundSeconds&&!u.eruptionFlight){
-  if(!u.catNap){u.catNap=true;u.intent='きまぐれ';popup(u,'きまぐれ','#ffd58a');log(team(u)+' きまぐれ：解除不能の制止')}
-  u.stun=Infinity;u.stunKind='catNap';u.kx=u.ky=0;u.flash=Math.max(0,u.flash-dt);continue;
- }
  if(u.eruptionFlight){advanceEruptionFlight(u,dt);continue}
  if(u.venomCasting){u.kx=u.ky=0;u.flash=Math.max(0,u.flash-dt);continue}
  if(u.type==='salt'){u.kx=0;u.ky=0;u.intent='全域索敵'}
@@ -5620,7 +5619,7 @@ function projectUnit(u){
 function mohawkPose(u){
  if(state==='setup')return 'idle';
  if(u.hp<=0)return 'down';
- if(u.catNap)return 'nap';
+
  if(u.eruptionFlight)return 'hit';
  if(sleepingFromGas(u))return isSister(u)?'faint':'down';
  if(u.type==='sisterDiary'&&time-u.readAt<.78)return 'read';
@@ -6203,7 +6202,7 @@ const specialGuidePoses={
  marina:[...guideStart,['attack','光輪投げ！'],['evade','回避'],...guideEnd],
  ia:[...guideStart,['attack','オープン・セサミ','sesame'],['attack','クロース・トゥ・ユー','close'],
   ['escape','ゴースト・オブ・ア・チャンス（マンホール）','manhole'],['escape','ゴースト・オブ・ア・チャンス（排気ダクト）','vent'],...guideEnd],
- beckoningCat:[['idle','待機'],['walk','走行'],['nap','きまぐれ'],...guideEnd],
+ beckoningCat:[['idle','待機'],['walk','走行'],['catExit','きまぐれ'],...guideEnd],
  neko:[...guideStart,['attack','あなたのことですよ'],...guideEnd],
  pj:[...guideStart,['attack','“ねこ”の揺り籠'],['attack','消失・再出現','blink'],...guideEnd],
  grigori:[...guideStart,['attack','粗末なナイフ','knife'],['attack','粗末な銃','pistol'],['attack','自爆準備','arm'],['walk','自爆用移動','bombRun'],...guideEnd],
@@ -6391,6 +6390,7 @@ function drawGuidePreview(now){
  const atlas=unitAtlas(unit);if(!atlas.complete||!atlas.naturalWidth)return;
  if(start==null){guidePreview.stillWidth=canvas.width;guidePreview.stillHeight=canvas.height}
  c.clearRect(0,0,420,360);
+ if(pose==='catExit')return drawCatExit(c,{catExit:unit,x:205,y:275,scale:3,dir:1,duration:1.4,ttl:1.4-local,speed:250});
  if(pose==='read')return drawDiaryPreview(c,unit,variant,local);
  if(unit.type==='meika'&&pose==='attack'){
   const age=local*.4;
@@ -6784,6 +6784,7 @@ function draw(){if($('battleMain').hidden)return;let c=ctx;prepareSurface($('fie
  for(const train of trains)drawTrain(c,train);
  if(state!=='setup')drawDoeClouds(c);
  for(const e of effects){
+  if(e.catExit){drawCatExit(c,e);continue}
   if(e.text||e.rebirth||e.flurry||e.eruption||e.superStrike||e.breath||e.breathHit)continue;
   if(e.winter==='mist')continue;
   c.save();if(e.winter)drawWinterEffect(c,e);else if(e.diary)drawDiaryEffect(c,e);else if(e.stone){
