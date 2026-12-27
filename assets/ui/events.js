@@ -92,7 +92,10 @@ function checkEventInvitation(){
  if(!offer||!ev.awaitingSwap||run.phase!=='event')return;
  chooseDismissal({incoming:offer.name||templates[offer.id].name,onDecision(accept){
   delete ev.awaitingSwap;
-  if(!accept)delete ev.invite;
+  if(!accept){
+   battleHistory.step('invitation',{key:unitKey(templates[ev.invite.id]),accepted:false});
+   delete ev.invite;
+  }
   finishInterlude();
  }});
 }
@@ -106,12 +109,14 @@ function battleNotice(replay,text){
 function finishInterlude(){
  const ev=run.event;
  if(ev?.invite){
-  if(joinEventUnit(ev)<0){
+  const slot=joinEventUnit(ev);
+  if(slot<0){
    ev.awaitingSwap=true;
    storeRun();
    checkEventInvitation();
    return;
   }
+  battleHistory.step('invitation',{key:unitKey(templates[ev.invite.id]),accepted:true},slot);
   delete ev.invite;
  }
  const {id,result}=run.event||{};
@@ -121,6 +126,7 @@ function finishInterlude(){
   id==='socrates'&&result?.success===false?'socrates':
   id==='wall3'&&result?.outcome!=='detour'?'wall3':
   (id==='wall'||id==='ydfStop')&&result?.outcome==='fight'?id:null;
+ battleHistory.eventResult(ev,ambush);
  delete run.event;
  run.level++;
  nextLevel(ambush);
@@ -743,6 +749,11 @@ function eventCheck(slot,dice,luck,preview){
  return {total,ones,refund,detail:parts.join('、')};
 }
 function rollEventSkill(slot,skill,previewUnit=null,difficulty=0,below=false,ev=previewUnit?{}:run.event){
+ const result=resolveEventSkill(slot,skill,previewUnit,difficulty,below,ev);
+ if(result&&!previewUnit)battleHistory.step('check',{event:ev?.id,skill,difficulty,below,total:result.total,certain:!!result.certain,doubleSuccess:!!result.doubleSuccess},slot);
+ return result;
+}
+function resolveEventSkill(slot,skill,previewUnit,difficulty,below,ev){
  const unit=previewUnit??templates[run.owned[slot]];
  if(isEventCombatCheck(skill))return rollEventCombat(slot,unit,skill,!!previewUnit,difficulty,below,ev);
  const {value,label,bonus,pp,expert,extraDice,triple}=eventSkillInfo(unit,skill,!!previewUnit,slot);

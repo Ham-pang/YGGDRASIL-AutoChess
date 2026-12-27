@@ -1,0 +1,124 @@
+'use strict';
+// Uses only synthetic runs, an in-memory database and an intercepted browser context.
+const {DatabaseSync}=require('node:sqlite');
+const {chromium}=require('playwright');
+const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
+const base='https://ham-pang.github.io',endpoint='https://ygg-autochess-stats.ygg-autochess.workers.dev/v1/plays';
+const root=path.resolve(__dirname,'../..');
+async function main(){
+ const worker=(await import('./worker.mjs')).default;
+ const db=new DatabaseSync(':memory:');
+ db.exec(fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8'));
+ const env={
+  SUBMISSIONS:{limit:async()=>({success:true})},
+  DB:{prepare:sql=>({bind:(...v)=>()=>db.prepare(sql).run(...v)}),
+      batch:async stmts=>{db.exec('BEGIN');try{for(const run of stmts)run();db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}}}
+ };
+ const get=sql=>db.prepare(sql).get();
+ function send(rows,origin=base,method='POST'){
+  const body=method==='POST'?JSON.stringify(rows):undefined;
+  return worker.fetch(new Request(endpoint,{method,body,headers:{origin,'Content-Type':'application/json',
+   'Content-Length':String(Buffer.byteLength(body||''))}}),env);
+ }
+ assert.equal((await send([],'https://unrelated.example')).status,403);
+ assert.equal((await send([],base,'GET')).status,405);
+ assert.equal((await send([],base,'OPTIONS')).status,204);
+ assert.equal((await send([{mode:'training'}])).status,400);
+ assert.equal((await send(['x'.repeat(200*1024)])).status,413);
+ const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||undefined,headless:true,args:['--disable-gpu']});
+ try{
+  const p=await b.newPage({viewport:{width:1300,height:800},serviceWorkers:'block'});
+  const errors=[],sent=[];
+  p.on('pageerror',e=>errors.push(e.stack));
+  p.setDefaultTimeout(9500);
+  await p.route('**/*',async route=>{
+   const request=route.request(),url=new URL(request.url());
+   if(url.href===endpoint){
+    if(request.method()==='OPTIONS')return route.fulfill({status:204,headers:Object.fromEntries((await send([],base,'OPTIONS')).headers)});
+    const body=request.postDataJSON();
+    sent.push(body);
+    // Simulate a lost response after the database has already committed.
+    const res=await send(body);
+    if(sent.length===1)return route.abort();
+    return route.fulfill({status:res.status,headers:Object.fromEntries(res.headers)});
+   }
+   const file=path.resolve(root,'.'+decodeURIComponent(url.pathname));
+   if(url.origin===base&&file.startsWith(root+path.sep)&&fs.existsSync(file))return route.fulfill({path:file});
+   return route.abort();
+  });
+  const history=async()=>{await p.evaluate(()=>battleHistory.open());await p.locator('.historyCloud').waitFor()};
+  const close=()=>p.locator('#guideClose').click();
+  const opt=p.locator('.historyCloud input');
+  const queue=()=>p.evaluate(()=>new Promise((resolve,reject)=>{
+   const req=indexedDB.open('ygg.history');
+   req.onerror=()=>reject(req.error);
+   req.onsuccess=()=>{
+    const db=req.result,q=db.transaction('outbox').objectStore('outbox').count();
+    q.onsuccess=()=>{db.close();resolve(q.result)};
+   };
+  }));
+  await p.goto(base+'/index.html');
+  await p.evaluate(()=>{mode='rogue';beginRun()});
+  await history();
+  assert(!await opt.isChecked());
+  await p.setViewportSize({width:375,height:780});
+  await p.locator('.historyCloud summary').click();
+  assert(await p.locator('.historyCloud').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await p.setViewportSize({width:1300,height:800});
+  await opt.check();
+  await close();
+  await p.evaluate(()=>document.querySelector('.unitChoice').click());
+  await history();assert.equal(await queue(),0);await close();
+  const id=await p.evaluate(()=>{
+   mode='rogue';beginRun();run.sharedFactor=25;
+   document.querySelector('.unitChoice').click();
+   unitCondition(0).givenName='DO_NOT_COLLECT';
+   chooseRoute(0);openDeployment();start();
+   units[0].dealt=42;
+   for(const u of units)if(u.side===1)u.hp=0;
+   for(let i=0;i<200&&state==='running';i++)tick(.05);
+   enterRewards();
+   buyRelic(run.shop.stock[0]);hireAtShop(true);
+   rewardDone();run.event.result={success:true,report:'DO_NOT_COLLECT'};finishInterlude();
+   return run.historyId;
+  });
+  await history();
+  assert((await queue())>0);
+  await p.waitForFunction(()=>document.querySelector('.historyCloud').textContent.includes('再試行'));
+  const first=sent[0];
+  assert.equal(get('select count(*) n from plays').n,first.length);
+  await p.reload();await history();
+  assert(await opt.isChecked());
+  await p.waitForFunction(()=>document.querySelector('.historyCloud [role=status]').textContent==='送信済み');
+  assert.equal(await queue(),0);
+  assert.equal(sent.length,2);
+  assert.deepEqual(first,sent[1]);
+  assert(first.every(row=>row.mode==='rogue'&&row.runId===id&&row.at%86400000===0));
+  assert(!JSON.stringify(first).match(/DO_NOT_COLLECT|historyGrant|_grant/));
+  assert.equal(get('select count(*) n from plays').n,first.length);
+  const stored=db.prepare('select payload from plays').all().map(x=>JSON.parse(x.payload)).sort((a,b)=>a.seq-b.seq);
+  assert.deepEqual(stored,first.sort((a,b)=>a.seq-b.seq));
+  for(const kind of ['starter','pick','routes','choice','battle','shop','buy','hire','leave','event','eventEnd'])assert(stored.some(e=>e.kind===kind),kind);
+  assert.equal(stored.at(-1).level,2);
+  assert.equal(get('select wins from stage_stats').wins,1);
+  assert.equal(get('select max(damage) as d from unit_stats').d,42);
+  assert.equal(get('select sum(offers) n from relic_stats').n,3);
+  assert.equal(get('select sum(purchases) n from relic_stats').n,1);
+  assert.equal((await send([first[0],{mode:'training'}])).status,400);
+  const uploaded={schema:'ygg-play-v2',runs:[{id,entries:stored}],training:[]};
+  await p.locator('.historyTools input[type=file]').setInputFiles({name:'sample.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(uploaded))});
+  await p.waitForFunction(()=>document.querySelector('.historyNotice').textContent.includes('重複 1戦'));
+  await close();
+  await p.evaluate(()=>{mode='rogue';beginRun()});
+  await history();assert.equal(await queue(),1);
+  await opt.uncheck();assert.equal(await queue(),0);
+  await opt.check();await close();
+  await p.evaluate(()=>document.querySelector('.unitChoice').click());
+  await history();assert.equal(await queue(),0);
+  await p.locator('.historyTools input[type=checkbox]').uncheck();
+  assert(!await opt.isChecked());assert(await opt.isDisabled());
+  assert.deepEqual(errors,[]);
+  console.log('Opt-in, reload/retry, dedup, export/import, revoke, CORS, D1 statistics OK:',stored.length,'entries');
+ }finally{await b.close();db.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1});

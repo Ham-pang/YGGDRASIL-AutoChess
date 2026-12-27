@@ -1616,7 +1616,6 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
  font-size:clamp(10px,3.6cqw,18px);
  padding-block:5px 8px;
 }
-#librarySlot #library button:nth-child(n+4){grid-column:span 3}
 @container (max-width:450px){
  #librarySlot #library button .icon{display:none}
 }

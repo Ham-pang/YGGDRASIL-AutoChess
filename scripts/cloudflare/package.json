@@ -1,0 +1,12 @@
+{
+  "name": "ygg-autochess-collection",
+  "private": true,
+  "scripts": {
+    "stats": "node admin.cjs stats",
+    "export": "node admin.cjs export",
+    "deploy": "node admin.cjs deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

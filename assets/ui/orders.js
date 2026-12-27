@@ -99,6 +99,7 @@ function issueOrder(u,order){
  // Finish actions already in progress. Forget only navigation for the previous destination.
  u.order=order;
  if(state!=='setup'&&order.kind!=='select'){
+  battleHistory.command(u);
   u.retreat=false;u.escapePoint=u.wallTarget=null;
   u.escapeDirX=u.escapeDirY=0;
  }

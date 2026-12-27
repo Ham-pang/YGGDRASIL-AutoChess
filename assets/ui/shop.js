@@ -5,7 +5,8 @@ function holdsFactors(unit){return unitCategory(unit)!=='generic'}
 function factorLimit(slot,haloSize=unitCondition(slot).haloSize??0){
  const unit=templates[run.owned[slot]];
  if(!holdsFactors(unit))return 0;
- return 5+(hasBond(unit)?3:0)+(unit.type==='hamcel'?haloSize:0);
+ // 絆と奉仕者は加入時の付与分だけ持ち越し枠も増やす。同行者の分は加算しない。
+ return 5+initialFactor(unit)+(unit.type==='hamcel'?haloSize:0);
 }
 function bankSurplus(slot){
  const c=unitCondition(slot),excess=Math.max(0,c.factor-factorLimit(slot));
@@ -71,10 +72,13 @@ function hireAtShop(random=false){
  if(run.owned.length>=ownedLimit){
   // 支払いと抽選を確定し、再開時も同じ候補で入れ替えを待つ。
   run.shop.pendingHire={i,pickup,look};
+  battleHistory.step('hire',{key:unitKey(templates[i]),random,pickup,cost:3,pending:true});
   storeRun();
   return;
  }
- return {slot:gainUnit(i,look),pickup};
+ const slot=gainUnit(i,look);
+ battleHistory.step('hire',{key:unitKey(templates[i]),random,pickup,cost:3,pending:false},slot);
+ return {slot,pickup};
 }
 // イベントでの入手や没収とは独立して、ラン中の購入数だけで価格を決める。
 function relicPrice(){return 5+F(run.relicPurchases/2)}
@@ -84,6 +88,7 @@ function buyRelic(key){
  run.sharedFactor-=price;
  acquireRelic(key);
  run.relicPurchases++;
+ battleHistory.step('buy',{relic:key,cost:price,nextPrice:relicPrice(),purchases:run.relicPurchases});
  sound.play('reward');
  return true;
 }
@@ -91,9 +96,11 @@ function treatAtShop(slot){
  if(run.phase!=='shop'||run.sharedFactor<10||!Number.isInteger(slot)||run.owned[slot]==null)return false;
  const c=unitCondition(slot);
  if(!c.hpMissing&&!c.ppMissing&&!c.depth)return false;
+ const healed={hp:c.hpMissing,pp:c.ppMissing,depth:Math.min(1,c.depth)};
  run.sharedFactor-=10;
  c.hpMissing=c.ppMissing=0;
  c.depth=Math.max(0,c.depth-1);
+ battleHistory.step('treat',{cost:10,...healed},slot);
  sound.play('reward');
  return true;
 }
@@ -103,6 +110,7 @@ function transferFactor(slot,delta){
  if(run.sharedFactor<delta||c.factor+delta<0||c.factor+delta>factorLimit(slot))return false;
  c.factor+=delta;
  run.sharedFactor-=delta;
+ battleHistory.step('transfer',{delta},slot);
  return true;
 }
 
@@ -162,6 +170,7 @@ function rosterManager(required=false){
 function dismissUnit(slot){
  if(!Number.isInteger(slot)||run.owned[slot]==null||run.owned.length<=1)return false;
  run.sharedFactor+=unitCondition(slot).factor;
+ battleHistory.step('dismiss',{},slot);
  removeLostSlots([slot]);
  if(!run.party.length)run.party.push(0);
  return true;
@@ -297,7 +306,9 @@ function renderShop(el){
   $('sharedBalance').textContent=run.sharedFactor+'Rd';
   chooseDismissal({incoming:templates[offer.i].name,paidHire:true,onDecision(accept){
    delete shop.pendingHire;
-   if(accept)hiredMember({slot:gainUnit(offer.i,offer.look),pickup:offer.pickup});
+   const slot=accept?gainUnit(offer.i,offer.look):null;
+   battleHistory.step('hireDecision',{key:unitKey(templates[offer.i]),accepted:accept},slot);
+   if(accept)hiredMember({slot,pickup:offer.pickup});
    else{
     storeRun();
     speak('welcome',templates[offer.i].name+' の加入を断った（雇用料3Rd消費）',ui.icon('factor'));
@@ -385,7 +396,7 @@ function renderShop(el){
     }));
    }else{
     const cap=factorLimit(slot);
-    const reason=hasBond(member)?'（絆 ＋3）':cap>5?'（ヘイロー ＋'+(cap-5)+'）':'';
+    const reason=isTrio(member)?'（絆 ＋3・奉仕者 ＋2）':hasBond(member)?'（絆 ＋3）':cap>5?'（ヘイロー ＋'+(cap-5)+'）':'';
     const value=node('p','個人因子 '+c.factor+' / '+cap+'Rd'+reason);
     value.className='shopAmount';
     value.style.setProperty('--fill',100*c.factor/cap+'%');

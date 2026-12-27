@@ -1,10 +1,11 @@
 // カイルが所有・編成の1枠を使う。戦闘中は3人が別々に手番を持つ。
+const trioLightInterval=15;
 const christmasTrio=[
- ['kyle','カイル','寡黙なトナカイの獣人。'],
- ['tony','トニー','気さくなトナカイの獣人。'],
- ['rain','レイン','勝ち気なトナカイの獣人。']
-].map(([type,name,profile])=>({
- name,type,profile,category:'pc',companionOnly:type!=='kyle',normal:true,
+ ['kyle','カイル'],
+ ['tony','トニー'],
+ ['rain','レイン']
+].map(([type,name])=>({
+ name,type,category:'pc',companionOnly:type!=='kyle',normal:true,
  p:[5,2,10,6,12,10,2],atk:[4,0],power:[4,0],range:3,srange:6,
  skill:'none',cost:0,rage:20,spec:3,accuracy:9
 }));
@@ -28,7 +29,7 @@ function trioPosition(kyle,j){
 
 function startChristmasTrio(cfg){
  for(const kyle of units.filter(u=>u.type==='kyle')){
-  const teamState={id:kyle.id,nextLight:10,grenadesLeft:2,factorD:kyle.factorD,reviveUsed:false};
+  const teamState={id:kyle.id,nextLight:trioLightInterval,grenadesLeft:2,factorD:kyle.factorD,reviveUsed:false};
   const members=[kyle];
   for(const [j,template] of christmasTrio.slice(1).entries()){
    const ally=battleUnit({...template,...trioPosition(kyle,j),side:kyle.side,tactic:kyle.tactic,id:nextId++},cfg);
@@ -62,7 +63,7 @@ function tickChristmasLight(){
   const group=member.trio;
   if(!group||time+1e-8<group.nextLight)continue;
   // Advance the shared clock even at capacity or with no survivors. No queued summons.
-  group.nextLight+=10;
+  group.nextLight+=trioLightInterval;
   const source=units.find(v=>v.trio===group&&v.hp>0);
   if(!source||units.filter(v=>v.lightOwner===group.id&&v.hp>0).length>=2)continue;
   const memberLook=chooseLook(units.filter(v=>v.side===source.side&&v.hp>0).map(v=>v.memberLook),memberVariants.apostle);
@@ -126,10 +127,10 @@ function trioSheet(u,section,addAction){
  addAction('手榴弾','射程6・半径2 ／ 消費なし。威力5D6、通常命中時は半減。敵を2体以上巻き込めるときに優先する。3人で残り'+(u.trio?.grenadesLeft??2)+'回。');
  section('パッシブ能力');
  addAction('我らが望むはただ一つ','カイルの出撃時にトニーとレインが参戦。3人でスキルと使用回数を共有し、1人でも生存していれば効果が続く。');
- addAction('聖夜への灯火','10秒ごとに戦場のどこかに【クリスマスの使徒・少数派】を1体召喚する。この効果で同時に生存できるのは2体まで。');
+ addAction('聖夜への灯火',trioLightInterval+'秒ごとに戦場のどこかに【クリスマスの使徒・少数派】を1体召喚する。この効果で同時に生存できるのは2体まで。');
  section('SPE／カルマ');
  addAction('絆','加入時に因子＋3Rd、持ち越し上限＋3Rd。3人で因子を共有し、エールの補正量が＋1D6される。');
- addAction('奉仕者【トレーダー】','加入時に因子＋2Rd。エールの消費が2PPになる。');
+ addAction('奉仕者【トレーダー】','加入時に因子＋2Rd、持ち越し上限＋2Rd。エールの消費が2PPになる。');
  section('汎用AE');
  addAction('命中エール／回避エール','2PP ／ 3人以外の味方が命中・回避判定を行うとき、距離3以内のメンバーがそれぞれ20％で判定。成功した1人が＋2D6（絆込み）。');
 }

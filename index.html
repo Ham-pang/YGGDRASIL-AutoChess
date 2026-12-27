@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060e24">
 <title>鋼鉄のユグドラシル ｜ YGGDRASIL AUTO CHESS</title>
-<link rel="stylesheet" href="assets/ui/game.css?v=training1">
+<link rel="stylesheet" href="assets/ui/game.css?v=history1">
+<link rel="stylesheet" href="assets/ui/battle-history.css?v=3">
 <link rel="stylesheet" href="assets/ui/shop.css?v=shop2">
 <link rel="stylesheet" href="assets/ui/keywords.css?v=1">
 <link rel="icon" href="assets/ui/city.svg">
@@ -57,6 +58,7 @@
           <button id="relicGuide" data-icon="relic">レリック図鑑</button>
           <button id="eventGuide" data-icon="flag">イベント図鑑</button>
           <button id="keywordGuide" data-icon="log">キーワード</button>
+          <button id="battleHistory" data-icon="trophy">戦績</button>
         </nav>
       </div>
     </div>
@@ -179,7 +181,7 @@
 <script src="assets/ui/meika.js?v=heal1"></script>
 <script src="assets/ui/soboro.js?v=throw2"></script>
 <script src="assets/ui/taroman.js?v=sneak1"></script>
-<script src="assets/ui/events.js?v=eventChecks1"></script>
+<script src="assets/ui/events.js?v=eventChecks2"></script>
 <script src="assets/ui/battle-effects.js?v=6"></script>
 <script src="assets/ui/duo.js?v=rareRoll1"></script>
 <script src="assets/ui/duo-art.js"></script>
@@ -187,16 +189,19 @@
 <script src="assets/ui/doe.js?v=10"></script>
 <script src="assets/ui/luster.js?v=guard1"></script>
 <script src="assets/ui/terrain.js?v=boss1"></script>
-<script src="assets/ui/orders.js?v=counter1"></script>
+<script src="assets/ui/orders.js?v=history1"></script>
 <script src="assets/ui/cover.js?v=counter1"></script>
 <script src="assets/ui/sister.js?v=guard1"></script>
-<script src="assets/ui/shop.js?v=shop2"></script>
+<script src="assets/ui/shop.js?v=shop4"></script>
 <script src="assets/ui/keywords.js?v=counter1"></script>
 <script src="assets/ui/winter.js?v=winter14"></script>
 <script src="assets/ui/snow-giant.js?v=2"></script>
-<script src="assets/ui/christmas-trio.js?v=3"></script>
+<script src="assets/ui/christmas-trio.js?v=4"></script>
 <script src="assets/ui/ham.js?v=nail2"></script>
 <script src="assets/ui/training.js?v=1"></script>
+<script src="assets/ui/history-format.js?v=1"></script>
+<script src="assets/ui/cloud-history.js?v=1"></script>
+<script src="assets/ui/battle-history.js?v=3"></script>
 <script>
 'use strict';
 const gameVersion=document.getElementById('versionBadge').textContent.replace('Ver. ','');
@@ -798,6 +803,7 @@ const eventRelics=new Set(['unagi','birth','creation','cursedFace','socrates','w
 function availableRelics(){return Object.keys(relicBook).filter(k=>!eventRelics.has(k)&&!run.relics.includes(k))}
 function beginRun(){
  run={phase:'starter',level:1,losses:0,sharedFactor:0,owned:[],party:[],relics:[],positions:{},options:sample(pcs,3)};
+ battleHistory.enroll();
  showRun();
 }
 function nextLevel(ambush){
@@ -934,6 +940,7 @@ function recoverBeforeStage(slot,key){
  sound.play('dice');
  const amount=Math.min(c[key],die());
  run.sharedFactor--;c[key]-=amount;
+ battleHistory.step('boost',{stat:key==='hpMissing'?'HP':'PP',amount,cost:1},slot);
  if(run.phase==='prep'){
   if(!$('runStrip').hidden)updateRunIcons();
   storeRun();
@@ -1000,6 +1007,7 @@ function enterRewards(){
  run.phase='shop';showRun();
 }
 function rewardDone(){
+ battleHistory.checkpoint('leave');
  delete run.shop;
  if(run.level===10){run.phase='clear';showRun();return}
  advanceAfterRewards();
@@ -1266,6 +1274,7 @@ function showRun(animateRecruit=false){
  if(run.phase==='route')run.routes.forEach(prepareLooks);
  if(run.stage)prepareLooks(run.stage);
  if(run.level===10&&run.won&&['shop','joined'].includes(run.phase))run.phase='clear';
+ battleHistory.screen();
  storeRun();state='setup';view('run');const el=$('journey');el.replaceChildren();
  const headers={starter:'最初の仲間を選択',route:run.losses?'再挑戦するステージを選択（残り1戦）':'ステージを選択',prep:'出撃編成',joined:run.autoRecruit?'敵から仲間が加入':'ランダムな仲間',lost:'ラン終了',clear:'全10ステージクリア'};
  if(el.dataset.phase!==run.phase)window.scrollTo(0,0);
@@ -1294,7 +1303,7 @@ function showRun(animateRecruit=false){
  if(run.phase==='route')el.append(node('p','クリア報酬　共有因子 ＋'+run.level+'Rd'));
  const grid=node('div',undefined,'runGrid');el.append(grid);
  if(run.phase==='starter')run.options.forEach(i=>grid.append(unitCard(i,()=>{
-  gainUnit(i);nextLevel();
+  const slot=gainUnit(i);battleHistory.step('pick',{},slot);nextLevel();
  })));
  if(run.phase==='route')run.routes.forEach((stage,j)=>{
   const b=button('',()=>chooseRoute(j),'routeCard route');
@@ -1460,7 +1469,7 @@ function derive(u,cfg=settings()){
 }
 function baseStats(u,cfg){
  if(u.type==='snowGiant')return {hp:15,pp:0,def:8,res:8,agi:15,ss:15,hit:15,evade:15,dice:1};
- if(isTrio(u))return {hp:20,pp:25,def:3,res:3,agi:8,ss:15,hit:15,evade:15,dice:1};
+ if(isTrio(u))return {hp:20,pp:20,def:3,res:3,agi:8,ss:15,hit:15,evade:15,dice:1};
  if(u.type==='nikolaus')return {hp:1224,pp:Infinity,def:7,res:10,agi:20,ss:22,hit:12,evade:24,dice:1};
  if(u.type==='snowGolem')return {hp:10,pp:0,def:8,res:8,agi:10,ss:10,hit:10,evade:10,dice:1};
  if(u.type==='mina')return {hp:14,pp:36,def:1,res:7,agi:12,ss:17,hit:5,evade:15,dice:1};
@@ -1910,7 +1919,6 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
  }
  if(!guide)identity.append(unitFace(u));
  identity.append(tags);el.append(identity);
- if(guide&&isTrio(u))el.append(node('p',u.profile+(u.companionOnly?' カイルの出撃時に参戦。':'')));
  const charisma=charismaDice(u,lineup);
 
  const strongest=strongestAttack(u),unity=cohesion(u,lineup),groupBonus=grigoriBonus(u,lineup),penalty=nekoPenalty(u);
@@ -1934,7 +1942,6 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   rows[3]=[['格闘','1D6+1'],['武器','6D6+0'],['能力','3D6+0']];
   rows.push([['能力タイプ','クリエイター']]);
  }
- if(isTrio(u))rows.push([['能力タイプ','アンノウン']]);
  if(u.type==='snowGolem')rows.push([['創造タイプ','攻撃型'],['付加補正量',8]]);
  if(live&&miracleBonus(u))for(const cell of rows[3])cell[1]+=' ＋24';
  if(u.type==='workBot')rows.push([['能力','なし'],['コンディション','3.4']]);
@@ -4377,7 +4384,12 @@ function stationary(u){
  return (u.type==='kagami'&&u.mirrorTrap)||u.type==='salt';
 }
 function separate(){let live=units.filter(u=>u.hp>0&&!u.ambush&&u.winterCast?.kind!=='sleigh');for(let pass=0;pass<5;pass++)for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){let a=live[i],b=live[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d>=.53||!clearFooting(a,b)||passingOnStairs(a,b))continue;if(d<.00001){dx=1;dy=0;d=.00001}let n=Math.hypot(dx,dy),push=(.53-d)/2;if(!stationary(a))groundStep(a,-dx/n*push,-dy/n*push);if(!stationary(b))groundStep(b,dx/n*push,dy/n*push)}}
-function battleUnit(u,cfg){if(u.type==='doe')u={...u,x:u.side?11:0};let s=derive(u,cfg);prepareBattleStats(u,s);
+function battleUnit(u,cfg){
+ const member=createBattleUnit(u,cfg);
+ battleHistory.join(member);
+ return member;
+}
+function createBattleUnit(u,cfg){if(u.type==='doe')u={...u,x:u.side?11:0};let s=derive(u,cfg);prepareBattleStats(u,s);
  if(u.type==='snowGiant'){s.def+=snowWall.def;s.res+=snowWall.res}
  const carry=mode==='rogue'&&u.side===0&&Number.isInteger(u.slot)?nextDeployment(u.slot):null;const extend=r=>r===3&&equipped(u,'nav')?6:r;return {...clone(u),tactic:tacticOf(u),eggReversals:u.type==='eggra'?4:0,mirrorTrap:u.type==='kagami',meditations:['kagami','pj'].includes(u.type)?2:0,range:extend(u.range),srange:extend(u.srange),s,hp:carry?.hp??s.hp,pp:carry?.pp??s.pp,tongueUses:u.type==='jiro'?2:0,miracle:['marina','soboro'].includes(u.type)?1:0,comedy:u.type==='marina'?2:0,fateDodges:u.type==='tomi'?2:u.type==='marina'?1:0,reversals:['tomi','seer'].includes(u.type)?2:0,hawkEyes:u.type==='seer'?2:0,defenseRiseUses:u.type==='hamcel'?5:0,galeUses:u.type==='aiou'?2:0,podAmmo:u.type==='viznar'?3:0,failSafeUses:u.type==='family'?2:0,mentalArmor:u.type==='hayato'?5:0,armor:u.type==='zeed'?5:0,retries:['aaron','waku','hamcel'].includes(u.type)?2:0,badLuck:['seer','totori','workBot'].includes(u.type)?2:0,grenadesLeft:u.type==='yagi'||isTrio(u)?2:1,cheers:3,evadeUses:5,guards:['mom','ham','luster'].includes(u.type)?2:0,caution:u.type==='cherry'?2:0,symptoms:[],burnTurns:0,resolveUsed:false,fireCharge:0,ppSpent:0,factorD:holdsFactors(u)?(carry?.c.factor??initialFactor(u)):0,depth:carry?.c.depth??0,rageNow:carry?.rage??u.rage,cd:cfg.interval/(1+s.agi*cfg.agility),move:0,stun:0,weak:0,actions:0,dealt:0,healed:0,kx:0,ky:0,flash:0,retreat:false,intent:"接近"}}
 function summonDolls(owner,cfg){
@@ -4594,9 +4606,10 @@ function battleMusic(){
  const boss=mode==='rogue'?run.level===10:roster.some(u=>unitCategory(u)==='boss');
  return boss?'boss':'battle';
 }
-function start(){$('outcome').hidden=true;if(![0,1].every(side=>roster.some(u=>u.side===side))){$('result').textContent='両チームにユニットを配置してください';return}if(mode!=='rogue'&&roster.some(u=>unitCategory(u)!=='boss'&&u.type!=='hamcel'&&u.type!=='kuro'&&u.type!=='snowGiant'&&u.p.reduce((a,b)=>a+b,0)>(u.type==='yagi'?55:u.normal?48:47))){$('result').textContent='配分の上限超過を修正してください';return}if(mode==='rogue'){rememberPositions();$('homeBtn').hidden=true;$('backPrep').disabled=true}spentRelics=new Set();
+function start(){$('outcome').hidden=true;if(![0,1].every(side=>roster.some(u=>u.side===side))){$('result').textContent='両チームにユニットを配置してください';return}if(mode!=='rogue'&&roster.some(u=>unitCategory(u)!=='boss'&&u.type!=='hamcel'&&u.type!=='kuro'&&u.type!=='snowGiant'&&u.p.reduce((a,b)=>a+b,0)>(u.type==='yagi'?55:u.normal?48:47))){$('result').textContent='配分の上限超過を修正してください';return}if(mode==='rogue'){battleHistory.prepareRun();rememberPositions();$('homeBtn').hidden=true;$('backPrep').disabled=true}spentRelics=new Set();
  if(mode==='training')trainingBattleRelics=trainingRelics.slice();
  let cfg=settings();units=roster.map(u=>battleUnit(u,cfg));
+ battleHistory.begin();
  for(const u of roster)delete u.order;
  resetWinter();
  guardPlans.clear();
@@ -5454,6 +5467,7 @@ const banner=$('outcome');
 banner.style.animationDelay=units.some(gridFalling)?'.35s':'0s';
 banner.style.color=['var(--blue)','var(--red)'][winner]||'#ffdb89';banner.textContent=message;banner.hidden=false;$('result').textContent=message;log($('result').textContent);refresh();
 if(mode==='rogue')afterBattle(winner);
+battleHistory.finish(winner);
 const ending=mode==='rogue'&&runEnding();
 sound.scene(ending||'quiet');
 if(!ending)sound.play(winner===null?'draw':winner===0?'win':'lose');
@@ -6410,6 +6424,7 @@ function openTagBook(selected=null,restore=false){
 $('tagBook').onclick=()=>openTagBook();
 $('unitBook').onclick=()=>openUnitGuide();
 $('eventGuide').onclick=openEventGuide;
+$('battleHistory').onclick=()=>battleHistory.open();
 $('relicGuide').onclick=function openRelics(){
  const body=guidePage('レリック図鑑');guideControls(body,'relics',openRelics);
  const rows=guideTable(body,['レリック','効果']);
@@ -6756,7 +6771,7 @@ $('freshRun').onclick=()=>{
 $('rogueMode').onclick=rogueMode;$('trainingMode').onclick=trainingMode;$('homeBtn').onclick=titleScreen;
 document.addEventListener?.('click',event=>{
  if(mode!=='rogue'||run?.phase!=='result'||$('battleMain').hidden||$('unitPanel').open)return;
- if($('relicPanel').open||event.target.closest('.relicStrip,#runStatus'))return;
+ if($('guide').open||$('relicPanel').open||event.target.closest('#library,.relicStrip,#runStatus'))return;
  event.preventDefault();event.stopImmediatePropagation();enterRewards();
 },true);
 $('runResult').onclick=()=>{if(mode==='rogue'&&run.phase==='result')enterRewards()};
