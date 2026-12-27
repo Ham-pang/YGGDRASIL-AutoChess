@@ -57,6 +57,91 @@ async function main(){
   const sim=await dev.evaluate(simulate,config);
   assert.equal(sim.trials.length,3);assert.equal(sim.trials[0].fights.length,2);
   assert.deepEqual(sim,await dev.evaluate(simulate,config));
+  const checked=await dev.evaluate(()=>{
+   const make=(type,side)=>{
+    const template=type==='snowGiant'?snowGiantTemplate:templates[byKey[type]];
+    const u=createBattleUnit({...template,side,id:nextId++,x:4,y:2},settings());
+    u.s.hp=u.hp=500;
+    return u;
+   };
+   state='running';time=0;trainingBattleRelics=[];units=[];
+   const src=make('salt',0),ally=make('mohawk',0),enemy=make('mohawk',1);
+   const totals=u=>[u.dealt,u.friendlyDamage,u.selfDamage];
+   units=[src,ally,enemy];
+   hurt(enemy,11,{source:src});hurt(ally,17,{source:src});
+   takeRecoil(src,7);hurt(src,5,{source:src});hurt(src,3,{attackKind:'territory'});
+   const direct=totals(src);
+   trainingBattleRelics=['unagi'];
+   hurt(ally,25,{source:src});hurt(src,2,{selfDamage:true});
+   const reduced=totals(src);
+   trainingBattleRelics=[];
+   Object.assign(enemy,{bleedTurns:1,bleedAt:0,bleedSource:src.id,venomTicks:1,venomAt:0,venomSource:src.id,burnTurns:1,burnAt:0,burnSource:src.id});
+   tickDamage(enemy);
+   const dot=totals(src);
+   // A train hitting an enemy and an ally must not add the same impact twice.
+   src.s.hit=500;rng=()=>.5;
+   const prev=[enemy.hp,ally.hp];
+   for(const v of [enemy,ally])attack(src,v,true,'train',0,false,[],src.y);
+   const train={added:[src.dealt-dot[0],src.friendlyDamage-dot[1]],lost:[prev[0]-enemy.hp,prev[1]-ally.hp]};
+   const doe=make('doe',1);doe.x=ally.x;
+   units=[doe,ally,enemy];tickPainVeils(2);
+   const giant=make('snowGiant',1);
+   units=[giant,ally,enemy];time=dotInterval;tickSnowWorld();
+   const kuro=make('kuro',0);
+   units=[kuro,ally,enemy];
+   hurt(enemy,6,{source:kuro});transformKuro(kuro);hurt(ally,12,{source:kuro});
+   return {direct,reduced,dot,train,veil:totals(doe),snow:totals(giant),before:kuro.damageBeforeTransformation,post:kuro.dealt-kuro.damageBeforeTransformation};
+  });
+  assert.deepEqual(checked.direct,[11,17,12]);
+  assert.deepEqual(checked.reduced,[11,18,14]);
+  assert.deepEqual(checked.dot,[22,18,14]);
+  assert(checked.train.lost.every(d=>d>0));
+  assert.deepEqual(checked.train.added,checked.train.lost);
+  assert.deepEqual(checked.veil,[3,3,0]);
+  assert.deepEqual(checked.snow,[4,4,2]);
+  assert.equal(checked.before,6);assert.equal(checked.post,12);
+  const rules=await dev.evaluate(()=>{
+   const pools={all:[[0],[1]],pickup:[[2],[3]]};
+   const draw=(values,random=false,pool=pools)=>{
+    rng=()=>values.shift()??0;
+    return drawShopHire(pool,random).i;
+   };
+   // Cover every percentile, including the first miss at each cutoff.
+   const counts=Array.from({length:100},(_,i)=>i/100);
+   const rates=[
+    counts.filter(v=>draw([v,0])===3).length,
+    counts.filter(v=>draw([0,v])===3).length,
+    counts.filter(v=>draw([.5,v])===1).length,
+    counts.filter(v=>draw([v],true)===1).length
+   ];
+   const fallback=[draw([0,.15],false,{...pools,pickup:[[],[]]}),draw([0,0],false,{...pools,pickup:[[2],[]]})];
+   const stages=[
+    {ids:[byKey.kyle,byKey.apostle,byKey.apostle,byKey.apostle]},
+    {ids:lineupIds(stageLineups[7][bomberEncounter])},
+    {ids:[byKey.doe,byKey.mina,byKey.mohawk],reinforcement:'picking'},
+    {ids:[byKey.mohawk],reinforcement:'unagi'}
+   ];
+   mode='rogue';
+   run={phase:'shop',level:7,sharedFactor:0,owned:[],party:[],relics:['speed'],stage:stages[0]};
+   const agi=[0,1].map(side=>{
+    const s={agi:10};prepareBattleStats({...templates[byKey.hamcel],side},s);return s.agi;
+   });
+   gainUnit(byKey.hamcel);gainUnit(byKey.kyle);gainUnit(byKey.mohawk);
+   settleFactors(new Set(run.party),true);
+   prepareRunEconomy();prepareRunEconomy();
+   const balance=run.sharedFactor,cap=factorLimit(0);
+   const invalid=[transferFactor(0,cap+1),transferFactor(0,.5),transferFactor(2,1)];
+   run.sharedFactor=1;
+   const tooShort=[hireAtShop(true),hireAtShop(false),run.sharedFactor];
+   return {rates,fallback,agi,rewards:stages.map(stageClearReward),balance,cap,invalid,tooShort};
+  });
+  assert.deepEqual(rules.rates,[50,50,15,30]);
+  assert.deepEqual(rules.fallback,[0,2]);
+  assert.deepEqual(rules.agi,[13,10]);
+  assert.deepEqual(rules.rewards,[6,10,9,4]);
+  assert.equal(rules.balance,9);assert.equal(rules.cap,8);
+  assert.deepEqual(rules.invalid,[false,false,false]);
+  assert.deepEqual(rules.tooShort,[undefined,undefined,1]);
   await dev.close();await close();
   console.log('v1 migration, training export, deterministic developer-only replay OK');
 
@@ -72,8 +157,16 @@ async function main(){
     chooseRoute(turn);openDeployment();
     roster[0].order={kind:'move',x:2,y:3};
     start();
+    if(turn){
+     const [kyle,girl]=units,tony=units.find(u=>u.type==='tony'),enemy=units.find(u=>u.side===1);
+     enemy.hp=enemy.s.hp=100;
+     hurt(enemy,17,{source:kyle});hurt(enemy,9,{source:girl});
+     // The girl would win 24 to 19 if the blast on her own side were counted.
+     hurt(tony,10,{source:girl});hurt(units.find(u=>u.type==='rain'),5,{source:girl});
+     hurt(tony,2,{source:kyle});takeRecoil(kyle,3);
+     hurt(kyle,1,{source:tony});units[1].hp=0;
+    }
     for(const u of units)if(u.side===turn)u.hp=0;
-    if(turn){units[0].dealt=17;units[1].hp=0}
     for(let i=0;i<3800&&state==='running';i++)tick(.05);
     enterRewards();
    }
@@ -81,7 +174,7 @@ async function main(){
    const balance=run.sharedFactor;
    if(buyRelic('not-for-sale'))throw Error('Invalid sale');
    document.querySelector('[data-shop-key="'+stock[0]+'"]').click();
-   return {routes,stock,balance};
+   return {routes,stock,balance,best:run.restReport.find(s=>s.includes('最多ダメージ'))};
   });
   await p.reload();
   await find('#rogueMode').click();
@@ -91,7 +184,11 @@ async function main(){
    const {stock}=run.shop;
    if(buyRelic(stock[0]))throw Error('Duplicate sale');
    buyRelic(stock[1]);buyRelic(stock[2]);
-   transferFactor(0,-1);
+   document.querySelector('.shopTabs [data-page="give"]').click();
+   const click=key=>document.querySelector('[data-shop-key="'+key+'0"]').click();
+   click('takeAll');
+   click('giveMax');
+   click('take');
    const c=unitCondition(0);
    c.hpMissing=10;c.ppMissing=12;c.depth=2;
    recoverBeforeStage(0,'hpMissing');recoverBeforeStage(0,'ppMissing');treatAtShop(0);
@@ -99,7 +196,7 @@ async function main(){
    dismissUnit(2);
    while(run.owned.length<10)gainUnit(byKey.mohawk);
    showRun();
-   document.querySelector('[data-page="hire"]').click();
+   document.querySelector('.shopTabs [data-page="hire"]').click();
    document.querySelector('[data-shop-key="randomHire"]').click();
   });
   await find('.dismissDialog button').filter({hasText:'加入を断る'}).click();
@@ -107,7 +204,7 @@ async function main(){
    rewardDone();
    const ev=run.event;
    rollEventSkill(0,'読心',null,12);
-   ev.result={success:true,report:'SecretPlayerName'};
+   ev.id='factoryCart';ev.result={success:true,report:'SecretPlayerName'};
    finishInterlude();
    chooseRoute(2);openDeployment();
    start();
@@ -127,7 +224,20 @@ async function main(){
   const fights=of('battle');
   assert.deepEqual(fights.map(r=>r.result),['loss','win','win']);
   assert.deepEqual(fights.map(r=>r.attempt),[1,2,1]);
-  assert.equal(fights[1].members[0].damage,17);
+  assert.equal(fights[0].reward,null);
+  assert.equal(fights[2].level,2);
+  const stage=of('choice')[2].stage;
+  assert.equal(stage.extra.length,1);
+  assert.equal(fights[2].reward.level,stage.enemies.length+stage.extra.length);
+  assert.equal(await p.evaluate(r=>yggHistoryFormat.forCloud(r).reward.level,fights[2]),fights[2].reward.level);
+  assert.match(expected.best,/カイル/);
+  const trio=[...fights[1].members,...fights[1].reinforcements].filter(m=>['kyle/','tony/','rain/'].includes(m.key)&&m.side===0);
+  assert.equal(trio.length,3);
+  for(const {stats:s} of trio)assert.deepEqual([s.ss,s.hit,s.evade,s.dice],[12,12,12,1]);
+  const totals=m=>[m.damage,m.friendlyDamage,m.selfDamage];
+  assert.deepEqual(totals(fights[1].members[0]),[17,2,3]);
+  assert.deepEqual(totals(fights[1].members[1]),[9,15,0]);
+  assert.deepEqual(totals(trio.find(m=>m.key==='tony/')),[0,1,0]);
   assert.equal(fights[1].members[1].status,'down');
   assert.equal(fights[1].members[0].orders,1);
   assert(fights[1].reinforcements.some(m=>m.key==='tony/'));
@@ -140,13 +250,17 @@ async function main(){
   assert.deepEqual(of('buy').map(r=>r.relic),expected.stock);
   assert.deepEqual(of('buy').map(r=>r.cost),[5,5,6]);
   assert.equal(of('buy')[2].balance,expected.balance-16);
-  assert.equal(of('transfer').length,1);
+  const startFactor=of('shop')[0].roster[0].factor;
+  assert.deepEqual(of('transfer').map(r=>r.delta),[-startFactor,10,-1]);
+  assert.deepEqual(of('transfer').map(r=>r.unit.factor),[0,10,9]);
   assert.deepEqual(of('boost').map(r=>r.stat),['HP','PP']);
   assert.equal(of('treat')[0].unit.depth,1);
   assert.equal(of('treat')[0].unit.hp,of('treat')[0].unit.maxHP);
   assert.deepEqual(of('hire').map(r=>r.random),[true,false,true]);
+  assert.equal(of('shop')[0].hirePrice,2);
+  assert.deepEqual(of('hire').map(r=>r.cost),[2,2,2]);
   assert(of('hire')[2].pending);assert.equal(of('hireDecision')[0].accepted,false);
-  assert.equal(of('leave')[0].balance,expected.balance-16+1-2-10-9);
+  assert.equal(of('leave')[0].balance,expected.balance-16+startFactor-9-2-10-6);
   assert.deepEqual(of('leave')[0].relics,expected.stock);
   assert.equal(of('dismiss')[0].unit.member,fights[1].members[2].member);
   assert.equal(fights[2].members[2].member,fights[1].members[3].member);
@@ -157,7 +271,10 @@ async function main(){
   console.log('Loss, retry, survival, damage, store, item prices, hiring, refusal and next stage OK',rows.length,'records');
   const rr=fights.at(-1);
   const other={...rr,id:'a'.repeat(32),runId:'b'.repeat(32),stage:'<b>Other</b>',level:10,ending:'clear'};
-  const lost={...rr,schema:'ygg-play-v1',id:'c'.repeat(32),runId:'d'.repeat(32),level:8,result:'loss',ending:'lost'};
+  const lost={...structuredClone(rr),schema:'ygg-play-v1',id:'c'.repeat(32),runId:'d'.repeat(32),level:8,result:'loss',ending:'lost'};
+  for(const m of [...lost.members,...lost.reinforcements]){
+   delete m.friendlyDamage;delete m.selfDamage;m.damage=999;
+  }
   await find('.historyTools input[type=file]').setInputFiles([file('own.json',saved),
    file('new.json',{schema:saved.schema,runs:[{id:other.runId,entries:[other]}],training:[]}),
    file('old.json',{schema:'ygg-play-v1',battles:[lost]}),file('bad.json',{foo:0})]);
@@ -165,10 +282,14 @@ async function main(){
   console.log('merge',await find('.historyNotice').innerText());
   assert((await find('.historyNotice').innerText()).includes('重複 5戦'));
   assert((await find('.historyTotal').innerText()).includes('1 / 2'));
+  const summary=await find('.historyResults > .historyTable').first().innerText();
+  assert.match(summary,/味方へのダメージ/);assert.match(summary,/自傷/);assert.match(summary,/旧集計/);
+  assert.match(summary,/カイル.*4\.3\s+0\.5\s+0\.8\s+999\.0/);
   assert.equal((await read()).runs.length,1);
   await find('.historyFilters select').nth(2).selectOption('1');
   await find('.historyStage>summary').first().click();
   const detail=await find('.historyStageBody').first().innerText();
+  assert(detail.includes('共有から10Rd譲渡')&&detail.includes('勧誘')&&detail.includes('ランダム雇用'));
   assert(detail.includes('再挑戦')&&detail.includes('−6Rd')&&detail.includes('辞退')&&detail.includes('退店時'));
   await p.setViewportSize({width:390,height:812});
   await p.evaluate(()=>document.querySelectorAll('.historyStageBody details').forEach(el=>el.open=true));

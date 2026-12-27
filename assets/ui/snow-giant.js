@@ -42,8 +42,7 @@ function tickSnowWorld(){
   log(team(g)+' スノーワールド　全域に低温ダメージ4');
   for(const v of units.slice()){
    if(v.hp<=0||v.venomPending||v.faint)continue;
-   const n=hurt(v,snowBody(v)?snowDamage(4,false,'snowWorld'):4,{source:g,showHit:false,attackKind:'snowWorld'});
-   if(g.side!==v.side)g.dealt+=n;
+   hurt(v,snowBody(v)?snowDamage(4,false,'snowWorld'):4,{source:g,showHit:false,attackKind:'snowWorld'});
   }
  }
 }

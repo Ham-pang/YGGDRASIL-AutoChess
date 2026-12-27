@@ -95,7 +95,8 @@ function createBenchmark() {
   }
   function bank() {
     run.owned.forEach((id,i)=>{
-      while (unitCondition(i).factor>0 && transferFactor(i,-1)) {}
+      const amount=unitCondition(i).factor;
+      if(amount>0)transferFactor(i,-amount);
     });
   }
   function shop(anchor, reserve) {
@@ -103,8 +104,8 @@ function createBenchmark() {
     delete run.shop;
     prepareRunEconomy();
     bank();
-    const hire=()=>{ if(run.sharedFactor>=3+reserve && run.owned.length<ownedLimit) hireAtShop(true); };
-    while (run.owned.length<partyLimit && run.sharedFactor>=3+reserve) hire();
+    const hire=()=>run.sharedFactor>=hireRules.price+reserve && run.owned.length<ownedLimit && hireAtShop(true);
+    while (run.owned.length<partyLimit && hire()) {}
     chooseTeam(anchor);
     const stock=run.shop.stock.slice().sort((a,b)=>priority(b)-priority(a));
     for(const k of stock) {
@@ -148,13 +149,13 @@ function createBenchmark() {
     for(let level=1; level<=3; level++){
       if(!fight(level,n,0)) return level-1;
       seed(n+level*78979);
-      shop(0,level===3?3:0);
+      shop(0,level===3?hireRules.price:0);
     }
     return 3;
   }
   function midgame(base,id,n) {
     run=clone(base);
-    run.sharedFactor-=3;
+    run.sharedFactor-=hireRules.price;
     const anchor=gainUnit(id);
     if(anchor<0 || run.sharedFactor<0)throw Error('Invalid camp');
     let last=3;
@@ -201,7 +202,7 @@ function createBenchmark() {
       for(const id of starters){
         const level=opening(id,n);
         opened.set(id,level);
-        if(level===3 && run.sharedFactor>=3)camps.push(clone(run));
+        if(level===3 && run.sharedFactor>=hireRules.price)camps.push(clone(run));
       }
       const route=scene(n,j);
       const rows=list.map(id=>{
@@ -209,7 +210,7 @@ function createBenchmark() {
         // Repeat the opening with fresh drops if every eligible camp already owns this PC.
         for(let k=1; !base && k<=100; k++){
           const first=starters[k%starters.length];
-          if(first!==id && opening(first,n+k*211)===3 && run.sharedFactor>=3 && !run.owned.includes(id))base=clone(run);
+          if(first!==id && opening(first,n+k*211)===3 && run.sharedFactor>=hireRules.price && !run.owned.includes(id))base=clone(run);
         }
         if(!base)throw Error('No matching camp');
         const [last,buys,items,stage]=midgame(base,id,n);

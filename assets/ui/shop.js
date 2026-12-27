@@ -18,6 +18,13 @@ function awardPersonalFactor(slot,amount){
  unitCondition(slot).factor+=amount;
  return bankSurplus(slot);
 }
+// 敵編成欄と同じ内訳で計算する。開戦後に増える同行者や召喚は含めない。
+function stageClearReward(stage){
+ return enemyEntries(stage).reduce((sum,[i,count])=>{
+  const kind=unitCategory(templates[i]);
+  return sum+count*(kind==='pc'||kind==='boss'?3:1);
+ },0);
+}
 function settleFactors(deployed,won,sharedAwards=0){
  let overflow=0,halo=0;
  run.owned.forEach((id,slot)=>{
@@ -29,12 +36,13 @@ function settleFactors(deployed,won,sharedAwards=0){
   overflow+=bankSurplus(slot);
  });
  if(!won)return;
- run.clearPay={level:run.level,halo,overflow,sharedAwards};
- run.sharedFactor+=run.level+halo+sharedAwards;
+ const base=run.stage?.ids?stageClearReward(run.stage):run.level; // 敵編成が残っていない旧セーブのみ旧報酬
+ run.clearPay={level:run.level,base,halo,overflow,sharedAwards};
+ run.sharedFactor+=base+halo+sharedAwards;
 }
 function clearPayText(){
- const {level,halo,overflow,sharedAwards}=run.clearPay;
- return 'クリア報酬 ＋'+level+'Rd'+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'')+(sharedAwards?'　汎用 ＋'+sharedAwards+'Rd':'');
+ const {level,base=level,halo,overflow,sharedAwards}=run.clearPay;
+ return 'クリア報酬 ＋'+base+'Rd'+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'')+(sharedAwards?'　汎用 ＋'+sharedAwards+'Rd':'');
 }
 function prepareRunEconomy(){
  // 旧版の未選択報酬は、元のレリック候補を含む店に一度だけ移行する。
@@ -48,36 +56,39 @@ function prepareRunEconomy(){
  run.shop={stock:first.concat(sample(pool.filter(k=>!first.includes(k)),3-first.length))};
  delete run.rewardRelic;
 }
+const hireRules={price:2,pickup:50,pickupUnique:50,normalUnique:15,randomUnique:30};
 function shopCandidates(random=false){
  const generic=basics.filter(i=>!templates[i].eventOnly),unique=pcs.filter(i=>!run.owned.includes(i));
  const enemies=new Set(!random&&run.stage?enemyEntries(run.stage).map(([i])=>i):[]);
  return {all:[generic,unique],pickup:[generic.filter(i=>enemies.has(i)),unique.filter(i=>enemies.has(i))]};
 }
 function drawShopHire(pools,random=false){
- const pickup=!random&&rng()<.5&&pools.pickup.some(list=>list.length);
+ const pickup=!random&&rng()<hireRules.pickup/100&&pools.pickup.some(list=>list.length);
  const pool=pickup?pools.pickup:pools.all;
- const kind=rng()<(random||pickup ? .5 : .25)?1:0;
+ const uniqueRate=random?hireRules.randomUnique:pickup?hireRules.pickupUnique:hireRules.normalUnique;
+ const kind=rng()<uniqueRate/100?1:0;
  const list=pool[kind].length?pool[kind]:pool[1-kind];
  if(!list.length)return;
  return {i:pick(list),pickup};
 }
 function hireAtShop(random=false){
- if(run.phase!=='shop'||run.sharedFactor<3||run.shop.pendingHire)return;
+ const cost=hireRules.price;
+ if(run.phase!=='shop'||run.sharedFactor<cost||run.shop.pendingHire)return;
  const drawn=drawShopHire(shopCandidates(random),random);
  if(!drawn)return;
  const {i,pickup}=drawn,type=templates[i].type;
  const looks=pickup&&(type==='grigori'||memberVariants[type])?enemyLooks(run.stage,type):[];
  const look=looks.length?pick(looks):undefined;
- run.sharedFactor-=3;
+ run.sharedFactor-=cost;
  if(run.owned.length>=ownedLimit){
   // 支払いと抽選を確定し、再開時も同じ候補で入れ替えを待つ。
-  run.shop.pendingHire={i,pickup,look};
-  battleHistory.step('hire',{key:unitKey(templates[i]),random,pickup,cost:3,pending:true});
+  run.shop.pendingHire={i,pickup,look,cost};
+  battleHistory.step('hire',{key:unitKey(templates[i]),random,pickup,cost,pending:true});
   storeRun();
   return;
  }
  const slot=gainUnit(i,look);
- battleHistory.step('hire',{key:unitKey(templates[i]),random,pickup,cost:3,pending:false},slot);
+ battleHistory.step('hire',{key:unitKey(templates[i]),random,pickup,cost,pending:false},slot);
  return {slot,pickup};
 }
 // イベントでの入手や没収とは独立して、ラン中の購入数だけで価格を決める。
@@ -105,7 +116,7 @@ function treatAtShop(slot){
  return true;
 }
 function transferFactor(slot,delta){
- if(run.phase!=='shop'||!Number.isInteger(slot)||run.owned[slot]==null||!holdsFactors(ownedUnit(slot))||![-1,1].includes(delta))return false;
+ if(run.phase!=='shop'||!Number.isInteger(slot)||run.owned[slot]==null||!holdsFactors(ownedUnit(slot))||!Number.isSafeInteger(delta)||!delta)return false;
  const c=unitCondition(slot);
  if(run.sharedFactor<delta||c.factor+delta<0||c.factor+delta>factorLimit(slot))return false;
  c.factor+=delta;
@@ -176,13 +187,13 @@ function dismissUnit(slot){
  return true;
 }
 
-function chooseDismissal({required=false,incoming,onDecision,paidHire=false}={}){
+function chooseDismissal({required=false,incoming,onDecision,paidHire=0}={}){
  if(document.querySelector('.dismissDialog'))return;
  const d=node('dialog',undefined,'dismissDialog');
  d.setAttribute('aria-labelledby','dismissTitle');
  const title=node('h2',incoming?incoming+' の加入':required?'所持上限を超えています':'仲間を解雇');
  title.id='dismissTitle';
- const reason=paidHire?'雇用料3Rdは支払い済みです。入れ替える仲間を選んでください。加入を断っても返金されません。':incoming?'満員です。入れ替える仲間を選ぶか、加入を断ってください。':
+ const reason=paidHire?'雇用料'+paidHire+'Rdは支払い済みです。入れ替える仲間を選んでください。加入を断っても返金されません。':incoming?'満員です。入れ替える仲間を選ぶか、加入を断ってください。':
   required?'あと'+(run.owned.length-ownedLimit)+'人を解雇すると続けられます。':'解雇する仲間を選んでください。';
  const list=node('div',undefined,'dismissList'),detail=node('p','所持因子はすべて共有因子に戻ります。');
  detail.setAttribute('aria-live','polite');
@@ -304,14 +315,15 @@ function renderShop(el){
   const offer=shop.pendingHire;
   if(!offer)return;
   $('sharedBalance').textContent=run.sharedFactor+'Rd';
-  chooseDismissal({incoming:templates[offer.i].name,paidHire:true,onDecision(accept){
+  const paidHire=offer.cost??3; // 旧セーブでは3Rdを支払い済み
+  chooseDismissal({incoming:templates[offer.i].name,paidHire,onDecision(accept){
    delete shop.pendingHire;
    const slot=accept?gainUnit(offer.i,offer.look):null;
    battleHistory.step('hireDecision',{key:unitKey(templates[offer.i]),accepted:accept},slot);
    if(accept)hiredMember({slot,pickup:offer.pickup});
    else{
     storeRun();
-    speak('welcome',templates[offer.i].name+' の加入を断った（雇用料3Rd消費）',ui.icon('factor'));
+    speak('welcome',templates[offer.i].name+' の加入を断った（雇用料'+paidHire+'Rd消費）',ui.icon('factor'));
     refresh();
    }
   }});
@@ -321,8 +333,9 @@ function renderShop(el){
   const pool=shopCandidates(),candidates=pool.pickup.flat();
   const info=node('div',undefined,'shopInfo');
   const uniqueRate=([generic,unique],rate)=>!unique.length?'汎用のみ':!generic.length?'固有のみ':'固有'+rate+'％';
-  const odds=candidates.length?'50％でピックアップ。通常は'+uniqueRate(pool.all,25)+'、ピックアップ時は'+uniqueRate(pool.pickup,50)+'。':'全キャラから抽選（'+uniqueRate(pool.all,25)+'）。';
-  info.append(node('strong','ランダムな雇用'),node('p',odds));
+  const normal=uniqueRate(pool.all,hireRules.normalUnique);
+  const odds=candidates.length?hireRules.pickup+'％で直近の敵をピックアップ（'+uniqueRate(pool.pickup,hireRules.pickupUnique)+'）。それ以外は全候補から抽選（'+normal+'）。':'全候補から抽選（'+normal+'）。';
+  info.append(node('strong','勧誘'),node('p',odds));
   if(candidates.length){
    const faces=node('div',undefined,'shopPickup');
    faces.append(node('small','直近の敵'));
@@ -335,9 +348,9 @@ function renderShop(el){
    info.append(faces);
   }
   const full=run.owned.length>=ownedLimit;
-  if(full)list.append(node('p','満員のため雇用後に入れ替えます。加入を断っても3Rdを消費します。','shopHireNotice'));
+  if(full)list.append(node('p','満員のため雇用後に入れ替えます。加入を断っても'+hireRules.price+'Rdを消費します。','shopHireNotice'));
   function hireButton(random){
-   return control(random?'randomHire':'hire','雇う',3,pool.all.some(a=>a.length),random?'完全ランダムで1人雇う':'ランダムに1人雇う',()=>{
+   return control(random?'randomHire':'hire','雇う',hireRules.price,pool.all.some(a=>a.length),random?'ランダム雇用で1人雇う':'1人勧誘する',()=>{
     const hired=hireAtShop(random);
     if(hired)hiredMember(hired);
     else resolveHire();
@@ -345,7 +358,8 @@ function renderShop(el){
   }
   row.append(ui.icon('recruit'),info,hireButton(false));
   const random=node('article',undefined,'shopRow shopHire'),summary=node('div',undefined,'shopInfo');
-  summary.append(node('strong','完全ランダム雇用'),node('p','直近の敵に関係なく全候補から抽選。'+(pool.all.every(a=>a.length)?'固有50％・汎用50％。':uniqueRate(pool.all,50)+'。')));
+  const rates=pool.all.every(a=>a.length)?'固有'+hireRules.randomUnique+'％・汎用'+(100-hireRules.randomUnique)+'％':uniqueRate(pool.all,hireRules.randomUnique);
+  summary.append(node('strong','ランダム雇用'),node('p','直近の敵に関係なく全候補から抽選。'+rates+'。'));
   random.append(ui.icon('recruit'),summary,hireButton(true));
   list.append(row,random);
  }
@@ -370,7 +384,7 @@ function renderShop(el){
  }
  function services(){
   const care=page==='care';
-  const text=care?'HPB・PPBは各1D6回復。治療はHP・PP全快、崩壊深度を1軽減。':'共有因子と個人因子を1Rdずつ移動できます。汎用ユニットは因子を持てません。';
+  const text=care?'HPB・PPBは各1D6回復。治療はHP・PP全快、崩壊深度を1軽減。':'共有因子が足りないときは、残っている分だけ渡します。汎用ユニットは因子を持てません。';
   list.append(node('p',text,'shopHelp'));
   const order=[...run.party,...run.owned.map((_,i)=>i).filter(i=>!run.party.includes(i))];
   for(const slot of order){
@@ -397,26 +411,33 @@ function renderShop(el){
    }else{
     const cap=factorLimit(slot);
     const reason=isTrio(member)?'（絆 ＋3・奉仕者 ＋2）':hasBond(member)?'（絆 ＋3）':cap>5?'（ヘイロー ＋'+(cap-5)+'）':'';
-    const value=node('p','個人因子 '+c.factor+' / '+cap+'Rd'+reason);
+    const value=node('p','個人因子 '+c.factor+' / '+cap+'Rd');
+    if(reason)value.append(node('small',reason));
     value.className='shopAmount';
     value.style.setProperty('--fill',100*c.factor/cap+'%');
     info.append(value);
-    for(const d of [-1,1]){
-     const label=d>0?'渡す':'戻す';
-     const b=control((d>0?'give':'take')+slot,label,0,d>0?run.sharedFactor>0&&c.factor<cap:c.factor>0,
-      member.name+(d>0?'に1Rd渡す':'から共有に1Rd戻す'),()=>{
-       if(!transferFactor(slot,d))return;
-       complete('transfer',member.name+(d>0?' に1Rd譲渡':' から共有に1Rd返却'),unitFace(member));
-      });
-     b.prepend(ui.icon(d>0?'add':'minus'));
-     controls.append(b);
+    const available=Math.min(run.sharedFactor,cap-c.factor);
+    function moveButton(key,label,give,amount){
+     const desc=member.name+'　'+label+(amount?'（'+(give?'共有から':'共有へ')+amount+'Rd）':'');
+     const b=control(key+slot,label,0,amount>0,desc,()=>{
+      if(!transferFactor(slot,give?amount:-amount))return;
+      complete('transfer',member.name+(give?' に'+amount+'Rd譲渡':' から共有に'+amount+'Rd返却'),unitFace(member));
+     });
+     if(amount)b.title=desc;
+     return b;
     }
+    controls.append(
+     moveButton('take','1Rd戻す',false,Math.min(1,c.factor)),
+     moveButton('give','1Rd渡す',true,Math.min(1,available)),
+     moveButton('takeAll','全て戻す',false,c.factor),
+     moveButton('giveMax','上限まで渡す',true,available)
+    );
    }
    row.append(unitFace(member),info,controls);
    list.append(row);
   }
  }
- speak(run.sharedFactor<3&&run.owned.some((_,i)=>unitCondition(i).factor)?'short':'welcome');
+ speak(run.sharedFactor<hireRules.price&&run.owned.some((_,i)=>unitCondition(i).factor)?'short':'welcome');
  refresh();
  resolveHire();
 }

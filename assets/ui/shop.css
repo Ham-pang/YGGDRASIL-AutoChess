@@ -73,8 +73,10 @@ body[data-screen=run]:has(#journey[data-phase=shop])::before{
 .shopControls{display:flex;align-items:center;gap:3px}
 .shopControls .shopPrice{min-width:63px;font-size:15px;padding:8px 6px 11px}
 .shopControls .shopPrice small{font-size:13px}
-.shopList[data-page=give] .shopPrice{flex-direction:row;min-height:44px;min-width:79px;gap:4px}
-.shopList[data-page=give] .shopPrice:first-child:enabled{--lip:#ffd4e5;--frame:#c399db;--edge-dark:#653979;--base:#341938;--metal:linear-gradient(#744b86 50%,#583e71 50%)}
+.shopList[data-page=give] .shopControls{display:grid;grid-template-columns:repeat(2,minmax(104px,1fr));gap:4px}
+.shopList[data-page=give] .shopPrice{min-height:40px;min-width:0;padding:6px 5px 9px;font-size:14px}
+.shopList[data-page=give] .shopPrice:nth-child(odd):enabled{--lip:#ffd4e5;--frame:#c399db;--edge-dark:#653979;--base:#341938;--metal:linear-gradient(#744b86 50%,#583e71 50%)}
+.shopAmount small{display:inline-block;font-size:13px}
 .shopAmount::after{content:"";display:block;height:5px;margin-top:6px;background:linear-gradient(90deg,#f8bc65 var(--fill),#170e21 var(--fill));box-shadow:0 0 0 1px #100d1e}
 @media(max-width:1080px){
  .shopLayout{grid-template-columns:minmax(0,38fr) minmax(0,62fr);gap:10px}
@@ -134,11 +136,11 @@ body[data-screen=run]:has(#journey[data-phase=shop])::before{
  .shopPickup small{font-size:11px}
  .shopPickup img{width:24px;height:24px}
  .shopList:is([data-page=care],[data-page=give]){max-height:62svh}
- .shopList[data-page=care] .shopMember{grid-template-columns:42px 1fr;padding:9px}
- .shopList[data-page=care] .shopControls{grid-column:1/-1}
+ .shopList:is([data-page=care],[data-page=give]) .shopMember{grid-template-columns:42px 1fr;padding:9px}
+ .shopList:is([data-page=care],[data-page=give]) .shopControls{grid-column:1/-1}
  .shopList[data-page=care] .shopPrice{flex:1;flex-direction:row;gap:6px;min-height:40px}
  .shopMember strong{font-size:14px}
- .shopList[data-page=give] .shopPrice{min-width:47px}
+ .shopList[data-page=give] .shopControls{grid-template-columns:repeat(2,1fr)}
 }
 @media(max-width:370px){
  .shopHead .sharedFactor .icon,.shopTabs button .icon{display:none}

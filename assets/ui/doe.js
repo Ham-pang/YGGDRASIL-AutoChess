@@ -78,7 +78,7 @@ function advancePainVenom(){
   target.hp=hp;
   target.intent='';
   log(team(actor)+' ペインベノム炸裂 → '+target.name+' HP0');
-  actor.dealt+=hurt(target,hp,{source:actor,attackKind:'painVenom',showHit:false});
+  hurt(target,hp,{source:actor,attackKind:'painVenom',showHit:false});
  }
 }
 
@@ -236,7 +236,6 @@ function tickPainVeils(dt){
    if(elapsed+1e-8<2){contacts.set(v.id,elapsed);continue}
    contacts.set(v.id,elapsed-2);
    const n=hurt(v,3,{source:boss,attackKind:'painVeil',showHit:false});
-   boss.dealt+=n;
    if(n)log(team(boss)+' ペイン・ヴェール → '+v.name+' に'+n+'ダメージ');
    if(boss.hp<=0)break;
   }

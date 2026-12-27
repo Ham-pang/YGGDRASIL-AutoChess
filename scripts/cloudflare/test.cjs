@@ -81,7 +81,7 @@ async function main(){
    document.querySelector('.unitChoice').click();
    unitCondition(0).givenName='DO_NOT_COLLECT';
    chooseRoute(0);openDeployment();start();
-   units[0].dealt=42;
+   Object.assign(units[0],{dealt:42,friendlyDamage:7,selfDamage:3});
    for(const u of units)if(u.side===1)u.hp=0;
    for(let i=0;i<200&&state==='running';i++)tick(.05);
    enterRewards();
@@ -108,7 +108,21 @@ async function main(){
   for(const kind of ['starter','pick','routes','choice','battle','shop','buy','hire','leave','event','eventEnd'])assert(stored.some(e=>e.kind===kind),kind);
   assert.equal(stored.at(-1).level,2);
   assert.equal(get('select wins from stage_stats').wins,1);
-  assert.equal(get('select max(damage) as d from unit_stats').d,42);
+  const battle=stored.find(r=>r.kind==='battle'),actor=battle.members[0];
+  assert.deepEqual([actor.damage,actor.friendlyDamage,actor.selfDamage],[42,7,3]);
+  for(const u of [...battle.members,...battle.reinforcements])assert(u.friendlyDamage>=0&&u.selfDamage>=0);
+  const malformed=structuredClone(battle);malformed.members[0].selfDamage=-1;
+  assert.equal((await send([malformed])).status,400);
+  const old=structuredClone(battle);old.id='a'.repeat(32);
+  for(const m of [...old.members,...old.reinforcements]){
+   delete m.friendlyDamage;delete m.selfDamage;m.damage=999;
+  }
+  assert.equal((await send([old])).status,204);
+  // Reapplying schema.sql must update views without changing stored plays.
+  db.exec(fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8'));
+  assert.equal(get('select count(*) n from plays').n,first.length+1);
+  const summary=db.prepare('select * from unit_stats where unit=?').get(actor.key);
+  assert.deepEqual([summary.deployed,summary.classified,summary.damage,summary.friendly_damage,summary.self_damage,summary.legacy_damage],[2,1,42,7,3,999]);
   assert.equal(get('select sum(offers) n from relic_stats').n,3);
   assert.equal(get('select sum(purchases) n from relic_stats').n,1);
   assert.equal((await send([first[0],{mode:'training'}])).status,400);

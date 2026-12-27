@@ -2,7 +2,7 @@
 
 // A journey is an ordered list of observations, never the save object or player-supplied text.
 const battleHistory=(()=>{
- const {schema,isId,valid}=yggHistoryFormat,legacy='ygg-play-v1',option='ygg.history.enabled';
+ const {schema,isId,valid,hasDamageBreakdown}=yggHistoryFormat,legacy='ygg-play-v1',option='ygg.history.enabled';
  const modes={rogue:'ローグライク',training:'トレーニング'};
  const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
  const round=n=>Math.round(n*100)/100;
@@ -145,7 +145,7 @@ const battleHistory=(()=>{
    case 'shop':{
     const pool=shopCandidates();
     step('shop',{...camp(),stock:run.shop.stock.slice(),price:relicPrice(),purchases:run.relicPurchases,
-     pickup:pool.pickup.flat().map(key),available:pool.all.flat().map(key),hirePrice:3,treatPrice:10,boostPrice:1});
+     pickup:pool.pickup.flat().map(key),available:pool.all.flat().map(key),hirePrice:hireRules.price,treatPrice:10,boostPrice:1});
     break;
    }
    case 'event':step('event',{event:run.event.id,...camp()});break;
@@ -209,14 +209,17 @@ const battleHistory=(()=>{
   if(!pending)return;
   const {record,members,extras}=pending;
   pending=null;
+  // v2 の reward.level はステージ分の獲得Rd。ステージ番号は record.level に残す。
+  const pay=mode==='rogue'&&winner===0?run.clearPay:null;
   Object.assign(record,{seconds:round(time),result:winner===0?'win':winner===1?'loss':'draw',
    triggered:[...spentRelics],ending:mode==='rogue'?runEnding():null,
-   reward:mode==='rogue'&&winner===0?{...run.clearPay}:null});
+   reward:pay?{level:pay.base??pay.level,halo:pay.halo,overflow:pay.overflow,sharedAwards:pay.sharedAwards}:null});
   if(mode==='rogue')record.after=camp();
   const end=(m,u)=>Object.assign(m,{
    hpEnd:Math.max(0,u.hp),ppEnd:u.pp,rageEnd:u.rageNow,factorEnd:u.factorD,
    status:u.faint?'faint':u.hp<=0?'down':units.includes(u)?'alive':'gone',
-   damage:round(u.damageBeforeTransformation??u.dealt??0),healing:round(u.healed||0),actions:u.actions,finalTactic:u.tactic,
+   damage:round(u.damageBeforeTransformation??u.dealt??0),friendlyDamage:round(u.friendlyDamage),selfDamage:round(u.selfDamage),
+   healing:round(u.healed||0),actions:u.actions,finalTactic:u.tactic,
    ...(u.transformed?{transformedDamage:round(u.dealt-u.damageBeforeTransformation)}:{})
   });
   members.forEach((u,i)=>end(record.members[i],u));
@@ -286,9 +289,11 @@ const battleHistory=(()=>{
   const box=node('details');
   box.append(node('summary','出撃と戦闘結果　'+r.seconds+'秒 ／ '+mapName(r.terrain)));
   box.append(node('p','所持レリック　'+(r.relics.map(relicName).join('、')||'なし')));
-  const list=table(box,['陣営','ユニット','終了時','HP','PP','与ダメージ','回復','行動']);
+  const split=hasDamageBreakdown(r.members[0]);
+  const list=table(box,['陣営','ユニット','終了時','HP','PP',...(split?['与ダメージ（敵）','味方へのダメージ','自傷']:['ダメージ（旧集計）']),'回復','行動']);
   const show=(m,extra)=>line(list,[(m.side?'敵':'味方')+(extra?'・増援':''),memberLabel(m,names),
-   statusName(m),m.hp+' → '+m.hpEnd,m.unlimitedPP?'∞':m.pp+' → '+m.ppEnd,m.damage+(m.transformedDamage?'（変貌後 ＋'+m.transformedDamage+'）':''),m.healing,m.actions??'—']);
+   statusName(m),m.hp+' → '+m.hpEnd,m.unlimitedPP?'∞':m.pp+' → '+m.ppEnd,m.damage+(m.transformedDamage?'（変貌後 ＋'+m.transformedDamage+'）':''),
+   ...(split?[m.friendlyDamage,m.selfDamage]:[]),m.healing,m.actions??'—']);
   r.members.forEach(m=>show(m,false));
   for(const m of r.reinforcements||[])show(m,true);
   if(r.reward)box.append(node('p','クリア報酬 ＋'+r.reward.level+'Rd ／ ヘイロー ＋'+r.reward.halo+'Rd ／ 超過分 ＋'+r.reward.overflow+'Rd ／ 汎用 ＋'+r.reward.sharedAwards+'Rd'));
@@ -338,17 +343,17 @@ const battleHistory=(()=>{
     case 'battle':
      if(!choices&&r.options?.length)offers(r.options,r.choice);
      emit(resultName(r.result)+'　'+r.stage+'　'+(r.attempt===1?'初回':'再挑戦'),'historyAccent');
-     emit('出撃　'+r.members.filter(m=>!m.side).map(m=>memberLabel(m,names)+'（'+statusName(m)+'・与ダメージ '+m.damage+'）').join('、'));
+     emit('出撃　'+r.members.filter(m=>!m.side).map(m=>memberLabel(m,names)+'（'+statusName(m)+(hasDamageBreakdown(m)?'・対敵 ':'・旧集計 ')+m.damage+'）').join('、'));
      battleDetails(box,r,names);choices=false;break;
     case 'shop':
      emit('ショップ　入店時 '+r.balance+'Rd','historyAccent');
      emit('入店時の価格 '+r.price+'Rd　'+(r.stock.map(relicName).join('、')||'売り切れ'));
      emit('雇用 '+r.hirePrice+'Rd ／ ピックアップ候補　'+(r.pickup.map(name).join('、')||'なし'));break;
     case 'buy':emit('購入　'+relicName(r.relic)+pay+(r.nextPrice!==r.cost?'　次は '+r.nextPrice+'Rd':''));break;
-    case 'hire':emit((r.random?'完全ランダム雇用':'ランダムな雇用')+(r.pickup?'（ピックアップ）':'')+'　'+(unit||name(r.key))+(r.pending?'　入替待ち':' が加入')+pay);break;
+    case 'hire':emit((r.random?'ランダム雇用':'勧誘')+(r.pickup?'（ピックアップ）':'')+'　'+(unit||name(r.key))+(r.pending?'　入替待ち':' が加入')+pay);break;
     case 'hireDecision':case 'invitation':emit((unit||name(r.key))+(r.accepted?' が加入':' の加入を辞退'));break;
     case 'boost':emit(unit+'　'+r.stat+'B　＋'+r.amount+pay);break;
-    case 'transfer':emit(unit+'　'+(r.delta>0?'共有から1Rd譲渡':'共有に1Rd返却')+'　個人 '+r.unit.factor+'Rd ／ 共有 '+r.balance+'Rd');break;
+    case 'transfer':emit(unit+'　'+(r.delta>0?'共有から'+r.delta+'Rd譲渡':'共有に'+(-r.delta)+'Rd返却')+'　個人 '+r.unit.factor+'Rd ／ 共有 '+r.balance+'Rd');break;
     case 'dismiss':emit(unit+' を解雇　返却 '+r.unit.factor+'Rd ／ 共有 '+r.balance+'Rd');break;
     case 'treat':emit(unit+'　治療　HP＋'+r.hp+' ／ PP＋'+r.pp+' ／ 深度−'+r.depth+pay);break;
     case 'leave':showCamp(box,r,names,'退店時の仲間と所持品');break;
@@ -450,11 +455,14 @@ const battleHistory=(()=>{
    const seen=new Set();
    for(const m of row.members){
     if(m.side)continue;
-    if(!groups.has(m.key))groups.set(m.key,{key:m.key,n:0,w:0,damage:0,heal:0,alive:0,count:0,runs:new Set()});
+    if(!groups.has(m.key))groups.set(m.key,{key:m.key,n:0,w:0,damage:0,friendlyDamage:0,selfDamage:0,classified:0,legacyDamage:0,heal:0,alive:0,count:0,runs:new Set()});
     const stats=groups.get(m.key);
     if(campaign)stats.runs.add(row.runId);
     if(!seen.has(m.key)){stats.n++;stats.w+=Number(row.result==='win');seen.add(m.key)}
-    stats.count++;stats.damage+=m.damage;stats.heal+=m.healing;stats.alive+=Number(m.hpEnd>0);
+    stats.count++;stats.heal+=m.healing;stats.alive+=Number(m.hpEnd>0);
+    if(hasDamageBreakdown(m)){
+     stats.classified++;stats.damage+=m.damage;stats.friendlyDamage+=m.friendlyDamage;stats.selfDamage+=m.selfDamage;
+    }else stats.legacyDamage+=m.damage;
    }
    for(const k of new Set(row.relics)){
     const s=relics.get(k)||{key:k,w:0,n:0};
@@ -462,10 +470,15 @@ const battleHistory=(()=>{
    }
   }
   const sorted=map=>[...map.values()].sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n);
-  host.append(node('h3','出撃ユニット'),node('p','同じ汎用が複数いても出撃は1戦。与ダメージ・回復量・生存率は出撃した本人ごとの平均です。','hint'));
+  const fighters=sorted(groups),hasOld=fighters.some(s=>s.classified<s.count);
+  host.append(node('h3','出撃ユニット'),node('p','同じ汎用が複数いても出撃は1戦。ダメージ・回復量・生存率は出撃した本人ごとの平均です。味方へのダメージには自傷を含みません。','hint'));
+  if(hasOld)host.append(node('p','内訳のない戦績は「旧集計」に分け、敵・味方・自傷の平均から除いています。','hint'));
   if(campaign)host.append(node('p','クリア数は条件に合う戦闘に参加し、クリアかゲームオーバーまで記録されたランで集計します。','hint'));
-  const stats=table(host,['ユニット','出撃','勝率',...(campaign?['クリア / 完走']:[]),'与ダメージ','回復量','生存率']);
-  for(const s of sorted(groups))line(stats,[names.get(s.key)||s.key,s.n,rate(s.w,s.n),...(campaign?[clears(s.runs)]:[]),(s.damage/s.count).toFixed(1),(s.heal/s.count).toFixed(1),rate(s.alive,s.count)]);
+  const stats=table(host,['ユニット','出撃','勝率',...(campaign?['クリア / 完走']:[]),'与ダメージ（敵）','味方へのダメージ','自傷',...(hasOld?['旧集計']:[]),'回復量','生存率']);
+  const average=(total,count)=>count?(total/count).toFixed(1):'—';
+  for(const s of fighters)line(stats,[names.get(s.key)||s.key,s.n,rate(s.w,s.n),...(campaign?[clears(s.runs)]:[]),
+   ...[s.damage,s.friendlyDamage,s.selfDamage].map(n=>average(n,s.classified)),
+   ...(hasOld?[average(s.legacyDamage,s.count-s.classified)]:[]),average(s.heal,s.count),rate(s.alive,s.count)]);
   if(relics.size){
    host.append(node('h3','レリックとの相性'),node('p','所持した戦闘と所持しなかった戦闘を比べます。編成やステージによって勝率は変わります。','hint'));
    const list=table(host,['レリック','所持','所持時勝率','非所持','非所持時勝率']);

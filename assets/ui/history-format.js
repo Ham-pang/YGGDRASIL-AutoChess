@@ -9,7 +9,10 @@ globalThis.yggHistoryFormat=(()=>{
  const routeOk=v=>token(v?.name)&&token(v.terrain)&&tokens(v.enemies)&&tokens(v.extra);
  const profileOk=v=>token(v?.key)&&Number.isInteger(v.member)&&Number.isFinite(v.hp)&&Number.isFinite(v.pp);
  const campOk=v=>tokens(v?.relics)&&Array.isArray(v.roster)&&v.roster.every(profileOk);
- const combatantOk=u=>token(u?.key)&&[0,1].includes(u.side)&&[u.damage,u.healing,u.hpEnd].every(Number.isFinite);
+ // v2 records written before the split have a single, unclassified damage total.
+ const hasDamageBreakdown=u=>[u.friendlyDamage,u.selfDamage].every(n=>Number.isFinite(n)&&n>=0);
+ const combatantOk=u=>token(u?.key)&&[0,1].includes(u.side)&&[u.damage,u.healing,u.hpEnd].every(Number.isFinite)&&
+  (hasDamageBreakdown(u)||u.friendlyDamage===undefined&&u.selfDamage===undefined);
  function valid(r){
   if(r?.schema!==schema||!isId(r.id)||!token(r.version)||!Number.isSafeInteger(r.at)||r.at<0||r.at>8640000000000000)return false;
   if(r.mode==='rogue'){
@@ -22,6 +25,7 @@ globalThis.yggHistoryFormat=(()=>{
      token(r.stage)&&token(r.terrain)&&tokens(r.relics)&&Array.isArray(r.members)&&r.members.length<=50&&
      [0,1].every(s=>r.members.some(u=>u?.side===s))&&r.members.every(combatantOk)&&
      (r.reinforcements==null||Array.isArray(r.reinforcements)&&r.reinforcements.every(combatantOk))&&
+     r.members.concat(r.reinforcements||[]).every(m=>hasDamageBreakdown(m)===hasDamageBreakdown(r.members[0]))&&
      (!r.before||campOk(r.before))&&(!r.after||campOk(r.after))&&(!r.options||Array.isArray(r.options)&&r.options.every(routeOk));
    case 'starter':return tokens(r.options);
    case 'routes':return campOk(r)&&Array.isArray(r.options)&&r.options.every(routeOk);
@@ -38,7 +42,7 @@ globalThis.yggHistoryFormat=(()=>{
  // Project onto game fields only. A new local field is never uploaded implicitly.
  const common='schema id kind mode version level runId seq phase balance afterBattle choice attempt purchases price hirePrice treatPrice boostPrice key relic cost nextPrice random pickup pending accepted delta stat amount hp pp depth event ambush skill difficulty below total certain doubleSuccess terrain plan seconds result ending';
  const profile='slot member key hp pp maxHP maxPP rage depth factor deployed';
- const member='key side id x y tactic orders hp pp factor rage depth unlimitedPP slot member joined hpEnd ppEnd rageEnd factorEnd status damage healing actions finalTactic transformedDamage';
+ const member='key side id x y tactic orders hp pp factor rage depth unlimitedPP slot member joined hpEnd ppEnd rageEnd factorEnd status damage friendlyDamage selfDamage healing actions finalTactic transformedDamage';
  function pick(source,keys){
   const out={};
   for(const k of keys.split(' ')){
@@ -90,5 +94,5 @@ globalThis.yggHistoryFormat=(()=>{
   }
   return valid(out)?out:null;
  }
- return {schema,valid,isId,forCloud,maxRows,maxBytes};
+ return {schema,valid,isId,forCloud,maxRows,maxBytes,hasDamageBreakdown};
 })();

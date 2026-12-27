@@ -13,12 +13,19 @@ SELECT payload->>'version' AS version, payload->>'level' AS level,
 FROM plays WHERE payload->>'kind' = 'battle'
 GROUP BY version, level;
 
-CREATE VIEW IF NOT EXISTS unit_stats AS
+-- Refresh the derived view only. Older rows have no breakdown and retain their original total.
+DROP VIEW IF EXISTS unit_stats;
+CREATE VIEW unit_stats AS
 SELECT payload->>'version' AS version, payload->>'level' AS level, m.value->>'key' AS unit,
        count(DISTINCT plays.id) AS battles,
        count(DISTINCT CASE WHEN payload->>'result' = 'win' THEN plays.id END) AS wins,
        count(*) AS deployed, sum(m.value->>'hpEnd' > 0) AS survived,
-       round(avg(m.value->>'damage'),1) AS damage, round(avg(m.value->>'healing'),1) AS healing
+       round(avg(m.value->>'damage') FILTER (WHERE m.value->>'friendlyDamage' IS NOT NULL),1) AS damage,
+       round(avg(m.value->>'healing'),1) AS healing,
+       count(m.value->>'friendlyDamage') AS classified,
+       round(avg(m.value->>'friendlyDamage'),1) AS friendly_damage,
+       round(avg(m.value->>'selfDamage'),1) AS self_damage,
+       round(avg(m.value->>'damage') FILTER (WHERE m.value->>'friendlyDamage' IS NULL),1) AS legacy_damage
 FROM plays, json_each(payload,'$.members') m
 WHERE payload->>'kind' = 'battle' AND m.value->>'side' = 0
 GROUP BY version, level, unit;

@@ -60,7 +60,7 @@ function tickPuddle(trap){
   trap.until=time+roundSeconds;
   attack(trap.owner,target,true,'puddle',0,false,[],null,new Set(),trap);
  }else for(const v of inside){
-  if(!trap.inside.has(v.id))trap.owner.dealt+=hurt(v,3,{source:trap.owner,selfDamage:v===trap.owner});
+  if(!trap.inside.has(v.id))hurt(v,3,{source:trap.owner,selfDamage:v===trap.owner});
  }
  trap.inside=new Set(inside.map(v=>v.id));
 }

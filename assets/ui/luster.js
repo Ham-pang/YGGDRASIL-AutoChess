@@ -112,7 +112,6 @@ function lusterReward(u){
    const v=pick(pool);
    battleFlash(v,'slash',105,.34,34,v.x<u.x);
    const amount=hurt(v,9,{source:u,attackKind:'twilight'});
-   u.dealt+=amount;
    detail=v.name+'に'+amount+'ダメージ';
   }else detail='射程内に敵がいない';
  }else{
