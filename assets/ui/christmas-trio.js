@@ -96,12 +96,12 @@ function trioGrenadeTarget(u,t,enemies){
 const trioTerritory=3,trioYellChance=.2,traderCost=2;
 
 // Each overlapping territory rolls once. Only the selected speaker pays PP.
-function trioYell(target,check){
+function trioYell(target,check,estimate){
  if(isTrio(target)||target.hp<=0)return 0;
  let offers;
  for(const ally of units){
   if(!ally.trio||ally.side!==target.side||!onBattlefield(ally)||ally.holdLink||ally.eruptionFlight||ally.stun>0)continue;
-  if(distance(ally,target)>trioTerritory||rng()>=trioYellChance)continue;
+  if(distance(ally,target)>trioTerritory||!rollAE(ally,trioYellChance,estimate,2))continue;
   offers??=new Map();
   if(!offers.has(ally.trio))offers.set(ally.trio,[]);
   offers.get(ally.trio).push(ally);
@@ -109,15 +109,14 @@ function trioYell(target,check){
  if(!offers)return 0;
  let bonus=0;
  for(const candidates of offers.values()){
-  const ready=candidates.filter(v=>v.pp>=traderCost||creationAvailable(v,traderCost));
+  const ready=candidates.filter(v=>canPayAE(v,traderCost));
   const pool=ready.length?ready:candidates;
   const speaker=pool.length===1?pool[0]:pick(pool);
-  if(!activationReady(speaker,traderCost))continue;
-  spendPP(speaker,traderCost);
+  if(!declareAE(speaker,check+'エール → '+target.name,traderCost))continue;
   if(speaker.hp<=0||has(speaker,'言語異常')&&odd())continue;
   bonus+=2;
   popup(speaker,check+'エール','#ffdf85',110);
-  log(team(speaker)+' '+check+'エール → '+target.name+'（＋2D6、PP'+traderCost+'消費）');
+  log(team(target)+' '+check+'＋2D6');
  }
  return bonus;
 }

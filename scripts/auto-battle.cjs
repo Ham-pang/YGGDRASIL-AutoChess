@@ -10,6 +10,7 @@ function simulate({input,repeats,compare,seed}){
  refresh=log=recordDefeat=discover=storeRun=noop;
  sound.play=sound.scene=noop;
  mode='training';
+ if(input&&!validTrainingRoster(input.formation))throw Error('Invalid training teams or too many deployed units');
  const plan=input?.plan||'auto';
  if(input){
   $('terrain').value=input.terrain;
@@ -65,7 +66,7 @@ async function main(){
  if(file!=='-'){
   const data=JSON.parse(fs.readFileSync(file,'utf8'));
   input=data.training?.at(-1);
-  if(data.schema!=='ygg-play-v2'||!Array.isArray(input?.formation)||input.formation.length>20)throw Error('Expected a v2 export with a new training battle');
+  if(data.schema!=='ygg-play-v2'||!Array.isArray(input?.formation))throw Error('Expected a v2 export with a new training battle');
  }
  const b=await chromium.launch({channel:process.env.BROWSER_CHANNEL||undefined,headless:true,args:['--disable-gpu']});
  try{

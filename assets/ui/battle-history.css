@@ -28,6 +28,9 @@
 .historyJourneys{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .historyJourneys label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
 .historyJourneys select{max-width:100%;min-width:0;font-size:14px}
+.historyRunPick{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.historyRunPick label{min-width:0}
+.historyRunPick button{font-size:14px}
 .historyStageBody{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:6px 0 12px 12px;line-height:1.55}
 .historyResults .historyStageBody details{padding:0;border:0;min-width:0}
 .historyResults .historyStageBody summary{color:var(--blue);padding-block:4px}

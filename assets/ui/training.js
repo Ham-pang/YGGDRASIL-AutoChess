@@ -3,26 +3,35 @@
 // 編集・保存の対象は編成時の構成。使い切りのレリックは戦闘ごとのコピーから消費する。
 let trainingRelics=[],trainingBattleRelics=[];
 const trainingRelicLimit=30;
+const trainingCounts=['autoGeneric','autoStar2','autoStar3'];
+function trainingTotal(){
+ return trainingCounts.reduce((sum,id)=>sum+Number($(id).value),0);
+}
 function trainingPool(category){
- return indices.filter(i=>unitCategory(templates[i])===category&&!templates[i].companionOnly);
+ return indices.filter(i=>unitGroup(templates[i])===category&&!templates[i].companionOnly);
+}
+function validTrainingRoster(list){
+ if(!Array.isArray(list)||list.length>deploymentLimit*2)return false;
+ const counts=[0,0];
+ return list.every(u=>(u?.side===0||u?.side===1)&&++counts[u.side]<=deploymentLimit);
 }
 function trainingAllies(){
  if(mode!=='training'||state!=='setup')return;
- const common=Number($('autoGeneric').value),unique=Number($('autoPC').value);
- if(common+unique<1||common+unique>10)return;
- const ids=[...sample(trainingPool('pc'),unique),...Array.from({length:common},()=>pick(basics))];
+ const [one,two,three]=trainingCounts.map(id=>Number($(id).value));
+ if(trainingTotal()<1||trainingTotal()>deploymentLimit)return;
+ const ids=[...sample(trainingPool('star3'),three),...sample(trainingPool('star2'),two),...Array.from({length:one},()=>pick(basics))];
  roster=roster.filter(u=>u.side===1);
  addFormation({ids,shape:F(rng()*3)},0,0);
  roster.sort((a,b)=>a.side-b.side);
  selected=roster[0].id;
  refresh();
- $('result').textContent='青チーム　★１ '+common+'体・★２以上 '+unique+'体';
+ $('result').textContent='青チーム　★１ '+one+'体・★２ '+two+'体・★３ '+three+'体';
 }
 function syncTrainingPicker(key){
  const group=document.querySelectorAll('input[name="category'+key+'"]');
  const current=[...group].find(r=>r.checked)??group[0];
  current.checked=true;
- const category=current.id.slice(0,-1);
+ const category=current.value;
  const picker=$('preset'+key),previous=picker.value;
  const matches=trainingPool(category);
  picker.replaceChildren(...matches.map(i=>new Option(templates[i].name,String(i))));
@@ -68,12 +77,21 @@ function editTrainingRelics(){
  panel.showModal();list.scrollTop=0;
 }
 function bindTrainingControls(){
- const common=$('autoGeneric'),unique=$('autoPC'),count=$('autoRelicCount');
- for(const [size,other,initial] of [[common,unique,2],[unique,common,1]]){
-  for(let n=0;n<=10;n++)size.add(new Option(n+'体',n));
-  size.value=String(initial);
+ const count=$('autoRelicCount'),sizes=trainingCounts.map(id=>$(id));
+ for(const [index,size] of sizes.entries()){
+  // ★２と★３は同じ人物を重ねず、実際の候補数まで選べる。
+  const max=index===0?deploymentLimit:Math.min(deploymentLimit,trainingPool('star'+(index+1)).length);
+  for(let n=0;n<=max;n++)size.add(new Option(n+'体',n));
+  size.value=String([2,0,1][index]);
   size.onchange=()=>{
-   if(Number(size.value)+Number(other.value)>10)other.value=String(10-Number(size.value));
+   // 変更した人数を優先し、合計が上限を超えた分だけほかの枠を減らす。
+   let excess=trainingTotal()-deploymentLimit;
+   for(const other of sizes){
+    if(other===size||excess<=0)continue;
+    const remove=Math.min(excess,Number(other.value));
+    other.value=String(Number(other.value)-remove);
+    excess-=remove;
+   }
    updateUI();
   };
  }

@@ -129,7 +129,6 @@ function duoPlan(u){
  return u.duoPlan=u.type==='eggra'?planEgg(u):planBird(u);
 }
 // The two bosses only assist their own living partner. Corrosion is unremovable.
-const duoDebuffTimers=['winterFogUntil','slipUntil','aimDownUntil','foreseenUntil','failSafeUntil','iaBlindUntil'];
 function tryTsukkomi(u){
  if(!actionReady(u))return false;
  const v=partnerOf(u);
@@ -138,7 +137,7 @@ function tryTsukkomi(u){
  if(!urgent){
   // While closing the distance a ready turn may span many ticks.
   if(u.tsukkomiRoll===u.actions)return false;
-  if(!(v.burnTurns||v.venomTicks||v.bleedTurns||v.weak>0||v.neko||duoDebuffTimers.some(k=>time<v[k])))return false;
+  if(!hasLingeringStatus(v))return false;
   u.tsukkomiRoll=u.actions;
   if(rng()>=.25)return false;
  }
@@ -152,15 +151,7 @@ function tryTsukkomi(u){
 }
 function resolveTsukkomi(v){
  if(!v||v.hp<=0)return;
- releaseHold(v,'ツッコミ');
- if(v.neko)clearNeko(v);
- Object.assign(v,{
-  stun:0,stunAccuracy:null,controlled:false,confused:false,weak:0,
-  burnTurns:0,burnAt:null,burnSource:null,burnDamage:0,
-  venomTicks:0,venomAt:null,venomSource:null,
-  bleedTurns:0,bleedAt:null,bleedSource:null
- });
- for(const k of duoDebuffTimers)v[k]=0;
+ clearRemovableStatus(v,'ツッコミ');
  sound.play('hit');
  refreshRoundBuff(v,'tsukkomi');
  popup(v,'異常解除・5秒間無効','#a8ffe1',90,.18);

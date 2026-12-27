@@ -293,6 +293,21 @@ async function main(){
   const summary=await find('.historyResults > .historyTable').first().innerText();
   assert.match(summary,/味方へのダメージ/);assert.match(summary,/自傷/);assert.match(summary,/旧集計/);
   assert.match(summary,/カイル.*4\.3\s+0\.5\s+0\.8\s+999\.0/);
+  async function imageFrom(selector,level){
+   const [file]=await Promise.all([p.waitForEvent('download'),find(selector).click()]);
+   assert(file.suggestedFilename().endsWith('-lv'+level+'.png'));
+   const png=await fs.promises.readFile(await file.path());
+   assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');
+   assert.equal(png.readUInt32BE(16),1120);
+   return png;
+  }
+  for(const level of [10,8,2]){
+   const selector=find('.historyRunPick select');
+   const label=await selector.locator('option').allTextContents();
+   await selector.selectOption({index:label.findIndex(t=>t.includes('Lv'+level+' '))});
+   await imageFrom('.historyRunPick button',String(level).padStart(2,'0'));
+  }
+  console.log('Selected run images including imported and legacy battles OK');
   assert.equal((await read()).runs.length,1);
   await find('.historyFilters select').nth(2).selectOption('1');
   await find('.historyStage>summary').first().click();

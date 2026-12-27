@@ -3,11 +3,11 @@ const puddleRadius=1;
 meikaArt.src='assets/images/sprites/meika.png';
 puddleArt.src='assets/images/sprites/meikaPuddle.png';
 function meikaSheet(u,section,addAction){
- addAction('炎劇上映','PP4 ／ 中距離・貫通攻撃 4D6＋1');
- addAction('＋炎上包囲','PP3 ／ 命中時に炎上。3ダメージ×1D6回');
- addAction('炎泳','PP1 ／ 炎劇上映のPP不足時、中距離攻撃 4D6＋1');
+ addAction('炎劇上映','PP4 ／ 炎属性・中距離・貫通攻撃 4D6＋1');
+ addAction('＋炎上包囲','PP3 ／ 炎劇上映の命中時に炎上。炎属性の3ダメージ×1D6回');
+ addAction('炎泳','PP1 ／ 炎劇上映のPP不足時、炎属性・中距離攻撃 4D6＋1');
  section('パッシブ能力');
- addAction('炎幕','PP2 ／ 開戦時に半径'+puddleRadius+'の水たまりを2か所設置。踏んだ敵にSS対抗で4D6＋1。以後1R、炎に入った敵味方に3ダメージ。');
+ addAction('炎幕','PP2 ／ 炎属性。開戦時に半径'+puddleRadius+'の水たまりを2か所設置。踏んだ敵にSS対抗で4D6＋1。以後1R、炎に入った敵味方に3ダメージ。');
  addAction('メイド奥義','激励を自身を含む味方全体に拡大');
  section('SPE／カルマ');
  addAction('激励','味方のHPかPPが半分以下なら、残り割合の低い項目を全員2D6回復。残り'+(u.cheers??3)+'回');
@@ -60,7 +60,9 @@ function tickPuddle(trap){
   trap.until=time+roundSeconds;
   attack(trap.owner,target,true,'puddle',0,false,[],null,new Set(),trap);
  }else for(const v of inside){
-  if(!trap.inside.has(v.id))hurt(v,3,{source:trap.owner,selfDamage:v===trap.owner});
+  if(trap.inside.has(v.id))continue;
+  const amount=resolveFireDamage(v,3);
+  if(amount!==null)hurt(v,amount,{source:trap.owner,selfDamage:v===trap.owner});
  }
  trap.inside=new Set(inside.map(v=>v.id));
 }

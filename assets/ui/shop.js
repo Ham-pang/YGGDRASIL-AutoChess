@@ -88,7 +88,7 @@ function hireAtShop(random=false){
 }
 // イベントでの入手や没収とは独立して、ラン中の購入数だけで価格を決める。
 function relicPrice(){return 5+F(run.relicPurchases/2)}
-const starUpgradePrice=5,maxPartyStars=30;
+const starUpgradePrice=5,maxPartyStars=30,deploymentLimit=15;
 function canExpandParty(){return partyStarLimit()<maxPartyStars}
 function expandParty(){
  if(run.phase!=='shop'||run.shop?.pendingHire||run.sharedFactor<starUpgradePrice||!canExpandParty())return false;
@@ -316,7 +316,7 @@ function renderShop(el){
  function formation(){
   const offer=node('article',undefined,'shopRow shopHire'),info=node('div',undefined,'shopInfo');
   const limit=partyStarLimit(),available=canExpandParty();
-  info.append(node('strong','出撃枠の拡張'),node('p','このランの星上限　'+limit+(available?' → '+(limit+1):'（最大）')));
+  info.append(node('strong','出撃枠の拡張'),node('p','このランの星上限　'+limit+(available?' → '+(limit+1):'（最大）')+' ／ 出撃は最大'+deploymentLimit+'体'));
   const buy=control('expand',available?'★＋1':'最大',available?starUpgradePrice:0,available,'出撃枠を星1個分拡張',()=>{
    if(expandParty())complete('expand','出撃枠を拡張　★ '+limit+' → '+partyStarLimit(),ui.icon('units'));
   });

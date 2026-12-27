@@ -257,15 +257,14 @@ function drawJillAmbush(c,u){
  c.restore();
 }
 
-function frontYell(supporter,target,check){
+function frontYell(supporter,target,check,estimate){
  const chance=frontYellChance(supporter);
  if(!chance||supporter===target||supporter.side!==target.side||supporter.hp<=0||supporter.holdLink||supporter.ambush)return 0;
  if(!hasAffiliation(target,frontTag)||hasRoundBuff(supporter,'frontYell')||
-    !activationReady(supporter,3,chance))return 0;
+    !declareAE(supporter,'エール → '+target.name,3,chance,estimate,1))return 0;
  refreshRoundBuff(supporter,'frontYell');
- spendPP(supporter,3);
  if(supporter.hp<=0||has(supporter,'言語異常')&&odd())return 0;
- log(team(supporter)+' エール → '+target.name+'（'+check+'＋1D6、PP3消費）');
+ log(team(target)+' '+check+'＋1D6');
  return 1;
 }
 // Events use owned slots. Do not spend PP or draw random numbers for previews.

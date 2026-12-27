@@ -83,7 +83,7 @@ function lusterSheet(u,live,section,addAction){
  addAction(flurryName,'PP4 ／ 射程1・接触 ／ 威力3D6＋0の連続斬りで同じ敵を3回攻撃。各段で命中と回避を判定し、命中した段ごとにダメージを判定する。各種補正は毎回有効。撃破時の効果はカオスドライブレードと共通。勇猛時は使わない。');
  addAction('超戦士の一撃','PP5 ／ 射程6・扇状120° ／ 暴走率90％以上で解禁。大きく振りかぶり、振り下ろした時に扇の中にいる敵を威力10D6で攻撃。敵を2体以上巻き込めるか、ボスを狙える場合に優先する。戦闘中1回。'+(live&&u.superStrikeUsed?'（使用済み）':''));
  section('パッシブ能力');
- addAction('体は闘争を求める','1秒ごとにPPを1回復。');
+ addAction('体は闘争を求める','士気基準値＋'+moraleSkillBonus.luster+'％。1秒ごとにPPを1回復。');
  addAction('最強の盾','9点以下のダメージをすべて無効にする。貫通攻撃の防御無視を無効にする。');
  addAction('カオス・マテリアル','PP5 ／ 物理攻撃の被弾時、その攻撃に対して防御＋10。');
  addAction('騎士連盟 DARK リーダー','（このスキルは失われている）');
@@ -200,7 +200,7 @@ function advanceLusterStrike(u){
   effects.push({superStrike:true,x:u.x,y:u.y,angle,facing:u.facing,range:u.srange,ttl:lusterWaveDuration});
   igniteSector(u,u.srange,superStrikeArc,angle);
   const targets=areaTargets(u,fan,true,'superStrike');
-  const mods=Array(targets.length?boost(u,'命中'):0).fill('areaAim');
+  const mods=Array(areaBoost(u,targets,'superStrike')).fill('areaAim');
   for(const v of targets){
    if(u.hp<=0||u.stun>0)break;
    if(v.hp>0||v.ownerId!=null)attack(u,v,true,'superStrike',0,false,mods);

@@ -53,20 +53,29 @@ async function main(){
    storeRun();run=readRun();
    showRun();
    check(run.owned.length===34&&run.party.length===10&&document.querySelectorAll('.lineupCard').length===34,'reserve beyond ten');
-   for(const count of [10,11,17,25,30]){
+   for(const count of [10,11,15,16,25,30]){
     run.starUpgrades=count-10;
     run.party=fitParty(run.owned.map((_,i)=>i));
     for(const terrain of ['city','plant']){
      run.stage.terrain=terrain;
      prepareRoster();
      const team=roster.filter(u=>u.side===0);
-     check(team.length===count&&team.every(u=>inDeployment(u,0)&&team.every(v=>v===u||distance(u,v)>.6)),terrain+' '+count);
+     check(team.length===Math.min(15,count)&&team.every(u=>inDeployment(u,0)&&team.every(v=>v===u||distance(u,v)>.6)),terrain+' '+count);
      rememberPositions();
     }
    }
    check(!canExpandParty(),'deployment limit is independent of ownership');
+   run.party=run.owned.slice(0,30).map((_,i)=>i);
+   showRun();
+   check(partyStarLimit()===30&&run.party.length===15&&run.owned.length===34,'trim legacy lineups, keep reserves');
+   select(15);
+   check(run.party.length===15&&!run.party.includes(15)&&document.querySelector('.swapHint').textContent.includes('15体'),'full team waits for swap');
+   select(1);
+   check(run.party.length===15&&run.party.includes(15)&&!run.party.includes(1),'swap at unit cap with stars left');
+   gainUnit(byKey.cherry);
+   check(run.owned.length===35&&run.party.length===15,'new hire goes to reserves at cap');
   });
-  console.log('Stars, old saves, swaps, 34 owned and 10–30 deployed OK');
+  console.log('Star limit, 15 deployed, old saves, full-team swaps and uncapped reserves OK');
   await p.evaluate(()=>{
    setupParty(...Array(10).fill('mohawk'));
    run.phase='shop';showRun();
@@ -168,7 +177,10 @@ async function main(){
    hurt(enemy,enemy.hp);
    check(enemy.hp===0&&enemy.factorD===-3,'revival limit');
    hurt(tony,tony.hp);
-   check(tony.hp===2&&kyle.factorD===-6&&kyle.reviveUsed,'shared revival');
+   check(tony.hp===0&&kyle.factorD===-3&&!kyle.reviveUsed,'shared revival cannot cross -5');
+   kyle.factorD=-2;tony.hp=tony.s.hp;
+   hurt(tony,tony.hp);
+   check(tony.hp===2&&kyle.factorD===-5&&kyle.reviveUsed,'shared revival at -5');
    unitCondition(0).hpMissing=5;
    check(!recoverBeforeStage(0,'hpMissing')&&run.sharedFactor===0,'no overdraft in prep');
   });
@@ -390,6 +402,216 @@ async function main(){
   });
   assert.deepEqual(errors,[]);
   console.log('Star tabs, summons, sorting, locked units and saved encounter names OK');
+  await p.evaluate(()=>{
+   mode='training';rng=()=>.45;time=1;
+   const create=(key,id,side)=>battleUnit({...templates[byKey[key]],id,side,x:4+side,y:2},settings());
+   const caster=create('meika',1,0),cherry=create('cherry',2,1),other=create('zeed',3,1);
+   units=[caster,cherry];
+   const hp=cherry.hp;
+   function absorbed(hit){
+    const before=cherry.fireCharge;
+    cherry.stun=1;hit();
+    check(cherry.hp===hp&&cherry.burnTurns===0&&cherry.fireCharge>before,'fire not absorbed');
+   }
+   absorbed(()=>attack(caster,cherry,true,'fireShow'));
+   absorbed(()=>attack(caster,cherry,true,'fireShow',0,false,['fireRing']));
+   absorbed(()=>attack(caster,cherry,true,'fireSwim'));
+   const trap={owner:caster,kind:'puddle',x:5,y:2};
+   absorbed(()=>tickPuddle(trap));
+   const before=cherry.fireCharge;
+   cherry.x=8;tickPuddle(trap);cherry.x=5;
+   absorbed(()=>tickPuddle(trap));tickPuddle(trap);
+   check(cherry.fireCharge===before+3,'one absorption on reentry');
+   refreshRoundBuff(cherry,'psychicJam');
+   cherry.stun=1;attack(caster,cherry,true,'fireSwim');
+   check(cherry.hp<hp&&cherry.fireCharge===before+3,'jammed immunity');
+   units=[caster,other];other.hp=900;
+   for(const kind of ['fireShow','fireSwim']){
+    other.stun=1;attack(caster,other,true,kind);
+    check(!other.burnTurns,'unmodified moves must not ignite');
+   }
+   other.stun=1;attack(caster,other,true,'fireShow',0,false,['fireRing']);
+   check(other.burnTurns>0&&other.burnDamage===3,'fire ring burn');
+  });
+  console.log('Meika fire immunity, charge, puddle re-entry, jamming and ignition OK');
+  await p.evaluate(()=>{
+   mode='rogue';rng=()=>.45;
+   setupParty('zeed','ydf','kyle');run.level=1;
+   prepareRoster();start();
+   const [zeed,guard,kyle,enemy]=units,tony=units.find(u=>u.type==='tony');
+   const [blue,red]=battleMorale;
+   check(tony&&blue.size===3&&blue.points===150&&red.size===1&&red.points===50,'opening forces');
+   const {pp,rageNow}=zeed;
+   const margin=value=>(dice=0,con=0)=>value+dice*3.5+con;
+   check(boost(zeed,'命中',margin(0))===1&&blue.points===147&&zeed.pp===pp&&zeed.rageNow===rageNow,'AE paid in morale');
+   hurt(guard,guard.hp+50);settleMoraleDowns();updateMoraleBars();
+   check(blue.points===132&&red.points===55&&$('blueMorale').getAttribute('aria-valuenow')==='44','loss and kill');
+   tony.reviveUsed=true;hurt(tony,tony.hp+50);settleMoraleDowns();
+   check(blue.points===132&&red.points===55,'extra member excluded');
+   hurt(enemy,enemy.hp);settleMoraleDowns();
+   check(enemy.hp>0&&blue.points===132&&red.points===55,'immediate revival excluded');
+   changeMorale(0,36);
+   time=.99;updateMoraleTime();check(moralePercent(blue)===80,'wait for whole second');
+   time=1;updateMoraleTime();check(moralePercent(blue)===77,'10% of gap');
+   time=3;updateMoraleTime();check(moralePercent(blue)===73,'catch up with floor');
+   changeMorale(0,-23.5);time=4;updateMoraleTime();
+   check(moralePercent(blue)===50&&moralePercent(red)===51,'minimum step, no overshoot');
+   const odds=[12,6,0,-6,-12].map(gap=>aeChance(zeed,.2,gap));
+   check(odds.every((v,i)=>Math.abs(v-[.02,.1,.2,.3,.4][i])<1e-9),'opposed rates');
+   check(rollAE(zeed,.5,margin(-8.5),1)&&!rollAE(zeed,.5,margin(-9),1),'parity cutoff');
+   const stats=opposedInputs(zeed,enemy,'normal',[],false,0,false);
+   const predict=()=>expectedContest(zeed,enemy,'normal',[],false,stats,0);
+   const normal=predict();
+   check(normal.aim()===-normal.evade()&&normal.aim(1)-normal.aim()===3.5,'same contest, no opponent AE');
+   check(normal.evade(0,3)-normal.evade()===3&&normal.aim(0,3)-normal.aim()===3,'concentration');
+   const restricted={...stats,aimDice:1};
+   zeed.foreseenUntil=time+1;
+   const foreseen=expectedContest(zeed,enemy,'normal',[],false,restricted,0);
+   check(foreseen.aim(1)===foreseen.aim(),'foreseen dice floor');
+   zeed.foreseenUntil=0;
+   zeed.symptoms.push('記憶異常');
+   check(predict().aim(1)-predict().aim()===1.75,'memory penalty affects benefit');
+   zeed.symptoms.pop();
+   check(rollBoostLevel(zeed,1,1,margin(-15.5))===3&&rollBoostLevel(zeed,1,1,margin(-16))===0,'combined boost cutoff');
+   changeMorale(0,200);
+   check(blue.points===300&&aeChance(zeed,.5,0)===.75&&aeChance(zeed,.9,-6)===1,'high morale and cap');
+   check(!boost(zeed,'命中',margin(-9))&&blue.points===300,'unwinnable boost');
+   check(!allyYell(kyle,'命中',{},margin(-13))&&blue.points===300,'unwinnable support');
+   check(allyYell(kyle,'命中',{},margin(-12))===2&&blue.points===297,'support paid once');
+   zeed.pp=0;zeed.factorD=-5;
+   check(!activationReady(zeed,3)&&blue.points===297,'skills never spend morale');
+   check(boost(zeed,'回避',margin(0))===1&&blue.points===294&&zeed.pp===0,'morale without PP');
+   changeMorale(0,-200);
+   check(blue.points===0&&aeChance(zeed,.5,0)===.25,'low morale and floor');
+   zeed.pp=7;blue.points=2;
+   check(declareAE(zeed,'test',3)&&blue.points===2&&zeed.pp===4,'full PP fallback');
+   zeed.hp=1;zeed.pp=1;
+   const done=rollsFor(5);passForPP(zeed);done();
+   check(zeed.hp===6&&zeed.pp===6&&zeed.factorD===-5,'single die for HP and PP');
+   zeed.factorD=-4;recoverOnPPFailure(zeed);
+   check(zeed.pp===6&&zeed.factorD===-4,'PPB floor');
+   zeed.factorD=-3;applyRecoveryB(zeed,'pp');
+   check(zeed.factorD===-5,'PPB exactly at floor');
+   zeed.factorD=-4;zeed.hp=1;applyRecoveryB(zeed,'hp');
+   const cappedHP=zeed.hp;applyRecoveryB(zeed,'hp');
+   check(zeed.factorD===-5&&zeed.hp===cappedHP&&cappedHP>1,'HPB floor');
+  });
+  await p.evaluate(()=>{
+   setupParty('zeed','apostle');run.level=1;run.party=[0];rng=()=>.45;
+   unitCondition(1).ppMissing=999;
+   unitCondition(0).ppMissing=nextDeployment(0).maxPP;
+   prepareRoster();
+   check($('blueMorale').getAttribute('aria-valuenow')==='25','preview excludes reserves');
+   start();
+   check(battleMorale[0].base===25,'fatigue matches preview');
+   const enemy=units.find(u=>u.side===1);
+   enemy.reviveUsed=true;hurt(enemy,enemy.hp+50);tick(.05);
+   check(state==='done'&&run.won&&run.morale===55&&readRun().morale===55,'victory after final kill and save');
+   unitCondition(0).hpMissing=0;unitCondition(0).ppMissing=0;
+   deployTest();startMorale();
+   check(battleMorale[0].base===55&&battleMorale[1].base===50,'blue carry only');
+   mode='training';startMorale();
+   check(battleMorale[0].base===50,'training reset');
+  });
+  console.log('Morale, recovery, down effects, AE choices, PP fallback, carry and training reset OK');
+  await p.evaluate(()=>{
+   const links=(...keys)=>moraleLinks(keys.map(k=>templates[byKey[k]]));
+   check(links('meika','roland','electroRat','badassElectroRat').affiliation===0,'freelance and unaffiliated excluded');
+   check(moraleLinks(templates.filter(isDuo)).affiliation===0,'unknown affiliation excluded');
+   check(links('jiro','meika').affiliation===0&&links('jiro','luster').affiliation===2,'all affiliations respects excluded tags');
+   check(links('seer','tomi').affiliation===2&&links('soboro','luster').affiliation===2,'squad and secondary affiliation');
+   check(links('apostle','kyle').affiliation===2,'multiple tags count once per ally');
+   check(links('aiou','seer','viznar','luster','taroman','salt').relationships===-18,'negative links');
+   check(links('aaron','zeed').relationships===3&&links('aaron','hamcel').relationships===-1,'directed links');
+   mode='rogue';setupParty('cherry','hakurato','mina','ia');run.party=[0,1,2];
+   showRun();
+   const preview=document.querySelector('.partyMorale');
+   check(preview.textContent.includes('57.3')&&preview.title.includes('所属関係 ＋2％'),'preview excludes reserve');
+   prepareRoster();start();
+   const m=battleMorale[0];
+   check(m.size===3&&m.affiliation===6&&m.relationships===16&&m.points===172&&m.base===172/3,'raw morale before display rounding');
+   check($('blueMorale').getAttribute('aria-valuenow')==='57.3','in-battle preview matches');
+   run.morale=99;
+   check(startingMorale(0,roster,true).points===300,'upper clamp after bonuses');
+   run.morale=0;
+   check(startingMorale(0,['seer','salt'].map(k=>({...templates[byKey[k]],side:0})),true).points===0,'lower clamp after penalties');
+  });
+  console.log('Affiliations, directional relationships, percentage preview and clamping OK');
+  await p.evaluate(()=>{
+   mode='rogue';rng=()=>.45;
+   setupParty('luster','ham');run.level=1;
+   run.stage.ids=[byKey.ham];
+   run.party=[0];showRun();
+   check(document.querySelector('.partyMorale').textContent.includes('55％'),'reserve Ham gives no bonus');
+   run.party=[0,1];showRun();
+   check(document.querySelector('.partyMorale').title.includes('スキル ＋10％'),'two morale skills in preview');
+   prepareRoster();start();
+   const [luster,ham,enemy]=units,[blue,red]=battleMorale;
+   check(blue.base===60&&blue.points===120&&red.base===55&&red.points===55,'five percentage points per starter on either team');
+   check(!guardStatus(ham,'炎上')&&guardStatus(luster,'炎上')&&luster.guards===1,'only Ham loses defensive instinct');
+   const sheet=u=>{const el=node('div');showUnitSheet(u,el,derive(u),false,true);return el.textContent};
+   check(sheet(ham).includes('闘争本能')&&!sheet(ham).includes('防衛本能')&&sheet(luster).includes('士気基準値＋5％'),'skill sheets');
+   luster.pp-=3;
+   for(let i=0;i<20;i++)tick(.05);
+   check(luster.pp===luster.s.pp-2,'Luster keeps passive PP recovery');
+   // The current 25% differs from the 60% baseline. A failed roll must not repeat every tick.
+   blue.points=50;
+   Object.assign(ham,{cd:0,controlled:true,burnTurns:2,bleedTurns:1,venomTicks:2,winterFogUntil:time+5});
+   let rolls=0;
+   rng=()=>{rolls++;return .25};
+   tryHamInstinct(ham);tryHamInstinct(ham);
+   check(rolls===1&&ham.controlled&&ham.burnTurns===2,'strict probability boundary, once per turn');
+   beginAction(ham);ham.cd=.03;
+   ham.confused=true;ham.symptoms.push('聴覚異常');
+   refreshRoundBuff(ham,'quakeConfusion');refreshRoundBuff(ham,'doubleEvadePenalty');
+   rng=()=>.249;
+   tick(.05);
+   check(ham.actions===2&&!ham.controlled&&!ham.confused&&!hasRoundBuff(ham,'quakeConfusion')&&!hasLingeringStatus(ham),'purge before forced or confused attack');
+   check(blue.points===50&&has(ham,'聴覚異常')&&hasRoundBuff(ham,'doubleEvadePenalty'),'no morale cost or removal of unrelated penalties');
+   red.points=0;enemy.cd=0;enemy.stun=2;
+   rng=()=>0;tryHamInstinct(enemy);
+   check(enemy.stun===2,'zero morale never clears');
+   enemy.actions++;red.points=100;rng=()=>.9999;
+   enemy.holdLink=luster.holdLink={holderId:luster.id,targetId:enemy.id,next:time+1};
+   tryHamInstinct(enemy);
+   check(!enemy.stun&&!enemy.holdLink&&!luster.holdLink&&!guardStatus(enemy,'出血'),'full morale clears both ends of hold without granting immunity');
+   luster.bleedTurns=2;resolveTsukkomi(luster);
+   check(!luster.bleedTurns&&hasRoundBuff(luster,'tsukkomi'),'existing partner cleanse retains its own immunity');
+  });
+  console.log('Luster and Ham morale, PP recovery, turn-based cleansing and status protections OK');
+  await p.evaluate(()=>{
+   trainingMode();
+   let seed=472;
+   rng=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
+   for(const key of ['L','R']){
+    check([...$('size'+key).options].filter(o=>!o.disabled).at(-1).value==='15','training size options');
+    for(const kind of ['star1','star2','star3','boss',...(key==='R'?['summon']:[])]){
+     document.querySelector('input[name="category'+key+'"][value="'+kind+'"]').click();
+     const options=[...$('preset'+key).options];
+     check(options.length>0&&options.every(o=>unitGroup(templates[+o.value])===kind),'picker '+key+kind);
+    }
+   }
+   const set=(id,n)=>{$(id).value=String(n);$(id).dispatchEvent(new Event('change'))};
+   set('autoGeneric',15);set('autoStar2',5);set('autoStar3',4);
+   check(trainingTotal()===15&&Number($('autoGeneric').value)===6,'limit auto selection');
+   for(const terrain of ['city','plant']){
+    $('terrain').value=terrain;
+    $('autoAlly').click();set('autoSize',15);$('autoEnemy').click();
+    const blue=roster.filter(u=>u.side===0);
+    check([1,2,3].map(n=>blue.filter(u=>unitStars(u)===n).length).join()==='6,5,4','auto star split');
+    check(roster.length===30&&validTrainingRoster(roster)&&roster.every((u,i)=>roster.slice(0,i).every(v=>distance(v,u)>.6)),'15 vs 15 '+terrain);
+    check($('addL').disabled&&$('addR').disabled,'manual add disabled');
+    check(!validTrainingRoster([...blue,blue[0]]),'per-team validation');
+   }
+   $('save').click();set('sizeL',1);set('sizeR',1);
+   check(roster.length===2,'reduce teams');
+   $('load').click();
+   check(roster.length===30&&validTrainingRoster(roster),'save and load 15 per side');
+   start();
+   check(state==='running'&&battleMorale.every(m=>m.size===15),'full training teams start');
+  });
+  console.log('Training star filters, auto formation, 15 per side and save / load OK');
+  assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

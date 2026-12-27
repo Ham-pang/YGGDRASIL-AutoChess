@@ -178,7 +178,7 @@ function advanceDiaryCast(u){
   const inside=v=>distance(from,v)<=u.srange+1e-9&&Math.cos(Math.atan2(v.y-from.y,v.x-from.x)-aim)>=Math.cos(diaryArc/2)-1e-9;
   igniteDrums(from,inside,u);
   const targets=areaTargets(u,enemies.filter(inside),false,'sisterMeteor',0,[],from);
-  const mods=Array(targets.length?boost(u,'命中'):0).fill('areaAim');
+  const mods=Array(areaBoost(u,targets,'sisterMeteor',null,from)).fill('areaAim');
   sound.play('grenade');
   for(const v of targets){
    if(u.hp<=0||u.stun>0)break;

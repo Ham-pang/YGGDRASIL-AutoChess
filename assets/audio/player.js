@@ -29,7 +29,7 @@ function createGameAudio($) {
     levels.mute = saved.mute === true;
   } catch {}
 
-  const buffers = new Map(), players = new Set(), buses = {};
+  const buffers = new Map(), players = new Set(), voicesPlaying = new Set(), buses = {};
   let context, unlocked = false, scene = 'title', currentTrack, paused = false;
   const volume = key => levels.mute ? 0 : levels[key] / 100;
   function update(save = false) {
@@ -38,6 +38,17 @@ function createGameAudio($) {
     }
     if (!context) for (const player of players) player.setVolume();
     if (save) {
+      if (!volume('music')) currentTrack?.stop();
+      if (!volume('fx')) {
+        for (const source of voicesPlaying) source.stop();
+        voicesPlaying.clear();
+        for (const player of players) if (player !== currentTrack) player.stop();
+      }
+      if (unlocked) {
+        unlock();
+        // Muting also releases the media element. Only looped music restarts on unmute.
+        if (!currentTrack && !tracks[scene]?.jingle) startMusic();
+      }
       try { localStorage.setItem('ygg.audio', JSON.stringify(levels)); } catch {}
     }
   }
@@ -81,12 +92,15 @@ function createGameAudio($) {
       if (!players.delete(player)) return;
       clearTimeout(timer);
       audio.pause();
+      audio.onended = audio.onerror = null;
+      audio.removeAttribute('src');
+      audio.load();
       source?.disconnect();
       trim?.disconnect();
       if (currentTrack === player) currentTrack = null;
     }
     function play() {
-      if (document.hidden) return;
+      if (document.hidden || !volume(bus) || (track && paused) || !players.has(player)) return;
       audio.play().catch(error => { if (error.name !== 'AbortError') stop(); });
     }
     const player = {audio, play, stop, setVolume};
@@ -113,7 +127,8 @@ function createGameAudio($) {
       const source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(buses.fx);
-      source.onended = () => source.disconnect();
+      voicesPlaying.add(source);
+      source.onended = () => { voicesPlaying.delete(source); source.disconnect(); };
       source.start();
     }).catch(error => {
       buffers.delete(url);
@@ -121,15 +136,25 @@ function createGameAudio($) {
     });
   }
 
+  function startMusic() {
+    const track = tracks[scene];
+    if (unlocked && track && volume('music') && !paused && !document.hidden)
+      currentTrack = playMedia('assets/audio/bgm/' + track.file, track);
+  }
   function changeMusic() {
     currentTrack?.stop();
     paused = false;
-    const track = tracks[scene];
-    if (unlocked && track) currentTrack = playMedia('assets/audio/bgm/' + track.file, track);
+    startMusic();
   }
   function unlock() {
     if (document.hidden) return;
-    if (!unlocked) {
+    const first = !unlocked;
+    unlocked = true;
+    if (!volume('music') && !volume('fx')) {
+      context?.suspend().catch(() => {});
+      return;
+    }
+    if (!context) {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
       if (location.protocol !== 'file:' && AudioContext) {
         try {
@@ -145,9 +170,8 @@ function createGameAudio($) {
           update();
         } catch { context = null; }
       }
-      unlocked = true;
-      changeMusic();
     }
+    if (first) startMusic();
     if (context && context.state !== 'running') context.resume().catch(() => {});
   }
   for (const event of ['click', 'keydown']) document.addEventListener(event, unlock, true);
@@ -159,6 +183,7 @@ function createGameAudio($) {
     } else {
       unlock();
       for (const player of players) if (!paused || player !== currentTrack) player.play();
+      if (!currentTrack && !tracks[scene]?.jingle) startMusic();
     }
   });
 
@@ -174,7 +199,8 @@ function createGameAudio($) {
     pause(value) {
       paused = value;
       if (paused) currentTrack?.audio.pause();
-      else currentTrack?.play();
+      else if (currentTrack) currentTrack.play();
+      else if (!tracks[scene]?.jingle) startMusic();
     },
     play(key, {priority = false} = {}) {
       if (!unlocked || document.hidden || !volume('fx')) return;

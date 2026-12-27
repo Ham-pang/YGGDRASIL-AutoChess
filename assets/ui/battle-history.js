@@ -254,11 +254,34 @@ const battleHistory=(()=>{
  function download(rows){
   const data={schema,runs:groupRuns(rows),training:rows.filter(r=>r.mode==='training').sort((a,b)=>a.at-b.at)};
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  downloadFile(blob,'ygg-plays-'+new Date().toISOString().slice(0,10)+'-'+data.runs.length+'runs.json');
+ }
+ function downloadFile(blob,name){
   const a=node('a');
   a.href=URL.createObjectURL(blob);
-  a.download='ygg-plays-'+new Date().toISOString().slice(0,10)+'-'+data.runs.length+'runs.json';
+  a.download=name;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ }
+ async function saveImage(event,read){
+  const control=event.currentTarget;
+  control.disabled=true;
+  try{
+   const entries=await read();
+   if(!entries?.length){alert('このランの戦績が端末にありません。');return}
+   const {blob,name}=await runImage(entries,unitNames(),relicName,resultName);
+   downloadFile(blob,name);
+  }catch(error){
+   console.error(error);
+   alert('戦績画像を保存できませんでした。戦績画面からもう一度お試しください。');
+  }finally{control.disabled=false}
+ }
+ function offerRunImage(grid,runId){
+  if(!enabled||!runId||window.yggBenchmark)return;
+  const save=choice(ui.icon('download'),'戦績を画像保存','このランの全戦績をPNGで保存',
+   e=>saveImage(e,async()=>groupRuns((await localRows()).filter(r=>r.runId===runId))[0]?.entries));
+  save.querySelector('.cardAction').textContent='PNG保存';
+  grid.append(save);
  }
  const rate=(w,n)=>n?(100*w/n).toFixed(1)+'%':'—';
  const wins=rows=>rows.reduce((n,x)=>n+(x.result==='win'),0);
@@ -384,7 +407,11 @@ const battleHistory=(()=>{
    const date=first.dayOnly?new Date(first.at).toLocaleDateString('ja-JP',{timeZone:'UTC'}):new Date(first.at).toLocaleString('ja-JP');
    return date+'　Lv'+last.level+' '+end+' ／ '+r.id.slice(0,6);
   };
-  const pick=select(panel,'対象のラン',runs.map((r,i)=>[i,label(r)]));
+  const tools=node('div',undefined,'historyRunPick');
+  const pick=select(tools,'対象のラン',runs.map((r,i)=>[i,label(r)]));
+  const save=button('戦績を画像保存',e=>saveImage(e,()=>runs[+pick.value].entries));
+  save.prepend(ui.icon('download'));
+  tools.append(save);panel.append(tools);
   const stages=node('div');
   panel.append(node('p','条件に合うランの全ステージを表示します。# はラン内の仲間の番号です。','hint'),stages);
   function draw(){
@@ -612,6 +639,6 @@ const battleHistory=(()=>{
    if(rows.length)save(rows,true);
   }catch{}
  }
- return {initCloud:cloud.init,enroll,prepareRun,screen,step,checkpoint,eventResult,begin,join,command,finish,open};
+ return {initCloud:cloud.init,enroll,prepareRun,screen,step,checkpoint,eventResult,begin,join,command,finish,open,offerRunImage};
 })();
 

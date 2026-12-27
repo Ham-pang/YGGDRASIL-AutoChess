@@ -6,6 +6,18 @@ function hasNailHammer(u,at=time){
 function hamAgility(u){
  return u.type==='ham'&&!hasNailHammer(u)?5:0;
 }
+function tryHamInstinct(u){
+ // 移動や拘束で手番が持ち越されても同じ手番では振り直さない。
+ if(u.instinctRoll===u.actions||u.chargeTarget!=null||attackingInPlace(u)||!actionReady(u))return;
+ if(!(u.stun>0||isHeld(u)||u.controlled||u.confused||hasRoundBuff(u,'quakeConfusion')||hasLingeringStatus(u)))return;
+ u.instinctRoll=u.actions;
+ const morale=moralePercent(battleMorale[u.side]);
+ if(rng()>=morale/100)return;
+ clearRemovableStatus(u,'闘争本能');
+ if(u.roundBuffs)delete u.roundBuffs.quakeConfusion;
+ popup(u,'闘争本能','#a8ffe1');
+ log(team(u)+' 闘争本能（士気'+Number(morale.toFixed(1))+'％）で状態異常を無効化');
+}
 function beginHamSwing(u){
  u.swingUntil=time+hamSwingSeconds;
  if(u.hammerBreakAt!=null||rng()>=.15)return;
