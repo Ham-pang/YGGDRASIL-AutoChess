@@ -22,6 +22,11 @@ function createGameInterface($, sound, eventAdvanceTarget) {
     return atlasIcon('icon-' + name, tiles.indexOf(name), 8, 5);
   }
   function relicIcon(key) {
+    if(key==='catFood'){
+      const tile=atlasIcon('relicIcon',0,2,2);
+      tile.style.background='center / contain no-repeat url(assets/images/portraits/beckoningCat.png)';
+      return tile;
+    }
     if(key==='collector')return atlasIcon('relicIcon collectorIcon',0,2,2);
     if(key==='fearsomeFace')return atlasIcon('relicIcon fearsomeFaceIcon',0,2,2);
     if(key==='halo')return atlasIcon('relicIcon haloIcon',0,2,2);

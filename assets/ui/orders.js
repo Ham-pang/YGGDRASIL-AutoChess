@@ -3,7 +3,7 @@
 const manualPlan={label:'めいれいさせろ',icon:'flag'};
 function orderUnits(){return state==='setup'?roster:units}
 function canIssueOrders(){return state==='setup'||state==='running'||state==='paused'}
-function canCommand(u){return canIssueOrders()&&u?.type!=='taroman'&&u?.side===0&&(state==='setup'||u.hp>0)}
+function canCommand(u){return canIssueOrders()&&u?.type!=='taroman'&&u?.type!=='beckoningCat'&&u?.side===0&&(state==='setup'||u.hp>0)}
 function orderPlan(u){return u.order?'manual':tacticOf(u)}
 function updateFieldHint(u){
  const hint=$('fieldHint');
@@ -23,6 +23,8 @@ function orderTarget(u){
  return orderUnits().find(v=>v.id===u.order.id&&v.side!==u.side&&(state==='setup'||v.hp>0))||null;
 }
 function orderedEnemy(u,enemies){
+ const cat=enemies.find(v=>v.type==='beckoningCat'&&directlyTargetable(v)&&distance(u,v)<=attackReach(u,v));
+ if(cat)return cat;
  if(u.lostTargetId!=null){
   const redirected=enemies.find(v=>v.id===u.lostTargetId&&directlyTargetable(v));
   if(redirected)return redirected;

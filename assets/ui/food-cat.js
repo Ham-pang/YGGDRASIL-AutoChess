@@ -1,0 +1,56 @@
+const catCoats=['茶トラ','三毛猫','黒猫'];
+const catSheets=['','Run','Down'].map(suffix=>{
+ const image=new Image();
+ // Remove the faint rectangular matte around the reaction frames.
+ if(suffix==='Down')image.onload=()=>{
+  const canvas=document.createElement('canvas');
+  canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+  const c=canvas.getContext('2d');
+  c.drawImage(image,0,0);
+  try{
+   const frame=c.getImageData(0,0,canvas.width,canvas.height);
+   for(let i=3;i<frame.data.length;i+=4)if(frame.data[i]<55)frame.data[i]=0;
+   c.putImageData(frame,0,0);
+   catSheets[2]=canvas;
+  }catch(e){if(e.name!=='SecurityError')throw e}
+ };
+ image.src='assets/images/sprites/beckoningCat'+suffix+'.png';
+ return image;
+});
+function summonFoodCat(cfg){
+ const kuro=rng()<.1;
+ const cat=kuro?templates[byKey.kuro]:{...templates[byKey.beckoningCat],memberLook:pick(memberVariants.beckoningCat)};
+ const pos=activeFloor()?positionOnDeck(0,units,0,2):openPosition(0,units,true);
+ const member=battleUnit({...cat,...pos,id:nextId++,side:0},cfg);
+ units.push(member);
+ if(mode==='rogue')discover('units',unitKey(member));
+ log('猫の餌：'+member.name+(kuro?'':'（'+catCoats[foodCatCoat(cat)]+'）')+'が自軍後方に出現');
+}
+function foodCatSheet(section,add){
+ add('なし','攻撃しない');
+ section('パッシブ能力');
+ add('招き猫','射程内にいる敵から優先して狙われる');
+ add('猫を被る','SSの固定値を回避の固定値と同じにする');
+ add('逃げ足','移動速度は5固定');
+ add('迷い猫','作戦を受け付けず、ステージ内をランダムに移動');
+ add('きまぐれ','2R経過後、その場に寝ころび解除不能の制止');
+ section('汎用AE');
+ add('回避ブーストLv1','PP3 ／ 回避時に100％で＋1D6');
+}
+function foodCatFrame(pose,t){
+ if(pose==='walk')return 4+F(Math.max(0,t)*12)%4;
+ if(pose==='hit')return 8;
+ if(pose==='down')return 9+Math.min(2,F(Math.max(0,t)*8));
+ return pose==='nap'?3:2;
+}
+function foodCatCoat(u){return Math.max(0,memberVariants.beckoningCat.indexOf(u.memberLook))}
+function drawFoodCat(c,u,index){
+ const sheet=catSheets[F(index/4)];
+ if(!sheet.width)return;
+ const row=foodCatCoat(u),col=index%4;
+ const y=[0,241,481,724],h=y[row+1]-y[row];
+ const center=[0,0,1360,1890,310,872,1400,1940,270,810,1350,1890][index];
+ const k=index===11?.13:.15;
+ const feet=[0,0,224,221,235,235,235,220,245,230,230,221][index];
+ c.drawImage(sheet,col*543,y[row],543,h,(col*543-center)*k,-feet*k,543*k,h*k);
+}

@@ -1,6 +1,6 @@
 'use strict';
 
-function holdsFactors(unit){return unitCategory(unit)!=='generic'}
+function holdsFactors(unit){return unit.type!=='beckoningCat'&&unitCategory(unit)!=='generic'}
 // 戦闘中の factorD は制限しない。出撃人数は実際に戦った時点で固定する。
 function factorLimit(slot,haloSize=unitCondition(slot).haloSize??0){
  const unit=templates[run.owned[slot]];
