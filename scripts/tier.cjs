@@ -44,7 +44,7 @@ function createBenchmark() {
     ydf: ['blaster','ydf','nightstick'],
     raider: ['zeed','mohawk','clap'],
     wallMaster: ['ippon'],
-    hitDie: ['snowGolem','aaron','carol']
+    hitDie: ['aaron','carol']
   };
   function testKey(id) {
     return Object.keys(tests).find(k => tests[k].includes(symbols[id])) ||

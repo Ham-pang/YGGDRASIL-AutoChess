@@ -3,7 +3,7 @@
 // 編集・保存の対象は編成時の構成。使い切りのレリックは戦闘ごとのコピーから消費する。
 let trainingRelics=[],trainingBattleRelics=[];
 const trainingRelicLimit=30;
-const trainingCounts=['autoGeneric','autoStar2','autoStar3'];
+const trainingCounts=['autoGeneric','autoStar2','autoStar3','autoStar4','autoStar5'];
 function trainingTotal(){
  return trainingCounts.reduce((sum,id)=>sum+Number($(id).value),0);
 }
@@ -17,15 +17,23 @@ function validTrainingRoster(list){
 }
 function trainingAllies(){
  if(mode!=='training'||state!=='setup')return;
- const [one,two,three]=trainingCounts.map(id=>Number($(id).value));
+ const counts=trainingCounts.map(id=>Number($(id).value));
  if(trainingTotal()<1||trainingTotal()>deploymentLimit)return;
- const ids=[...sample(trainingPool('star3'),three),...sample(trainingPool('star2'),two),...Array.from({length:one},()=>pick(basics))];
+ const ids=[];
+ for(let i=counts.length-1;i>=0;i--){
+  const pool=trainingPool('star'+(i+1));
+  for(let n=0;n<counts[i];n++){
+   const id=pick(pool);
+   ids.push(id);
+   if(isPC(id))pool.splice(pool.indexOf(id),1);
+  }
+ }
  roster=roster.filter(u=>u.side===1);
  addFormation({ids,shape:F(rng()*3)},0,0);
  roster.sort((a,b)=>a.side-b.side);
  selected=roster[0].id;
  refresh();
- $('result').textContent='青チーム　★１ '+one+'体・★２ '+two+'体・★３ '+three+'体';
+ $('result').textContent='青チーム　'+counts.map((count,i)=>'★'+(i+1)+' '+count+'体').join('・');
 }
 function syncTrainingPicker(key){
  const group=document.querySelectorAll('input[name="category'+key+'"]');
@@ -79,10 +87,11 @@ function editTrainingRelics(){
 function bindTrainingControls(){
  const count=$('autoRelicCount'),sizes=trainingCounts.map(id=>$(id));
  for(const [index,size] of sizes.entries()){
-  // ★２と★３は同じ人物を重ねず、実際の候補数まで選べる。
-  const max=index===0?deploymentLimit:Math.min(deploymentLimit,trainingPool('star'+(index+1)).length);
+  // ★１・★２は重複可。それ以外は実際の候補数まで選べる。
+  const pool=trainingPool('star'+(index+1));
+  const max=pool.some(id=>!isPC(id))?deploymentLimit:Math.min(deploymentLimit,pool.length);
   for(let n=0;n<=max;n++)size.add(new Option(n+'体',n));
-  size.value=String([2,0,1][index]);
+  size.value=String([2,0,0,1,0][index]);
   size.onchange=()=>{
    // 変更した人数を優先し、合計が上限を超えた分だけほかの枠を減らす。
    let excess=trainingTotal()-deploymentLimit;

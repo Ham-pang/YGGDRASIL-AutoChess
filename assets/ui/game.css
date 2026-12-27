@@ -473,10 +473,11 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .enemySummary img{width:36px;height:36px;object-fit:contain}
 .lineup{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,208px),1fr));gap:10px}
 .lineupCard{display:flex;flex-direction:column;min-width:0;background:#0b1834;box-shadow:inset 0 0 0 2px #36557c;clip-path:var(--step)}
-.lineup .unitSelect{display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:1fr auto auto;flex:1;text-align:left;gap:3px 8px;padding:12px;letter-spacing:0}
+.lineup .unitSelect{display:grid;grid-template-columns:60px minmax(0,1fr);grid-template-rows:1fr auto auto;flex:1;text-align:left;gap:3px 8px;padding:12px;letter-spacing:0}
 .lineup .unitIdentity{display:grid;gap:3px;align-content:center}
 .starredFace{display:grid;align-self:center;justify-items:center;gap:3px}
 .unitStars{display:block;color:#ffd467;letter-spacing:1px;font-size:13px;line-height:1.2;font-weight:700;text-shadow:0 1px 0 #783800;white-space:nowrap}
+.lineup .unitStars{font-size:12px;letter-spacing:0}
 .cardArt .unitStars,.recruitCard .unitStars{font-size:18px;letter-spacing:2px}
 .cardArt .unitStars{position:relative;padding:0 9px;line-height:26px;background:#061632e6;border-radius:5px 5px 0 0}
 .stat[data-stat="星（スター）"]{color:#ffd467}
@@ -600,9 +601,8 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .teamSize{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:12px}
 .teamSize label,.trainingDraw label{font-size:13px;color:var(--muted);font-weight:600}
 .teamSize select,.trainingDraw select{margin-left:5px;min-width:64px;font-size:14px}
-.unitCategories{min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;align-items:stretch;border:0;padding:0;margin:0 0 12px}
+.unitCategories{min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;align-items:stretch;border:0;padding:0;margin:0 0 12px}
 .unitCategories label{position:relative;display:grid;min-width:0}
-.unitCategories.enemy{grid-template-columns:repeat(5,minmax(0,1fr))}
 .unitCategories input{opacity:0;position:absolute;width:1px;height:1px}
 .unitCategories span{display:flex;align-items:center;justify-content:center;padding:8px 3px;background:#091531;border:2px solid #344e7c;box-shadow:var(--well);font-size:14px;font-weight:700;color:#b2c7e5}
 .unitCategories label:active span{transform:translateY(2px)}
@@ -615,14 +615,13 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .trainingDraw button{font-size:13px}
 .trainingDraw label{white-space:nowrap}
 .trainingDraw button{margin-left:auto}
-#trainingAllies{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
-#trainingAllies label{display:flex;align-items:center;justify-content:center;gap:4px;color:var(--gold)}
-#trainingAllies select{flex:1;min-width:0;margin:0;padding-inline:6px 22px}
+#trainingAllies{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#trainingAllies label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--gold)}
+#trainingAllies select{width:100%;min-width:0;margin:0;padding-inline:4px 15px;font-size:13px;
+ background-position:right 4px top calc(50% - 2px),right 6px center,right 8px top calc(50% + 2px)}
 #trainingAllies button{grid-column:1/-1;margin:0}
 .partyMorale{display:inline-block;margin-inline-start:1em;color:#83e8ee;white-space:nowrap;font-size:14px}
 @media(max-width:360px){
- #trainingAllies label{flex-direction:column}
- #trainingAllies select{width:100%}
  .partyMorale{display:block;margin:4px 0 0}
 }
 #trainingRelics button{margin-left:0}
@@ -865,24 +864,26 @@ body:has(dialog[open]){overflow:hidden}
 .unitLists:focus-visible{outline:2px solid var(--gold)}
 .unitSort{display:flex;align-items:center;gap:8px;margin-right:10px;font-size:14px;color:#cedff3}
 .unitSort select{color:#eef6fc}
-.unitPages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
-.unitPages button{display:flex;justify-content:center;align-items:baseline;gap:12px}
+.unitPages{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:16px}
+.unitPages button{display:flex;justify-content:center;align-items:center;flex-direction:column;gap:2px;padding:6px 2px 9px;font-size:15px}
 .unitPages small{color:inherit;text-shadow:inherit;font-size:14px;letter-spacing:.02em;white-space:nowrap}
 .summonTitle{margin:24px 0 12px;color:var(--gold);font-size:16px;padding:8px 12px;background:#162e53;border-left:4px solid}
 @media(max-width:900px){
  .unitPages{gap:5px;margin-bottom:12px}
- .unitPages button{padding:6px 2px 9px;flex-direction:column;align-items:center;gap:1px;font-size:15px}
  .unitPages small{font-size:12px}
 }
 @media(max-width:620px){
  .unitSort{order:1;flex-basis:100%;margin:2px 0 0}
  .unitSort select{flex:1;font-size:14px}
  .collectionTools:has(.unitSort){margin-bottom:10px}
- .unitPages button{font-size:13px}
 }
-@media(max-width:480px){
+@media(max-width:740px){
  .unitPages .unitSuffix{display:none}
- .unitPages button{font-size:15px}
+}
+@media(max-width:380px){
+ .unitPages{gap:2px}
+ .unitPages button{padding-inline:0;font-size:14px}
+ .unitPages small{font-size:11px;letter-spacing:0}
 }
 .unitGrid{display:block}
 .unitGrid thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
@@ -1023,6 +1024,7 @@ body:has(dialog[open]){overflow:hidden}
  .unitChoice .cardArt{grid-row:1/5;grid-column:1;width:100%;height:auto;border:0;border-right:2px solid #5477a4}
  .cardArt::after{display:none}
  .cardArt img{height:auto;max-height:calc(100% - 26px)}
+ .cardArt .unitStars{font-size:clamp(12px,4vw,18px);letter-spacing:0;padding-inline:5px}
  .unitChoice>strong,.unitChoice>small,.cardStats{margin-inline:11px}
  .unitChoice>strong{margin-top:14px;font-size:17px;line-height:1.27}
  .unitChoice>small{font-size:13px}

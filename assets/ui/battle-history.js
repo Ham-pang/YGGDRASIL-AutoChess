@@ -319,7 +319,7 @@ const battleHistory=(()=>{
    ...(split?[m.friendlyDamage,m.selfDamage]:[]),m.healing,m.actions??'—']);
   r.members.forEach(m=>show(m,false));
   for(const m of r.reinforcements||[])show(m,true);
-  if(r.reward)box.append(node('p','クリア報酬 ＋'+r.reward.level+'Rd ／ ヘイロー ＋'+r.reward.halo+'Rd ／ 超過分 ＋'+r.reward.overflow+'Rd ／ ★１ユニット分 ＋'+r.reward.sharedAwards+'Rd'));
+  if(r.reward)box.append(node('p','クリア報酬 ＋'+r.reward.level+'Rd ／ ヘイロー ＋'+r.reward.halo+'Rd ／ 超過分 ＋'+r.reward.overflow+'Rd ／ ★１・★２分 ＋'+r.reward.sharedAwards+'Rd'));
   if(r.after)showCamp(box,r.after,names,'精算後の仲間と所持品');
   host.append(box);
  }
@@ -505,7 +505,7 @@ const battleHistory=(()=>{
   }
   const sorted=map=>[...map.values()].sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n);
   const fighters=sorted(groups),hasOld=fighters.some(s=>s.classified<s.count);
-  host.append(node('h3','出撃ユニット'),node('p','同じ★１ユニットが複数いても出撃は1戦。ダメージ・回復量・生存率は出撃した本人ごとの平均です。味方へのダメージには自傷を含みません。','hint'));
+  host.append(node('h3','出撃ユニット'),node('p','同種のユニットが複数いても出撃は1戦。ダメージ・回復量・生存率は出撃した本人ごとの平均です。味方へのダメージには自傷を含みません。','hint'));
   if(hasOld)host.append(node('p','内訳のない戦績は「旧集計」に分け、敵・味方・自傷の平均から除いています。','hint'));
   if(campaign)host.append(node('p','クリア数は条件に合う戦闘に参加し、クリアかゲームオーバーまで記録されたランで集計します。','hint'));
   const stats=table(host,['ユニット','出撃','勝率',...(campaign?['クリア / 完走']:[]),'与ダメージ（敵）','味方へのダメージ','自傷',...(hasOld?['旧集計']:[]),'回復量','生存率']);

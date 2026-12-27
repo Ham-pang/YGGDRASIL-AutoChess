@@ -1,6 +1,6 @@
 'use strict';
 
-function holdsFactors(unit){return unit.type!=='beckoningCat'&&unitCategory(unit)!=='generic'}
+function holdsFactors(unit){return unit.type!=='beckoningCat'&&unit.type!=='snowGolem'&&unitCategory(unit)!=='generic'}
 // 総消費を復活させる場合は 5 に戻す。戦闘処理とキーワードで共用。
 const ppPerFactor=0;
 // 戦闘中の factorD は制限しない。出撃人数は実際に戦った時点で固定する。
@@ -44,7 +44,7 @@ function settleFactors(deployed,won,sharedAwards=0){
 }
 function clearPayText(){
  const {level,base=level,halo,overflow,sharedAwards}=run.clearPay;
- return 'クリア報酬 ＋'+base+'Rd'+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'')+(sharedAwards?'　★１ユニット分 ＋'+sharedAwards+'Rd':'');
+ return 'クリア報酬 ＋'+base+'Rd'+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'')+(sharedAwards?'　★１・★２分 ＋'+sharedAwards+'Rd':'');
 }
 function prepareRunEconomy(){
  // 旧版の未選択報酬は、元のレリック候補を含む店に一度だけ移行する。
@@ -337,7 +337,7 @@ function renderShop(el){
   const row=node('article',undefined,'shopRow shopHire');
   const pool=shopCandidates(),candidates=pool.pickup.flat();
   const info=node('div',undefined,'shopInfo');
-  const uniqueRate=([generic,unique],rate)=>!unique.length?'★１のみ':!generic.length?'★２以上のみ':'★２以上 '+rate+'％';
+  const uniqueRate=([generic,unique],rate)=>!unique.length?'★１・★２のみ':!generic.length?'★３以上のみ':'★３以上 '+rate+'％';
   const normal=uniqueRate(pool.all,hireRules.normalUnique);
   const odds=candidates.length?hireRules.pickup+'％で直近の敵をピックアップ（'+uniqueRate(pool.pickup,hireRules.pickupUnique)+'）。それ以外は全候補から抽選（'+normal+'）。':'全候補から抽選（'+normal+'）。';
   info.append(node('strong','勧誘'),node('p',odds));
@@ -360,10 +360,10 @@ function renderShop(el){
   }
   row.append(ui.icon('recruit'),info,hireButton(false));
   const random=node('article',undefined,'shopRow shopHire'),summary=node('div',undefined,'shopInfo');
-  const rates=pool.all.every(a=>a.length)?'★２以上 '+hireRules.randomUnique+'％・★１ '+(100-hireRules.randomUnique)+'％':uniqueRate(pool.all,hireRules.randomUnique);
+  const rates=pool.all.every(a=>a.length)?'★３以上 '+hireRules.randomUnique+'％ ／ ★１・★２ '+(100-hireRules.randomUnique)+'％':uniqueRate(pool.all,hireRules.randomUnique);
   summary.append(node('strong','ランダム雇用'),node('p','直近の敵に関係なく全候補から抽選。'+rates+'。'));
   random.append(ui.icon('recruit'),summary,hireButton(true));
-  list.append(row,random);
+  list.append(node('p','★１・★２は重複可。★３以上は各1人まで。','shopHelp'),row,random);
  }
  function goods(){
   const price=relicPrice();
@@ -386,7 +386,7 @@ function renderShop(el){
  }
  function services(){
   const care=page==='care';
-  const text=care?'HPB・PPBは各1D6回復。治療はHP・PP全快、崩壊深度を1軽減。':'共有因子が足りないときは、残っている分だけ渡します。★１ユニットは因子を持てません。';
+  const text=care?'HPB・PPBは各1D6回復。治療はHP・PP全快、崩壊深度を1軽減。':'共有因子が足りないときは、残っている分だけ渡します。★１・★２は因子を持てません。';
   list.append(node('p',text,'shopHelp'));
   const order=[...run.party,...run.owned.map((_,i)=>i).filter(i=>!run.party.includes(i))];
   for(const slot of order){

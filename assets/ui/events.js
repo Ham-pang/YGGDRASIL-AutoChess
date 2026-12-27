@@ -375,7 +375,7 @@ function renderCartEvent(el,replay=false){
  const showMessage=mountEventPanel(scene,art,panel,ev,replay);
  el.append(scene);
  const pool=replay?[...basics,...pcs]:run.owned;
- const rescueEffect=district?'ハムセル・デュシャンが加入。':factory?'次戦の敵にモヒカン（火炎放射器）1体を追加。':'担当者に＋3Rd。★１ユニットなら共有因子に加算。';
+ const rescueEffect=district?'ハムセル・デュシャンが加入。':factory?'次戦の敵にモヒカン（火炎放射器）1体を追加。':'担当者に＋3Rd。★１・★２なら共有因子に加算。';
  const blockEffect='必ず救出。'+impactDice+'D6ダメージ（防御適用・HPは最低1）。'+rescueEffect;
  const missedEffect=district?'女の子だけが助かり、ハムセルは加入しない。':'救出できず、報酬なし。';
  const attackEffect={success:rescueEffect,failure:missedEffect};
@@ -409,7 +409,7 @@ function renderCartEvent(el,replay=false){
    }
    if(success&&district){
     const owned=!replay&&run.owned.includes(byKey.hamcel);
-    reward=owned?'ハムセル・デュシャンはすでに仲間です。':'★３ユニット ハムセル・デュシャンが仲間になった！';
+    reward=owned?'ハムセル・デュシャンはすでに仲間です。':'★４ユニット ハムセル・デュシャンが仲間になった！';
     if(!replay&&!owned)eventHire(byKey.hamcel);
    }else if(success&&factory){
     reward='次の戦闘にモヒカン（火炎放射器）が敵として1体追加される。';
@@ -1531,7 +1531,7 @@ function renderLostCat(el,replay=false){
    if(!attempted)return {skipped:true,reward:'報酬なし'};
    if(success){
     if(!replay&&!pool.includes(byKey.hakurato))eventHire(byKey.hakurato);
-    return {reward:'★３ユニット ハクラトが仲間になった！'};
+    return {reward:'★４ユニット ハクラトが仲間になった！'};
    }
    if(!replay&&!owns('fearsomeFace'))acquireRelic('fearsomeFace');
    return {relic:'fearsomeFace',reward:'レリック獲得　'+relicBook.fearsomeFace.join(' ／ ')};
@@ -2020,7 +2020,7 @@ function renderYdfStop(el,replay=false){
    'しかしYDFは、まるで最初からわかっていたかのようにそれを躱して見せる。',
    '「自分が何をやってるのかわかってるのか？　公務執行妨害だ」',
    '言葉と裏腹に、YDFは凶悪な笑みを浮かべている。',
-   '次のステージは全ルートでYDF10体と戦闘。うち★３ユニットは靉翁を含む3〜5体。勝利すれば【'+name+'】は没収されない。'
+   '次のステージは全ルートでYDF10体と戦闘。うち★４ユニットは靉翁を含む3〜5体。勝利すれば【'+name+'】は没収されない。'
   ]
  };
  const scene=node('section',undefined,'alleyScene ydfStop');
@@ -2060,7 +2060,7 @@ function renderYdfStop(el,replay=false){
   panel.replaceChildren();
   if(!line){
    const give=eventOption('【'+name+'】を渡す','このレリックを失う。次戦の敵編成は変わらない。',()=>resolve('handover'));
-   const refuse=eventOption('引き渡しを拒否する','レリックを保持。次戦は全ルートでYDF10体と戦う（靉翁を含む★３ユニット3〜5体）。',()=>resolve('fight'),'ydfRefuse');
+   const refuse=eventOption('引き渡しを拒否する','レリックを保持。次戦は全ルートでYDF10体と戦う（靉翁を含む★４ユニット3〜5体）。',()=>resolve('fight'),'ydfRefuse');
    panel.append(give,refuse);
    return;
   }

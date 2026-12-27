@@ -58,7 +58,7 @@ body[data-screen=run]:has(#journey[data-phase=shop])::before{
 .shopRow.sold>.icon{opacity:.55}
 .shopRow>.icon{width:62px;height:62px;justify-self:center;filter:drop-shadow(2px 3px 0 #100b20a6)}
 .shopRow>img,.shopMember .starredFace img{width:54px;height:54px;object-fit:contain;background:#151126;box-shadow:0 0 0 2px #846282;image-rendering:pixelated}
-.shopMember .unitStars,.dismissList .unitStars{font-size:12px}
+.shopMember .unitStars,.dismissList .unitStars{font-size:12px;letter-spacing:0}
 .shopInfo strong{font-size:18px;line-height:1.35;color:var(--peach);text-shadow:0 2px #0d0a1c;overflow-wrap:anywhere}
 .shopInfo p{font-size:14px;color:#e5dcec;line-height:1.5;margin:3px 0 0}
 .shopPickup{display:flex;gap:4px;align-items:center;flex-wrap:wrap;color:#ffc487;margin-top:6px}
@@ -69,7 +69,7 @@ body[data-screen=run]:has(#journey[data-phase=shop])::before{
 .shopPrice:disabled{opacity:1;--lip:#72667f;--frame:#5d506a;--edge-dark:#403653;--base:#241a34;--metal:#392f4a;color:#bcb1c4}
 .shopPrice:disabled small{color:#dbbad2}
 .shopHelp{color:#dfc8b6;font-size:14px;margin:0 2px 2px}
-.shopMember{grid-template-columns:55px minmax(0,1fr) auto;gap:11px;padding:11px 12px;min-height:84px;flex-shrink:0}
+.shopMember{grid-template-columns:60px minmax(0,1fr) auto;gap:11px;padding:11px 12px;min-height:84px;flex-shrink:0}
 .shopMember strong{font-size:16px}
 .shopMember strong small{font-size:12px;margin-right:6px;padding:0 4px 1px;background:#573757;border:1px solid #865e86;color:#ecdaf4;white-space:nowrap}
 .shopMember p span{display:inline-block;white-space:nowrap;margin-right:9px}
@@ -88,6 +88,7 @@ body[data-screen=run]:has(#journey[data-phase=shop])::before{
  .shopRack{padding:10px}
  .shopRow{grid-template-columns:54px minmax(0,1fr) auto;gap:10px;padding:10px}
  .shopRow>.icon{width:52px;height:52px}
+ .shopMember{grid-template-columns:60px minmax(0,1fr) auto}
  .shopInfo strong{font-size:16px}
  .shopTabs button{font-size:14px}
  .shopDialog p{font-size:15px}
@@ -141,7 +142,8 @@ body[data-screen=run]:has(#journey[data-phase=shop])::before{
  .shopPickup small{font-size:11px}
  .shopPickup img{width:24px;height:24px}
  .shopList:is([data-page=care],[data-page=give],[data-page=party]){max-height:62svh}
- .shopList:is([data-page=care],[data-page=give]) .shopMember{grid-template-columns:42px 1fr;padding:9px}
+ .shopList:is([data-page=care],[data-page=give]) .shopMember{grid-template-columns:55px 1fr;padding:9px}
+ .shopMember .unitStars{font-size:11px}
  .shopList:is([data-page=care],[data-page=give]) .shopControls{grid-column:1/-1}
  .shopList[data-page=care] .shopPrice{flex:1;flex-direction:row;gap:6px;min-height:40px}
  .shopMember strong{font-size:14px}

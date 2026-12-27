@@ -1,7 +1,7 @@
 // 1％は開戦時の出撃人数ぶん。宣言ごとの端数は丸めず、支払いは実数で行う。
 const moraleClearBonus=25;
 // 基準値を直接上げる出撃者のスキル（％）。所属・人間関係は実数で加算する。
-const moraleSkillBonus={luster:5,ham:5};
+const moraleSkillBonus={luster:5,ham:5,gaston:5};
 const battleMorale=[];
 const pendingMoraleDowns=new Set();
 let moraleSecond=0;
@@ -54,8 +54,15 @@ function startingMorale(side,members,preview=false){
  const links=moraleLinks(starters);
  const skillBonus=starters.reduce((sum,u)=>sum+(moraleSkillBonus[u.type]??0),0);
  const afterFatigue=initial-Math.floor(25*fatigue/size+1e-9);
- const points=Math.max(0,Math.min(100*size,(afterFatigue+skillBonus)*size+links.affiliation+links.relationships));
- return {size,base:points/size,points,skillBonus,...links,starters:new Set(starters)};
+ const beforeSkills=afterFatigue*size+links.affiliation+links.relationships;
+ return setOpeningSkillBonus({size,beforeSkills,...links,starters:new Set(starters)},skillBonus);
+}
+// 緋色の研究で開戦時に取得した帝王も、出撃時の消耗・人数を固定したまま合算する。
+function setOpeningSkillBonus(m,bonus){
+ m.skillBonus=bonus;
+ m.points=Math.max(0,Math.min(100*m.size,m.beforeSkills+bonus*m.size));
+ m.base=m.points/m.size;
+ return m;
 }
 function startMorale(){
  moraleSecond=0;
@@ -165,7 +172,7 @@ function opposedInputs(u,t,kind,mods,ssCheck,charge,fleeBonus){
  const evade=opposedModifier(t)+brotherBonus(t,u)+F(evadeStat/(has(t,'視覚異常')?2:1))+cohesion(t)+stanceEvade(t)+reactionBonus(t);
  const aimDice=(ssCheck?s.dice:(s.hitDice??s.dice))+(kind==='rocket'?3:0)+Number(kind==='snowball')
   +(mods.includes('pisces')?3:0)+(time<u.spiritUntil?2:0)+Number(mods.includes('killer'))+Number(kind==='forcePunch')
-  +shura(u)+charismaDice(u)+checkBonusDice(u)+Number(equipped(u,'hitDie'))+sisterDice(u,t);
+  +shura(u)+charismaDice(u)+checkBonusDice(u)+Number(equipped(u,'hitDie'))+sisterDice(u,t)+Number(!ssCheck&&hasJustCause(u,t));
  const dodgeDice=Number(fleeBonus&&!ssCheck)+(ssCheck?ts.dice:(ts.evadeDice??ts.dice))+featherDice(t)+(time<t.spiritUntil?2:0)+(t.type==='courier'?2:0)
   +shura(t)+charismaDice(t)+checkBonusDice(t)+Number(equipped(t,'evadeDie'))+sisterDice(t,u);
  return {hit,evade,aimDice,dodgeDice,outlaw,hidden};

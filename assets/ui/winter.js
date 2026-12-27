@@ -5,7 +5,7 @@ const nikolausTemplate={
  atk:[6,0],unarmed:[1,1],power:[3,0],range:6,srange:4,skill:'none',rage:40,spec:12,accuracy:24
 };
 const snowGolemTemplate={
- name:'スノーゴーレム',type:'snowGolem',category:'generic',p:[0,0,0,0,0,0,0],
+ name:'スノーゴーレム',type:'snowGolem',category:'summon',p:[0,0,0,0,0,0,0],
  atk:[3,8],power:[3,8],range:4,srange:4,skill:'none',rage:0,spec:12,accuracy:24
 };
 function winterUnit(u){return u.type==='nikolaus'||snowBody(u)}

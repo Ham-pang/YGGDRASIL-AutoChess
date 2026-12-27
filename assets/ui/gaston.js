@@ -18,6 +18,7 @@ function drawGaston(c,i){
  const x=300*(i%4),y=[0,340,650][row],feet=[303,630,974][row];
  if(gastonArt.naturalWidth)c.drawImage(gastonArt,x,y,299,feet-y+5,-[140,430,740,1050,130,415,716,1020,130,420,730][i]*k+x*k,(y-feet)*k,299*k,(feet-y+5)*k);
 }
+const gastonAimChance=.15;
 function gastonSheet(u,section,add){
  add('格闘攻撃','消費なし ／ 近接パンチ。以下を上から順にPPが足りるだけ併用');
  add('＋すごいぜ、ガストン！','PP3 ／ 与ダメージ分HP回復、防御＋4（1R）');
@@ -30,13 +31,15 @@ function gastonSheet(u,section,add){
  add('みんなの憧れ、ガストン！','PP3 ／ 力技・威圧＋6');
  section('SPE／カルマ');
  add('リテイク','ファンブルを振り直す ／ 残り'+(2-(u.retakes??0))+'回');
- add('帝王','同値対抗で勝利。命中失敗時に回避との差をHPで支払い同値にする（20まで、HPが残る時のみ、確定回避を除く） ／ 残り'+(u.emperorUsed?0:1)+'回');
+ add('帝王','士気基準値＋'+moraleSkillBonus.gaston+'％。同値対抗で勝利。命中AE・エール・振り直しの後、同値で勝てるときだけ不足分のHPを消費（最大20、HP1以上を残す） ／ 残り'+(u.emperorUsed?0:1)+'回');
  section('汎用AE');
+ for(const level of [1,2])add('命中ブーストLv'+level,(3*level)+'PP相当 ／ 命中＋'+level+'D6（基本'+(gastonAimChance*100)+'％、併用可）');
  add('抵抗コンセLv5','PP5 ／ 精神攻撃を受けた時、抵抗＋5');
 }
 function emperor(u){return u.type==='gaston'||!!studied(u,'帝王')}
-function emperorPay(u,gap){
- if(!emperor(u)||u.emperorUsed||gap<=0||gap>20||gap>=u.hp)return false;
+// AE・エール・振り直し後に一度だけ判定。相手も帝王なら同値での勝利は保証されない。
+function emperorPay(u,t,gap){
+ if(!emperor(u)||u.emperorUsed||emperor(t)||gap<=0||gap>20||u.hp-gap<1)return false;
  u.hp-=gap;u.emperorUsed=true;
  log(team(u)+' 帝王：HPを'+gap+'消費し命中＋'+gap);
  popup(u,'帝王 HP−'+gap,'#ffd566');

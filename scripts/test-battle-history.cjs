@@ -150,7 +150,7 @@ async function main(){
    mode='rogue';
    run={phase:'starter',level:1,losses:0,sharedFactor:50,owned:[],party:[],relics:[],positions:{},options:[byKey.kyle,byKey.mina,byKey.ham]};
    showRun();document.querySelector('.unitChoice').click();
-   gainUnit(byKey.girl);unitCondition(1).givenName='SecretPlayerName';
+   run.beautyRescued=true;recruitGirl('SecretPlayerName');
    gainUnit(byKey.mohawk);gainUnit(byKey.mohawk);
    const routes=run.routes.map(r=>r.ids.map(i=>unitKey(templates[i])));
    for(const turn of [0,1]){

@@ -30,25 +30,27 @@ async function main(){
     rng=()=>{check(values.length,'extra die');return (values.shift()-.5)/6};
     return ()=>{check(values.length===0,'unused dice: '+values);rng=()=>.49};
    };
-   const light=templates.filter(u=>unitStars(u)===2).map(u=>u.type).sort();
-   check(light.join(',')==='badassElectroRat,carol,girl,workBot,zeed','cost 2');
-   check(basics.every(i=>unitStars(templates[i])===1),'cost 1');
+   const keysAt=cost=>trainingPool('star'+cost).map(i=>templates[i].weapon||templates[i].type).sort().join();
+   check(keysAt(2)==='blaster,ydf','cost 2');
+   check(keysAt(3)==='badassElectroRat,carol,girl,workBot,zeed','cost 3');
+   check(keysAt(5)==='kyle'&&pcs.every(i=>unitStars(templates[i])===(i===byKey.kyle?5:[byKey.zeed,byKey.badassElectroRat].includes(i)?3:4)),'cost 4 and 5');
+   check(basics.every(i=>unitStars(templates[i])===(templates[i].type==='ydf'?2:1)),'repeatable costs');
    setupParty('kyle','hamcel','luster','soboro','apostle');
    run.party=[0,1,2,3,4]; // Old save, including a fourth full-price PC.
    run.positions[0]={x:1,y:2};
    showRun();
-   check(partyStars()===10&&run.party.join()==='0,1,2,4'&&run.owned.length===5,'migrate');
+   check(partyStars()===10&&run.party.join()==='0,1,4'&&run.owned.length===5,'migrate');
    const stars=i=>document.querySelector('.lineupCard[data-slot="'+i+'"] .starredFace img + .unitStars').textContent;
-   check(stars(0)==='★★★'&&stars(3)==='★★★'&&stars(4)==='★','stars below active and reserve portraits');
-   check(unitCard(byKey.zeed,()=>{}).querySelector('.cardArt img + .unitStars').textContent==='★★','two-star starter');
+   check(stars(0)==='★★★★★'&&stars(3)==='★★★★'&&stars(4)==='★','stars below active and reserve portraits');
+   check(unitCard(byKey.zeed,()=>{}).querySelector('.cardArt img + .unitStars').textContent==='★★★','three-star starter');
    const select=i=>document.querySelector('.lineupCard[data-slot="'+i+'"] .unitSelect').click();
    select(3);select(4);
-   check(run.party.join()==='0,1,2,4','over-budget swap');
-   check(document.querySelector('.formation .swapHint').textContent.includes('★★★以上'),'required stars');
+   check(run.party.join()==='0,1,4','over-budget swap');
+   check(document.querySelector('.formation .swapHint').textContent.includes('★★★★以上'),'required stars');
    select(0);
-   check(run.party.join()==='3,1,2,4'&&run.positions[3]?.x===1,'swap + position');
+   check(run.party.join()==='3,1,4'&&run.positions[3]?.x===1,'swap + position');
    select(3);select(0);
-   check(run.party.join()==='1,2,4,0','reserve and deploy');
+   check(run.party.join()==='1,4,0','reserve and deploy');
    setupParty(...Array(34).fill('apostle'));
    storeRun();run=readRun();
    showRun();
@@ -76,6 +78,24 @@ async function main(){
    check(run.owned.length===35&&run.party.length===15,'new hire goes to reserves at cap');
   });
   console.log('Star limit, 15 deployed, old saves, full-team swaps and uncapped reserves OK');
+  await p.evaluate(()=>{
+   setupParty('ydf','blaster','ydf','blaster');
+   run.stage.ids=[byKey.ydf,byKey.blaster,byKey.snowGolem];
+   const [repeat,once]=shopCandidates().pickup;
+   check(partyStars()===8&&run.party.length===4,'two stars each, duplicates deploy');
+   check(repeat.length===2&&repeat.includes(byKey.ydf)&&repeat.includes(byKey.blaster)&&!once.length,'guards still in repeat pool');
+   check(stageClearReward(run.stage)===3,'repeatable and summon-only units worth 1Rd');
+   const team=deployTest().filter(u=>u.side===0);
+   check(team.map(u=>u.hp).join()==='36,28,36,28'&&team.every(u=>!holdsFactors(u)),'guard HP and no personal factors');
+   for(const u of team)u.hp=0;
+   check(resolveRescues(team).size===4,'both guards get rescue checks');
+   check(unitGroup(templates[byKey.snowGolem])==='summon'&&!basics.includes(byKey.snowGolem)&&!pcs.includes(byKey.snowGolem),'snow golem summons only');
+   run.stage.ids=[byKey.nikolaus];const boss=deployTest().at(-1);
+   resetWinter();summonWinter(boss,false);
+   const snow=units.at(-1);
+   check(snow.type==='snowGolem'&&!holdsFactors(snow)&&snow.winterOwner===boss.id,'Winter General can still summon snow golems');
+  });
+  console.log('YDF repeatability, HP, rewards and rescues, summon-only snow golem OK');
   await p.evaluate(()=>{
    setupParty(...Array(10).fill('mohawk'));
    run.phase='shop';showRun();
@@ -187,6 +207,7 @@ async function main(){
   console.log('PP spending, HPB, PPB, revival and shared factor balance OK');
   await p.evaluate(()=>{
    setupParty('hamcel','zeed','kyle','girl','soboro');
+   run.starUpgrades=5;run.party=fitParty([0,1,2,3,4]);
    prepareRoster();
    units=roster.map(u=>battleUnit(u,settings()));
    const [hero,zeed,kyle,girl]=units;
@@ -299,7 +320,7 @@ async function main(){
   });
   console.log('Rescue limits, carry, modifiers, duplicates, losses and reserves OK');
   await p.evaluate(()=>{
-   setupParty('kyle','hamcel','luster','apostle','zeed','mohawk');
+   setupParty('kyle','zeed','apostle','apostle','ydf','mohawk');
    check(!expandParty(),'no purchases outside shop');
    run.phase='shop';showRun();
    run.sharedFactor=11;
@@ -338,7 +359,8 @@ async function main(){
      check(ids.slice(2).every(i=>basics.includes(i)&&hasAffiliation(templates[i],'世紀末覇者')),'faction');
      check(ids.reduce((n,i)=>n+unitStars(templates[i]),0)==={5:7,6:10,7:15}[level],'stage stars');
     }
-    check(new Set(stages.map(s=>s.ids.join())).size>1,'random escorts');
+    if(level===5)check(stages.every(s=>s.ids.length===2),'fixed pair costs seven stars');
+    else check(new Set(stages.map(s=>s.ids.join())).size>1,'random escorts');
     run.stage=stages[0];run.level=level;
     const current=run.stage.ids.slice();
     const old=current.concat(Array({5:3,6:2,7:0}[level]).fill(byKey.mohawk));
@@ -363,7 +385,7 @@ async function main(){
    run.level=9;run.stage={...run.stage,name:'固有PC部隊',ids:pcs.slice(0,5)};
    run.routes=[run.stage];storeRun();
    const old=readRun();
-   check(old.stage.name==='★２以上の部隊'&&old.routes[0].name===old.stage.name,'legacy encounter name');
+   check(old.stage.name==='★３以上の部隊'&&encounterName('★２以上の部隊')===old.stage.name&&old.routes[0].name===old.stage.name,'legacy encounter name');
    check(tuneEncounter(old.stage,9).ids.length===6,'retain legacy encounter upgrade');
 
    const original=templates.map(unitKey).join();
@@ -376,22 +398,22 @@ async function main(){
     select.value=value;select.dispatchEvent(new Event('change'));
    };
    check(root.querySelector('.unitSort select').value==='faction','default guide order');
-   check(tabs().map(b=>b.dataset.category).join()==='star1,star2,star3,boss','guide tabs');
+   check(tabs().map(b=>b.dataset.category).join()==='star1,star2,star3,star4,star5,boss','guide tabs');
    for(const [i,tab] of tabs().entries()){
     tab.click();
-    const members=templates.filter(u=>i===3?unitCategory(u)==='boss':
+    const members=templates.filter(u=>i===5?unitCategory(u)==='boss':
      !['boss','summon'].includes(unitCategory(u))&&unitStars(u)===i+1);
     const list=cards(),factions=list.map(tr=>tr.cells[2].textContent);
     check(list.length===members.length&&list.every(tr=>tr.cells[1].textContent.startsWith(unitLabel(members[0]))),'guide group '+i);
     check(factions.every((s,j)=>!j||factions[j-1].localeCompare(s,'ja')<=0),'faction order '+i);
     check(!!root.querySelector('.summonTitle')===(i===0),'separate summons');
    }
-   tabs()[1].click();sort('name');
+   tabs()[2].click();sort('name');
    const names=()=>cards().map(tr=>tr.querySelector('button span:last-child').textContent);
    const sorted=names(),ids=new Map(cards().map((tr,i)=>[sorted[i],tr.dataset.number]));
    check(sorted.join()===sorted.slice().sort((a,b)=>a.localeCompare(b,'ja',{numeric:true})).join(),'name order');
    cards()[0].querySelector('button').click();$('guideBack').click();
-   check(tabs()[1].classList.contains('primary')&&names().join()===sorted.join(),'detail returns to same sorted tab');
+   check(tabs()[2].classList.contains('primary')&&names().join()===sorted.join(),'detail returns to same sorted tab');
    sort('number');
    check(cards().every((tr,i)=>+tr.dataset.number===i+1&&ids.get(names()[i])===tr.dataset.number),'fixed numbers');
    discoveries.units=[unitKey(templates[byKey.carol])];
@@ -523,7 +545,7 @@ async function main(){
    check(links('apostle','kyle').affiliation===2,'multiple tags count once per ally');
    check(links('aiou','seer','viznar','luster','taroman','salt').relationships===-18,'negative links');
    check(links('aaron','zeed').relationships===3&&links('aaron','hamcel').relationships===-1,'directed links');
-   mode='rogue';setupParty('cherry','hakurato','mina','ia');run.party=[0,1,2];
+   mode='rogue';setupParty('cherry','hakurato','mina','ia');run.starUpgrades=2;run.party=[0,1,2];
    showRun();
    const preview=document.querySelector('.partyMorale');
    check(preview.textContent.includes('57.3')&&preview.title.includes('所属関係 ＋2％'),'preview excludes reserve');
@@ -554,23 +576,23 @@ async function main(){
    luster.pp-=3;
    for(let i=0;i<20;i++)tick(.05);
    check(luster.pp===luster.s.pp-2,'Luster keeps passive PP recovery');
-   // The current 25% differs from the 60% baseline. A failed roll must not repeat every tick.
+   // Current morale is 25%, below the 50% floor. A failed roll must not repeat every tick.
    blue.points=50;
    Object.assign(ham,{cd:0,controlled:true,burnTurns:2,bleedTurns:1,venomTicks:2,winterFogUntil:time+5});
    let rolls=0;
-   rng=()=>{rolls++;return .25};
+   rng=()=>{rolls++;return .50};
    tryHamInstinct(ham);tryHamInstinct(ham);
    check(rolls===1&&ham.controlled&&ham.burnTurns===2,'strict probability boundary, once per turn');
    beginAction(ham);ham.cd=.03;
    ham.confused=true;ham.symptoms.push('聴覚異常');
    refreshRoundBuff(ham,'quakeConfusion');refreshRoundBuff(ham,'doubleEvadePenalty');
-   rng=()=>.249;
+   rng=()=>.499;
    tick(.05);
    check(ham.actions===2&&!ham.controlled&&!ham.confused&&!hasRoundBuff(ham,'quakeConfusion')&&!hasLingeringStatus(ham),'purge before forced or confused attack');
    check(blue.points===50&&has(ham,'聴覚異常')&&hasRoundBuff(ham,'doubleEvadePenalty'),'no morale cost or removal of unrelated penalties');
    red.points=0;enemy.cd=0;enemy.stun=2;
-   rng=()=>0;tryHamInstinct(enemy);
-   check(enemy.stun===2,'zero morale never clears');
+   rng=()=>.499;tryHamInstinct(enemy);
+   check(!enemy.stun,'zero morale still has 50 percent cleanse chance');
    enemy.actions++;red.points=100;rng=()=>.9999;
    enemy.holdLink=luster.holdLink={holderId:luster.id,targetId:enemy.id,next:time+1};
    tryHamInstinct(enemy);
@@ -580,25 +602,77 @@ async function main(){
   });
   console.log('Luster and Ham morale, PP recovery, turn-based cleansing and status protections OK');
   await p.evaluate(()=>{
+   mode='training';time=1;rng=()=>.49;
+   const make=(key,id,side=id)=>battleUnit({...templates[byKey[key]],side,id,x:4+side*.7,y:3},settings());
+   const trio=['luster','ham','gaston'].map((key,id)=>make(key,id,0));
+   const m=startingMorale(0,trio);
+   check(m.size===3&&m.skillBonus===15&&m.points===195+m.affiliation+m.relationships,'three morale skills add 45 raw points');
+   const copy=make('ushiro',0);
+   units=[copy,make('gaston',1)];startMorale();startUshiro(copy);
+   check(emperor(copy)&&battleMorale[0].base===55&&battleMorale[1].base===55,'copied Emperor raises own team morale');
+   const gaston=trio[2],target=make('ydf',1);
+   units=[gaston,target];startMorale();
+   const margin=(d=0)=>d*3.5;
+   for(const [a,b,level] of [[.149,.15,1],[.15,.149,2],[.149,.149,3],[.15,.15,0]]){
+    const rolls=[a,b];rng=()=>rolls.shift()??.49;
+    battleMorale[0].points=50;
+    const pp=gaston.pp;
+    check(boost(gaston,'回避',margin)===0&&boost(gaston,'命中',margin)===level,'independent 15% aim rolls '+level);
+    check(gaston.pp===pp&&battleMorale[0].points===50-3*level,'Gaston pays morale first');
+   }
+   // Equal dice on both sides. An extra D6 rolls a 3 against a fixed deficit of 6.
+   const punch=(lv1,lv2,gap=6)=>{
+    rng=()=>.49;
+    const u=make('gaston',0),t=make('ydf',1);
+    units=[u,t];startMorale();battleMorale[0].points=50;
+    t.s.evade=u.s.hit+gap;t.s.dice=1;
+    const rolls=[lv1,lv2];rng=()=>rolls.shift()??.49;
+    attack(u,t,false,'normal');
+    return [50-battleMorale[0].points,u.s.hp-u.hp,!!u.emperorUsed,t.hp<t.s.hp].join();
+   };
+   check(punch(.1,.49)==='3,3,true,true','Emperor pays only the final deficit');
+   check(punch(.49,.1)==='6,0,false,true','tie after AE saves Emperor');
+   check(punch(.49,.49)==='0,6,true,true','Emperor after no AE');
+   check(punch(.1,.1,22)==='0,0,false,false','neither AE nor Emperor when out of reach');
+   gaston.hp=20;
+   check(!emperorPay(gaston,target,20)&&!emperorPay(gaston,gaston,1)&&!gaston.emperorUsed,'no lethal or uncertain tie payment');
+   gaston.hp=21;
+   check(emperorPay(gaston,target,20)&&gaston.hp===1&&gaston.emperorUsed,'pay up to 20 and keep one HP');
+   gaston.hp=45;
+   check(!emperorPay(gaston,target,1),'Emperor once per battle');
+   const aiou=make('aiou',0),outlaw=make('mohawk',1),guard=make('nightstick',1);
+   units=[aiou,outlaw];startMorale();
+   const aim=(t,ss=false)=>opposedInputs(aiou,t,'rod',[],ss,0,false).aimDice;
+   check(aim(outlaw)===aim(guard)+1&&aim(outlaw,true)===aim(guard,true),'just cause adds one hit die, not SS');
+   check(hasJustCause(aiou,make('jiro',1))&&!hasJustCause(gaston,outlaw),'all affiliations and attacker check');
+   for(const kind of ['rod','counterRod']){
+    const deal=t=>attackPower(aiou,t,false,kind,0,[]);
+    check(deal(outlaw)===deal(guard)+6,'two just cause damage dice '+kind);
+   }
+  });
+  console.log('Gaston boosts, Emperor limits and priority, morale stacking and Aiou criminal bonuses OK');
+  await p.evaluate(()=>{
    trainingMode();
    let seed=472;
    rng=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
    for(const key of ['L','R']){
     check([...$('size'+key).options].filter(o=>!o.disabled).at(-1).value==='15','training size options');
-    for(const kind of ['star1','star2','star3','boss',...(key==='R'?['summon']:[])]){
+    for(const kind of ['star1','star2','star3','star4','star5','boss',...(key==='R'?['summon']:[])]){
      document.querySelector('input[name="category'+key+'"][value="'+kind+'"]').click();
      const options=[...$('preset'+key).options];
      check(options.length>0&&options.every(o=>unitGroup(templates[+o.value])===kind),'picker '+key+kind);
     }
    }
    const set=(id,n)=>{$(id).value=String(n);$(id).dispatchEvent(new Event('change'))};
-   set('autoGeneric',15);set('autoStar2',5);set('autoStar3',4);
+   set('autoStar2',15);$('autoAlly').click();
+   check(roster.filter(u=>u.side===0&&u.type==='ydf').length===15,'repeatable training guards');
+   set('autoGeneric',15);set('autoStar2',2);set('autoStar3',3);set('autoStar4',3);set('autoStar5',1);
    check(trainingTotal()===15&&Number($('autoGeneric').value)===6,'limit auto selection');
    for(const terrain of ['city','plant']){
     $('terrain').value=terrain;
     $('autoAlly').click();set('autoSize',15);$('autoEnemy').click();
     const blue=roster.filter(u=>u.side===0);
-    check([1,2,3].map(n=>blue.filter(u=>unitStars(u)===n).length).join()==='6,5,4','auto star split');
+    check([1,2,3,4,5].map(n=>blue.filter(u=>unitStars(u)===n).length).join()==='6,2,3,3,1','auto star split');
     check(roster.length===30&&validTrainingRoster(roster)&&roster.every((u,i)=>roster.slice(0,i).every(v=>distance(v,u)>.6)),'15 vs 15 '+terrain);
     check($('addL').disabled&&$('addR').disabled,'manual add disabled');
     check(!validTrainingRoster([...blue,blue[0]]),'per-team validation');

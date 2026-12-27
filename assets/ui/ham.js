@@ -12,11 +12,12 @@ function tryHamInstinct(u){
  if(!(u.stun>0||isHeld(u)||u.controlled||u.confused||hasRoundBuff(u,'quakeConfusion')||hasLingeringStatus(u)))return;
  u.instinctRoll=u.actions;
  const morale=moralePercent(battleMorale[u.side]);
- if(rng()>=morale/100)return;
+ const chance=Math.max(50,morale);
+ if(rng()>=chance/100)return;
  clearRemovableStatus(u,'闘争本能');
  if(u.roundBuffs)delete u.roundBuffs.quakeConfusion;
  popup(u,'闘争本能','#a8ffe1');
- log(team(u)+' 闘争本能（士気'+Number(morale.toFixed(1))+'％）で状態異常を無効化');
+ log(team(u)+' 闘争本能（士気'+Number(morale.toFixed(1))+'％、解除率'+Number(chance.toFixed(1))+'％）で状態異常を無効化');
 }
 function beginHamSwing(u){
  u.swingUntil=time+hamSwingSeconds;
