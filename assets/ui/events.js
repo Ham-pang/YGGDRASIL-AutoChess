@@ -689,6 +689,7 @@ const eventSkillBoosts={
  tomi:tomiSkills.map(p=>({...p,bonus:9})),
  seer:[{skills:['観察眼','察知'],pp:3,bonus:8}],
  kagami:[{skills:['力技','俊敏'],pp:5,bonus:12}],
+ gaston:[{skills:['力技','威圧'],pp:3,bonus:6}],
  marina:[{skills:['幸運','閃き'],pp:3,bonus:6}],
  ushiro:[{skills:['観察眼'],expert:true,bonus:8}],
  hakurato:[{skills:['力技','察知'],expert:true,bonus:4}]
@@ -741,6 +742,10 @@ function eventCheck(slot,dice,luck,preview){
    fumble||=record.fumble;
    const label=record.critical?'クリティカル！':record.fumble?'ファンブル！':'';
    parts.push(label+record.faces.map((n,j)=>n<0?'−'+(-n):j?'＋'+n:n).join(''));
+  }
+  if(fumble&&!preview&&run.owned[slot]===byKey.gaston&&run.event){
+   const retries=run.event.gastonRetries??={};
+   if((retries[slot]??0)<2){retries[slot]=(retries[slot]??0)+1;parts.push('リテイクで振り直し');continue}
   }
   if(!fumble||!uses||uses[slot]>=2)break;
   uses[slot]=(uses[slot]??0)+1;
