@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#060e24">
 <title>鋼鉄のユグドラシル ｜ YGGDRASIL AUTO CHESS</title>
 <link rel="stylesheet" href="assets/ui/game.css?v=history1">
-<link rel="stylesheet" href="assets/ui/battle-history.css?v=3">
+<link rel="stylesheet" href="assets/ui/battle-history.css?v=4">
 <link rel="stylesheet" href="assets/ui/shop.css?v=shop2">
 <link rel="stylesheet" href="assets/ui/keywords.css?v=1">
 <link rel="icon" href="assets/ui/city.svg">
@@ -200,8 +200,8 @@
 <script src="assets/ui/ham.js?v=nail2"></script>
 <script src="assets/ui/training.js?v=1"></script>
 <script src="assets/ui/history-format.js?v=1"></script>
-<script src="assets/ui/cloud-history.js?v=1"></script>
-<script src="assets/ui/battle-history.js?v=3"></script>
+<script src="assets/ui/cloud-history.js?v=2"></script>
+<script src="assets/ui/battle-history.js?v=4"></script>
 <script>
 'use strict';
 const gameVersion=document.getElementById('versionBadge').textContent.replace('Ver. ','');
@@ -398,6 +398,7 @@ function categoryTags(u,lineup=units,baseOnly=false){
 let mode='title',run=null,trainingRoster=null,spentRelics=new Set();
 let trainingTactic='auto';
 const runKey='ygg.rogue.v1';
+battleHistory.initCloud(runKey);
 function activeRelics(){
  if(mode==='training')return state==='setup'?trainingRelics:trainingBattleRelics;
  return mode==='rogue'?run?.relics??[]:[];

@@ -58,17 +58,24 @@ async function main(){
    };
   }));
   await p.goto(base+'/index.html');
-  await p.evaluate(()=>{mode='rogue';beginRun()});
   await history();
-  assert(!await opt.isChecked());
+  assert(await opt.isChecked());
+  assert.equal(await p.locator('.historyCloud details').count(),0);
   await p.setViewportSize({width:375,height:780});
-  await p.locator('.historyCloud summary').click();
   assert(await p.locator('.historyCloud').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await p.setViewportSize({width:1300,height:800});
-  await opt.check();
   await close();
-  await p.evaluate(()=>document.querySelector('.unitChoice').click());
-  await history();assert.equal(await queue(),0);await close();
+  // Training still has a local result, even with automatic uploads enabled.
+  await p.evaluate(()=>{
+   trainingMode();start();
+   for(const u of units)if(u.side===1)u.hp=0;
+   for(let i=0;i<200&&state==='running';i++)tick(.05);
+  });
+  await history();
+  assert.match(await p.locator('.historyCount').textContent(),/端末 1戦/);
+  assert.equal(await queue(),0);
+  assert.equal(sent.length,0);
+  await close();
   const id=await p.evaluate(()=>{
    mode='rogue';beginRun();run.sharedFactor=25;
    document.querySelector('.unitChoice').click();
@@ -112,13 +119,31 @@ async function main(){
   await p.evaluate(()=>{mode='rogue';beginRun()});
   await history();assert.equal(await queue(),1);
   await opt.uncheck();assert.equal(await queue(),0);
+  await p.reload();await history();
+  assert(!await opt.isChecked());
+  await close();
+  await p.evaluate(()=>{mode='rogue';beginRun()});
+  await history();assert.equal(await queue(),0);
   await opt.check();await close();
   await p.evaluate(()=>document.querySelector('.unitChoice').click());
   await history();assert.equal(await queue(),0);
   await p.locator('.historyTools input[type=checkbox]').uncheck();
   assert(!await opt.isChecked());assert(await opt.isDisabled());
+  await p.reload();await history();
+  assert(!await opt.isChecked());assert(await opt.isDisabled());
+  // Previous releases removed the switch value on opt-out, leaving a stale grant in the save.
+  await p.evaluate(()=>{
+   localStorage.setItem('ygg.history.enabled','on');
+   localStorage.removeItem('ygg.history.consent.v1');
+   const save=JSON.parse(localStorage.getItem(runKey));
+   save.historyGrant='a'.repeat(32);
+   localStorage.setItem(runKey,JSON.stringify(save));
+  });
+  await p.reload();await history();
+  assert(!await opt.isChecked());assert(await opt.isEnabled());
+  assert.equal(sent.length,2);
   assert.deepEqual(errors,[]);
-  console.log('Opt-in, reload/retry, dedup, export/import, revoke, CORS, D1 statistics OK:',stored.length,'entries');
+  console.log('Default on, runs only, persistent opt-out, reload/retry, dedup, export/import, CORS, D1 statistics OK:',stored.length,'entries');
  }finally{await b.close();db.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

@@ -8,8 +8,6 @@
 .historyCloud label{display:flex;align-items:center;gap:8px;font-size:15px}
 .historyCloud input{accent-color:var(--gold);width:18px;height:18px}
 .historyCloud small{display:block;color:var(--muted);line-height:1.6}
-.historyCloud details{flex-basis:100%;font-size:14px}
-.historyCloud summary{cursor:pointer;color:var(--blue)}
 .historyCount{color:var(--blue);font-weight:700}
 .historyNotice{color:var(--gold)}
 .historyNotice:empty{display:none}

@@ -592,6 +592,6 @@ const battleHistory=(()=>{
    if(rows.length)save(rows,true);
   }catch{}
  }
- return {enroll,prepareRun,screen,step,checkpoint,eventResult,begin,join,command,finish,open};
+ return {initCloud:cloud.init,enroll,prepareRun,screen,step,checkpoint,eventResult,begin,join,command,finish,open};
 })();
 

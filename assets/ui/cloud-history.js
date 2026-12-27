@@ -1,6 +1,6 @@
 'use strict';
 
-// Opt-in is scoped to this browser. The grant stays on the device and never goes in the JSON.
+// The grant links a new run to this browser's current setting and never leaves the device.
 function createCloudHistory(access,recording,id){
  const url='https://ygg-autochess-stats.ygg-autochess.workers.dev/v1/plays';
  const available=location.origin==='https://ham-pang.github.io'&&!window.yggBenchmark;
@@ -78,7 +78,8 @@ function createCloudHistory(access,recording,id){
  }
  function disable(){
   if(!available)return;
-  try{localStorage.removeItem(key)}catch{}
+  // An empty string is an explicit off. Only a missing key gets the default.
+  try{localStorage.setItem(key,'')}catch{}
   cancel();
   access(store=>store.clear()).catch(()=>{});
  }
@@ -89,12 +90,9 @@ function createCloudHistory(access,recording,id){
    return group;
   }
   const toggle=node('input');toggle.type='checkbox';
-  const label=node('label','戦績を開発者に送信する（任意）');
+  const label=node('label','戦績を開発者に送信する');
   label.prepend(toggle);
   const state=node('small');state.setAttribute('role','status');
-  const info=node('small','オンにした後に始めるランのプレイ日、編成・戦闘結果、ショップの品揃え・購入、イベントの選択をCloudflare経由で送信し、バランス調整に使います。入力した名前、過去のラン、トレーニング、読み込んだファイルは送りません。');
-  const detail=node('details');
-  detail.append(node('summary','送信する内容と停止方法'),info,node('small','オフにすると送信待ちの記録も破棄します。端末の戦績を消しても送信済みの記録は残ります。'));
   refresh=()=>{
    toggle.checked=!!grant();
    toggle.disabled=!recording();
@@ -107,13 +105,21 @@ function createCloudHistory(access,recording,id){
     status('次のランから送信します。');
    }catch{status('設定を保存できないため送信しません。')}
   };
-  group.append(label,state,detail);refresh();
+  group.append(label,state);refresh();
   return group;
  }
- if(available){
+ function init(runKey){
+  if(!available)return;
+  try{
+   if(localStorage.getItem(key)===null){
+    // Older clients removed the key on opt-out. A grant left in the save identifies that case.
+    const revoked=JSON.parse(localStorage.getItem(runKey))?.historyGrant;
+    localStorage.setItem(key,recording()&&!revoked?id():'');
+   }
+  }catch{} // If storage is unavailable, keep uploads off.
   window.addEventListener('online',()=>schedule(500));
   window.addEventListener('storage',e=>{if(e.key===key||e.key===null)cancel()});
   schedule();
  }
- return {grant,enqueue,schedule,disable,panel,update:()=>refresh()};
+ return {init,grant,enqueue,schedule,disable,panel,update:()=>refresh()};
 }
