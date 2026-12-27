@@ -87,18 +87,6 @@ function joinEventUnit(ev){
  }
  return run.owned.includes(id)?run.owned.indexOf(id):gainUnit(id);
 }
-function checkEventInvitation(){
- const ev=run.event,offer=ev?.invite;
- if(!offer||!ev.awaitingSwap||run.phase!=='event')return;
- chooseDismissal({incoming:offer.name||templates[offer.id].name,onDecision(accept){
-  delete ev.awaitingSwap;
-  if(!accept){
-   battleHistory.step('invitation',{key:unitKey(templates[ev.invite.id]),accepted:false});
-   delete ev.invite;
-  }
-  finishInterlude();
- }});
-}
 function saveInterlude(){
  storeRun();
  updateRunIcons();
@@ -106,17 +94,29 @@ function saveInterlude(){
 function battleNotice(replay,text){
  return !replay&&run.level===9?'次はボス戦のため、戦闘の変更はありません。':text;
 }
+// 分岐の説明は選択時点で読めるようボタン内に置く。判定や報酬処理はクリック時だけ行う。
+function eventOption(label,effect,action,style){
+ const b=button('',action,style);
+ b.classList.add('eventOption');
+ const note=node('small',undefined,'eventEffect');
+ if(typeof effect==='string')note.textContent=effect;
+ else for(const [key,title] of [['success','成功'],['failure','失敗']]){
+  const line=node('span',undefined,key);
+  line.append(node('em',title),node('span',effect[key]));
+  note.append(line);
+ }
+ b.append(node('span',label,'eventLabel'),note);
+ return b;
+}
+function relicGain(key){
+ const [name,effect]=relicBook[key];
+ return '【'+name+'】を獲得。'+effect;
+}
 function finishInterlude(){
  const ev=run.event;
  if(ev?.invite){
   const slot=joinEventUnit(ev);
-  if(slot<0){
-   ev.awaitingSwap=true;
-   storeRun();
-   checkEventInvitation();
-   return;
-  }
-  battleHistory.step('invitation',{key:unitKey(templates[ev.invite.id]),accepted:true},slot);
+  battleHistory.step('invitation',{key:unitKey(templates[ev.invite.id]),accepted:slot>=0},slot);
   delete ev.invite;
  }
  const {id,result}=run.event||{};
@@ -196,9 +196,9 @@ function mountEventPanel(scene,art,panel,ev,replay){
  open.setAttribute('aria-haspopup','dialog');
  open.disabled=!entries.length;
  // Advance the same messages as a click, including the timed memory stills.
- // A choice, name prompt, roll or invitation always returns control to the player.
+ // A choice, name prompt or roll always returns control to the player.
  const skip=button('スキップ ▶▶',()=>{
-  while(scene.isConnected&&!ev.awaitingSwap){
+  while(scene.isConnected){
    const next=scene.querySelector('.alleyLine:enabled,.memoryStill:enabled');
    if(!next)break;
    next.click();
@@ -213,14 +213,6 @@ function mountEventPanel(scene,art,panel,ev,replay){
  return message=>{
   panel.append(message);
   const speaker=message.querySelector('b').textContent;
-  if(!replay&&speaker==='イベント結果'&&ev.invite&&run.owned.length>=ownedLimit){
-   const {id,name}=ev.invite;
-   const replacesGirl=(id===byKey.workBot||id===byKey.carol)&&run.owned.includes(byKey.girl);
-   if(!run.owned.includes(id)&&!replacesGirl){
-    message.querySelector('span').textContent=(name||templates[id].name)+'を仲間に迎えられます。所持枠がいっぱいです。';
-    message.querySelector('small').textContent='入れ替えへ ▶';
-   }
-  }
   const line=message.querySelector('span').textContent;
   const prior=entries.at(-1);
   const resumed=initial&&prior?.speaker===speaker&&prior.line===line;
@@ -299,11 +291,12 @@ function renderFaceEvent(el,replay=false){
    return;
   }
   const ready=replay||run.owned.some(i=>templates[i].range>=3||templates[i].srange>=3);
-  const shoot=button('顔を撃つ',()=>resolve(true),'primary');
+  const shoot=eventOption('顔を撃つ',relicGain('cursedFace'),()=>resolve(true),'primary');
   shoot.disabled=!ready;
   if(!ready)shoot.append(node('small','中・遠距離攻撃を持つ仲間が必要'));
-  panel.append(shoot,button(faceReplies[ev.block],()=>{
-   if(ev.block===faceDialogue.length-1){resolve(false);return}
+  const finalReply=ev.block===faceDialogue.length-1;
+  panel.append(shoot,eventOption(faceReplies[ev.block],finalReply?'逃げ切る。次戦の最初の1R、味方全員の行動値−5。':'会話を続ける。あとでまた撃つか選べる。',()=>{
+   if(finalReply){resolve(false);return}
    ev.block++;
    ev.line=0;
    save();
@@ -382,6 +375,11 @@ function renderCartEvent(el,replay=false){
  const showMessage=mountEventPanel(scene,art,panel,ev,replay);
  el.append(scene);
  const pool=replay?[...basics,...pcs]:run.owned;
+ const rescueEffect=district?'ハムセル・デュシャンが加入。':factory?'次戦の敵にモヒカン（火炎放射器）1体を追加。':'担当者に＋3Rd。★１ユニットなら共有因子に加算。';
+ const blockEffect='必ず救出。'+impactDice+'D6ダメージ（防御適用・HPは最低1）。'+rescueEffect;
+ const missedEffect=district?'女の子だけが助かり、ハムセルは加入しない。':'救出できず、報酬なし。';
+ const attackEffect={success:rescueEffect,failure:missedEffect};
+ const skipEffect=district?missedEffect:'報酬なし。続きのトロッコイベントは発生しない。';
  function candidate(slot){
   const unit=replay?templates[pool[slot]]:ownedUnit(slot),stats=derive(unit);
   return {unit,def:stats.def,wish:eventWish(unit,replay),hp:replay?stats.hp:nextDeployment(slot).hp};
@@ -411,7 +409,7 @@ function renderCartEvent(el,replay=false){
    }
    if(success&&district){
     const owned=!replay&&run.owned.includes(byKey.hamcel);
-    reward=owned?'ハムセル・デュシャンはすでに仲間です。':'固有PC ハムセル・デュシャンが仲間になった！';
+    reward=owned?'ハムセル・デュシャンはすでに仲間です。':'★３ユニット ハムセル・デュシャンが仲間になった！';
     if(!replay&&!owned)eventHire(byKey.hamcel);
    }else if(success&&factory){
     reward='次の戦闘にモヒカン（火炎放射器）が敵として1体追加される。';
@@ -438,7 +436,7 @@ function renderCartEvent(el,replay=false){
   panel.classList.add('cartSelect');
   panel.append(node('b',block?impactDice+'D6ダメージ（防御適用・戦闘不能時はHP1で復活）':'トロッコのHPは'+cartHP+'。攻撃は1回だけ！'),select,
    button('戻る',()=>{delete ev.action;update()}),
-   button(block?'受け止める':'攻撃する',()=>resolve(ev.action,Number(select.value)),'primary'));
+   eventOption(block?'受け止める':'攻撃する',block?'必ず救出。'+rescueEffect:attackEffect,()=>resolve(ev.action,Number(select.value)),'primary'));
  }
  function draw(){
   panel.replaceChildren();
@@ -454,16 +452,17 @@ function renderCartEvent(el,replay=false){
   if(!line){
    if(district&&!ev.target){
     for(const [target,label] of [['girl','女の子のトロッコに対応する'],['men','おじさん3人のトロッコに対応する']]){
-     panel.append(button(label,()=>{ev.target=target;update()}));
+     const other=target==='girl'?'おじさん3人':'女の子';
+     panel.append(eventOption(label,'受け止めるか攻撃するかを選ぶ。成功すると'+other+'も助かり、'+rescueEffect,()=>{ev.target=target;update()}));
     }
-    panel.append(button('トロッコを見過ごす',()=>resolve('skip')));
+    panel.append(eventOption('トロッコを見過ごす',skipEffect,()=>resolve('skip')));
     return;
    }
    if(ev.action){selectUnit();return}
-   for(const [action,label] of [['block','トロッコを受け止める'],['attack','トロッコを攻撃する']]){
-    panel.append(button(label,()=>{ev.action=action;update()}));
+   for(const [action,label,effect] of [['block','トロッコを受け止める',blockEffect],['attack','トロッコを攻撃する（'+cartHP+'ダメージ以上）',attackEffect]]){
+    panel.append(eventOption(label,effect,()=>{ev.action=action;update()}));
    }
-   panel.append(button('見過ごす',()=>resolve('skip')));
+   panel.append(eventOption('見過ごす',skipEffect,()=>resolve('skip')));
    return;
   }
   const last=result&&ev.line===lines.length-1;
@@ -560,10 +559,13 @@ function ownsAffiliation(tag){
  return !!run?.owned.some(i=>hasAffiliation(templates[i],tag));
 }
 
-// Call once on committing an event check, never when rendering choices.
-function girlSupport(slot,replay){
- return !replay&&run.owned.some((id,i)=>(isBeautyUnit(templates[id])||i===run.researchSupport&&templates[id].type==='ushiro')&&i!==slot)?2:0;
+// 候補欄と実際の判定で共通。猫を捕まえるときは研究で得た魔性も対象外。
+function girlSupport(slot,replay,ev){
+ if(replay||ev?.id==='lostCat')return 0;
+ const eligible=ev?.eligible;
+ return run.owned.some((id,i)=>i!==slot&&(!eligible||eligible.has(i))&&(isBeautyUnit(templates[id])||i===run.researchSupport&&templates[id].type==='ushiro'))?2:0;
 }
+function eventCheckPassed(total,difficulty,below){return below?total<=difficulty:total>=difficulty}
 function eventDice(skill,preview){
  if(!preview&&skill==='話術'&&owns('essentialism'))return 2;
  return !preview&&['知識','閃き'].includes(skill)&&owns('socrates')?3:1;
@@ -656,7 +658,7 @@ function rollEventCombat(slot,unit,skill,replay,difficulty,below,ev){
   unitCondition(i).ppMissing+=5;dice+=3;names.push('共鳴・PP5');
  });
  const luck=eventLuck(unit,slot,replay,!replay&&owns('luck'));
- const failed=total=>below?total>=difficulty:total<difficulty;
+ const failed=total=>!eventCheckPassed(total,difficulty,below);
  const check=eventCheck(slot,dice,luck,replay);
  let total=value+check.total,detail=check.detail;
  if(!replay&&type==='kuro')unitCondition(slot).bonus+=facelessRage;
@@ -713,7 +715,7 @@ function addSkillOptions(select,pool,skill,replay,displayName=(u,slot)=>(slot+1)
   }
   const {value,label,bonus,pp,extraDice,triple}=eventSkillInfo(unit,skill,replay,slot);
   if(!Number.isFinite(value))return;
-  const support=girlSupport(slot,replay);
+  const support=girlSupport(slot,replay,ev);
   const boost=extraDice?'＋'+extraDice+'D6（PP'+pp+'）':'';
   const stat=label+boost+'＋'+(dice+support)+'D6'+(support?'（魔性込み）':'')+(triple?'（合計×3）':'');
   choices.push({slot,score:(value+bonus+extraDice*3.5)*(triple?3:1),text:displayName(unit,slot)+'　'+skill+' '+stat});
@@ -726,10 +728,9 @@ function eventLuck(unit,slot,preview,lucky=false){
  if(unit.type!=='marina'||preview)return luckTier(unit,lucky);
  return luckTier({...unit,...nextDeployment(slot)},lucky);
 }
-function eventCheck(slot,dice,luck,preview){
- sound.play('dice');
- const ev=!preview&&owns('halo')&&run.event;
- const uses=ev&&(ev.haloUses??={});
+function eventCheck(slot,dice,luck,preview,ev=run?.event){
+ if(!ev?.silent)sound.play('dice');
+ const uses=!preview&&ev&&owns('halo')&&(ev.haloUses??={});
  const parts=[];
  let total,ones,refund;
  for(;;){
@@ -743,8 +744,8 @@ function eventCheck(slot,dice,luck,preview){
    const label=record.critical?'クリティカル！':record.fumble?'ファンブル！':'';
    parts.push(label+record.faces.map((n,j)=>n<0?'−'+(-n):j?'＋'+n:n).join(''));
   }
-  if(fumble&&!preview&&run.owned[slot]===byKey.gaston&&run.event){
-   const retries=run.event.gastonRetries??={};
+  if(fumble&&!preview&&run.owned[slot]===byKey.gaston&&ev){
+   const retries=ev.gastonRetries??={};
    if((retries[slot]??0)<2){retries[slot]=(retries[slot]??0)+1;parts.push('リテイクで振り直し');continue}
   }
   if(!fumble||!uses||uses[slot]>=2)break;
@@ -759,17 +760,18 @@ function rollEventSkill(slot,skill,previewUnit=null,difficulty=0,below=false,ev=
  return result;
 }
 function resolveEventSkill(slot,skill,previewUnit,difficulty,below,ev){
+ ev??={};
  const unit=previewUnit??templates[run.owned[slot]];
  if(isEventCombatCheck(skill))return rollEventCombat(slot,unit,skill,!!previewUnit,difficulty,below,ev);
  const {value,label,bonus,pp,expert,extraDice,triple}=eventSkillInfo(unit,skill,!!previewUnit,slot);
  if(!Number.isFinite(value))return null;
  if(pp&&!previewUnit)unitCondition(slot).ppMissing+=pp;
  const luck=eventLuck(unit,slot,!!previewUnit);
- const dice=eventDice(skill,previewUnit)+extraDice+girlSupport(slot,previewUnit)+(previewUnit?0:frontEventYell(slot,unit));
- const roll=()=>eventCheck(slot,dice,luck,!!previewUnit);
+ const dice=eventDice(skill,previewUnit)+extraDice+girlSupport(slot,previewUnit,ev)+(previewUnit?0:frontEventYell(slot,unit,ev.eligible));
+ const roll=()=>eventCheck(slot,dice,luck,!!previewUnit,ev);
  let {total:rolled,detail}=roll();
- if((expert||unit.type==='ushiro')&&(below?value+bonus+rolled>=difficulty:value+bonus+rolled<difficulty)&&(previewUnit||!run.event.expertUsed?.[slot])){
-  if(!previewUnit)(run.event.expertUsed??={})[slot]=true;
+ if((expert||unit.type==='ushiro')&&!eventCheckPassed(value+bonus+rolled,difficulty,below)&&(previewUnit||!ev.expertUsed?.[slot])){
+  if(!previewUnit)(ev.expertUsed??={})[slot]=true;
   const retry=roll();
   detail+=' → エキスパート再判定 '+retry.detail;
   rolled=retry.total;
@@ -808,6 +810,7 @@ function renderWisdom(el,replay=false){
  ];
  renderSkillScene(el,replay,this,{
   intro,actorName:'カガミ',location:'スヴァリン警備事務所',difficulty:15,
+  effect:{success:'カガミ・カスレフティスが加入。',failure:'報酬なし。'},
   skills:['閃き'],decline:'答えない',ending:r=>r.success?solved:missed,
   resolve(success,pool){
    if(!success)return {reward:'報酬なし'};
@@ -897,7 +900,7 @@ function renderEggChicken(el,replay=false){
   scene.dataset.speaker=speaker||'';
   if(!line){
    for(const [choice,label] of [['birth','タマゴの方が好き'],['creation','ニワトリの方が好き']]){
-    const answer=button(label,()=>{
+    const answer=eventOption(label,relicGain(choice),()=>{
      if(ev.choice)return;
      ev.choice=choice;ev.line=0;draw();
     },'debateChoice');
@@ -942,6 +945,8 @@ function renderFallenAngel(el,replay=false){
  renderSkillScene(el,replay,this,{
   intro,help,actorName:'女性',location:'オフィス街',skills:['観察眼','察知'],difficulty:10,
   decline:'探すふり',relic:'halo',
+  offerNote:'観察眼か察知で10以上なら【光輪】を獲得。失敗時は報酬なし。',
+  effect:{success:relicGain('halo'),failure:'報酬なし。'},
   ending:r=>r.success?found:r.ignored?ignored:missed,
   expression(line,ev){
    if(ev.result){
@@ -973,6 +978,8 @@ function renderPicking(el,replay=false){
  const refused=['「ケチ！」','少女を無視して先へと進むことにした。'];
  renderSkillScene(el,replay,this,{
   intro,actorName:'チェリー',location:'外壁付近',skills:['技術'],difficulty:10,decline:'お断りだ',
+  effect:{success:!replay&&!availableRelics().length?'通常レリックを全て所持しているため報酬なし。':'未所持の通常レリックをランダムに1つ獲得。',failure:'次戦の敵にテセウス構成員2体を追加。'},
+  declineNote:'報酬なし。敵の増援もなし。',
   ending:r=>r.success?opened:r.refused?refused:failed,
   expression(line,ev){
    if(!ev.result)return line===intro[2]?'alarm':line===intro[3]||!line?'pout':'focus';
@@ -995,6 +1002,10 @@ function renderPicking(el,replay=false){
 
 function renderBeauty(el,replay=false){
  const ev=replay?{line:0}:run.event;
+ const rescue=skill=>({
+  success:'少女を救出。名前を付けて仲間にできる。',
+  failure:skill==='俊敏'?'力技かダメージ判定で撃退を試みる。':'担当者に3D6＋2ダメージ（HPは最低1）。少女は加入しない。'
+ });
  const pool=replay?[...basics,...pcs]:run.owned;
  const actor=slot=>replay?templates[pool[slot]]:ownedUnit(slot);
  const scene=node('section',undefined,'alleyScene cartScene beauty');
@@ -1063,7 +1074,7 @@ function renderBeauty(el,replay=false){
   const skill=ev.method,select=node('select');
   select.setAttribute('aria-label',skill+'判定を行うユニット');
   addSkillOptions(select,pool,skill,replay,undefined,ev);
-  const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
+  const check=eventOption(skill+'判定',rescue(skill),()=>resolve(Number(select.value)),'primary');
   check.disabled=!select.length;
   panel.classList.add('cartSelect');
   panel.append(node('b',skill+'判定　難易度【10】'),select,button('戻る',()=>{ev.method=null;draw()}),check);
@@ -1082,7 +1093,7 @@ function renderBeauty(el,replay=false){
    go('named');
   };
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();confirm()}};
-  panel.classList.add('cartSelect');panel.append(hint,input,button('この名前にする',confirm,'primary'));
+  panel.classList.add('cartSelect');panel.append(hint,input,eventOption('この名前にする','入力した名前で少女が加入。続編の出現条件を満たす。',confirm,'primary'));
   input.focus();input.select();
  }
  function draw(){
@@ -1105,12 +1116,16 @@ function renderBeauty(el,replay=false){
    next.append(node('b',page[2]||'中層・工業地帯'),node('span',page[0]),node('small',last?(replay?'イベント一覧へ ▶':'次のステージへ ▶'):'次へ ▼'));
    showMessage(next);return;
   }
-  if(part==='intro'){panel.append(button('見過ごす',()=>go('skip')),button('少女を助ける。',()=>go('help')));return}
+  if(part==='intro'){
+   panel.append(eventOption('見過ごす','少女は加入せず、続編も発生しない。',()=>go('skip')),
+    eventOption('少女を助ける。','逃走か撃退を選ぶ。成功で少女が加入。撃退に失敗すると担当者がダメージを受ける。',()=>go('help')));
+   return;
+  }
   if(part==='talk')return nameEntry();
   if(ev.method)return selectActor();
   for(const skill of part==='retry'?['力技','ダメージ']:['俊敏','力技','ダメージ']){
    const label=skill==='俊敏'?'少女を連れて逃げる。':'ロボットを撃退する';
-   panel.append(button(label+'（'+skill+'判定10）',()=>{ev.method=skill;draw()}));
+   panel.append(eventOption(label+'（'+skill+'判定10）',rescue(skill),()=>{ev.method=skill;draw()}));
   }
  }
  draw();
@@ -1200,12 +1215,12 @@ function renderBeauty2(el,replay=false){
  function departures(part){
   return run.owned.flatMap((id,i)=>(part==='give'?id===byKey.girl:hasAffiliation(templates[id],'YDF'))?[i]:[]);
  }
+ const reading={success:'少女の様子から手がかりを得て、選択に戻る。',failure:'情報を得ずに選択に戻る。再判定はできない。'};
  function choose(){
   const ydf=replay?'YDF所属ユニット':departures('flee').map(i=>ownedUnit(i).name).join('、');
-  for(const [part,label,note] of [['give',name+'を引き渡す。',name+'が離脱'],['flee',name+'を連れて逃げる。',ydf?ydf+'が離脱':'離脱者なし']]){
-   const btn=button(label,()=>go(part));btn.append(node('small',note));panel.append(btn);
-  }
-  if(!ev.report)panel.append(button('読心（難易度12）',()=>go('select')));
+  panel.append(eventOption(name+'を引き渡す。',name+'が離脱。「美しくありたい③」が出現候補に加わる。',()=>go('give')),
+   eventOption(name+'を連れて逃げる。',name+'は残る。'+(ydf?ydf+'が離脱。':'離脱者なし。')+'続編は発生しない。',()=>go('flee')));
+  if(!ev.report)panel.append(eventOption('読心（難易度12）',reading,()=>go('select')));
  }
  function select(){
   const pool=replay?[...basics,...pcs,byKey.girl]:run.owned;
@@ -1213,7 +1228,7 @@ function renderBeauty2(el,replay=false){
   const list=node('select');
   list.setAttribute('aria-label','読心判定を行うユニット');
   addSkillOptions(list,pool,'読心',replay,u=>u.type==='girl'?name:u.name);
-  const check=button('読心判定',()=>{
+  const check=eventOption('読心判定',reading,()=>{
    const i=Number(list.value),r=rollEventSkill(i,'読心',replay?actor(i):null,12);
    ev.passed=r.total>=12;
    ev.report=(pool[i]===byKey.girl?name:actor(i).name)+'　読心 '+r.value+'＋'+r.dice+'D6（'+r.detail+'）＝'+r.total+' ／ 難易度12　'+skillResult(ev.passed,r.doubleSuccess);
@@ -1365,10 +1380,11 @@ function renderBeauty3(el,replay=false){
   ]
  };
  const skills=['観察眼','察知','俊敏','幸運'];
+ const searchEffect={success:'作業ボットが「'+name+'」の名前で加入。',failure:'見つからず、誰も加入しない。'};
  const options={
-  intro:[[name+'を連れて逃げる。','flee'],['ロボットを撃退する。','fight']],
-  talk:[[name+'を受け入れる','alias'],['お前は誰だ','truth']],
-  truth:[['キャロルを受け入れる。','accept'],['ロボットを探す。','search']]
+  intro:[[name+'を連れて逃げる。','flee','判定なしで逃げ切り、少女と話す。'],['ロボットを撃退する。','fight','戦闘なしでロボットが立ち去り、少女と話す。']],
+  talk:[[name+'を受け入れる','alias','キャロルが「'+name+'」の名前で加入。'],['お前は誰だ','truth','正体を聞き、キャロルの加入かロボットの捜索を選ぶ。']],
+  truth:[['キャロルを受け入れる。','accept','判定なしでキャロルが本名で加入。'],['ロボットを探す。','search','難易度15の捜索判定。成功で作業ボットが加入。失敗すると誰も加入しない。']]
  };
  const endings={alias:name,accept:carol,found:name,lost:null};
  function go(part){ev.part=part;ev.line=0;draw()}
@@ -1382,7 +1398,7 @@ function renderBeauty3(el,replay=false){
   const list=node('select');
   list.setAttribute('aria-label',skill+'判定を行うユニット');
   addSkillOptions(list,pool,skill,replay,u=>u.name);
-  const check=button(skill+'判定',()=>{
+  const check=eventOption(skill+'判定',searchEffect,()=>{
    const i=Number(list.value),u=actor(i),r=rollEventSkill(i,skill,replay?u:null,15);
    ev.found=r.total>=15;
    ev.report=u.name+'　'+skill+' '+r.label+'＋'+r.dice+'D6（'+r.detail+'）＝'+r.total+' ／ 難易度15　'+skillResult(ev.found,r.doubleSuccess);
@@ -1414,8 +1430,8 @@ function renderBeauty3(el,replay=false){
   if(!page){
    if(part==='search'){
     if(ev.method)return selectActor(ev.method);
-    for(const skill of skills)panel.append(button(skill+'【15】',()=>{ev.method=skill;draw()}));
-   }else for(const [label,to] of options[part])panel.append(button(label,()=>go(to)));
+    for(const skill of skills)panel.append(eventOption(skill+'【15】',searchEffect,()=>{ev.method=skill;draw()}));
+   }else for(const [label,to,note] of options[part])panel.append(eventOption(label,note,()=>go(to)));
    return;
   }
   const next=button('',()=>{
@@ -1452,6 +1468,9 @@ function renderCollector(el,replay=false){
  renderSkillScene(el,replay,this,{
   intro,help,actorName:'オメルタ',location:'下層のスラム街',skills:['話術','威圧'],difficulty:15,
   watch:'見守る。',offer:'代わりに取り立てると提案する。',relic:'collector',
+  watchFirst:true,watchNote:'判定なし。控えを含む味方全員に各＋2Rd。',
+  offerNote:'話術か威圧で判定。15以上で【取り立て人】を獲得。失敗なら全員に各＋2Rd。',
+  effect:{success:'【取り立て人】を獲得。出撃者の基本報酬が各2Rdになる。',failure:'控えを含む味方全員に各＋2Rd。'},
   ending:r=>r.success?peaceful:r.ignored?forced:failed,
   expression(line,ev){
    if(!ev.result){
@@ -1496,7 +1515,8 @@ function renderLostCat(el,replay=false){
   'ハイブリッドは意外にもやさしい力加減で、猫ちゃんを抱き抱えた！','「みゃー。」',
   '「やった！！逃げないぞ！！」','「アンタのおかげだ！！何かあったら呼んでくれ！！いつでも力を貸すぜ！！！！」'];
  renderSkillScene(el,replay,this,{
-  intro,location:'住宅街',actorName:'ハクラト',skills:['威圧'],difficulty:5,below:true,decline:'無視する',
+  intro,location:'住宅街',actorName:'ハクラト',skills:['威圧'],difficulty:8,below:true,decline:'無視する',
+  effect:{success:'ハクラトが加入。',failure:relicGain('fearsomeFace')},
   speaker:line=>[intro[3],fled[0],saved[0],saved[5]].includes(line)?'猫ちゃん':null,
   ending:r=>r.skipped?ignored:r.success?saved:fled,
   expression(line,ev){
@@ -1511,7 +1531,7 @@ function renderLostCat(el,replay=false){
    if(!attempted)return {skipped:true,reward:'報酬なし'};
    if(success){
     if(!replay&&!pool.includes(byKey.hakurato))eventHire(byKey.hakurato);
-    return {reward:'固有PC ハクラトが仲間になった！'};
+    return {reward:'★３ユニット ハクラトが仲間になった！'};
    }
    if(!replay&&!owns('fearsomeFace'))acquireRelic('fearsomeFace');
    return {relic:'fearsomeFace',reward:'レリック獲得　'+relicBook.fearsomeFace.join(' ／ ')};
@@ -1526,7 +1546,10 @@ function renderTheft(el,replay=false){
   location:'下層の繁華街',actorName:'？',
   intro:['道を歩いていると','ドンッ！','誰かとぶつかってしまったようだ。',
    '……あれ？「'+name+'」がない！','「これは高く売れるっていう♪」','男はそのまま走って逃げていく！'],
-  offer:'追う',watch:'追いかけない',help:[],skills:['俊敏','幸運'],difficulty:10,
+  offer:'追いかける',watch:'諦める',help:[],skills:['俊敏','幸運'],difficulty:10,
+  offerNote:{success:'俊敏か幸運で10以上なら【'+name+'】を回収。俊敏なら粗朧 義弘も加入。',failure:'【'+name+'】を失う。'},
+  watchNote:'判定せずに【'+name+'】を失う。',
+  effect:skill=>({success:'【'+name+'】を回収。'+(skill==='俊敏'?'粗朧 義弘も加入。':'仲間の加入なし。'),failure:'【'+name+'】を失う。'}),
   ending:r=>r.ignored?['諦めよう……。']:!r.success?['見失ってしまった……。']:r.caught?
    ['追い付いた！','「な、何の用だっていう？」','この状況でしらばっくれている……。',
     '「こ、拳を下ろせって……な？」','「これは返すしもう逆らわないから許してください！」',
@@ -1557,6 +1580,9 @@ function triplesIntimidation(unit,skill,replay){
 
 function renderSkillScene(el,replay,event,story){
  const {intro,skills,difficulty}=story;
+ const effect=skill=>typeof story.effect==='function'?story.effect(skill):story.effect;
+ const noReward='判定せずに終了。報酬なし。';
+ const decline=()=>eventOption(story.decline,story.declineNote||noReward,()=>resolve());
  const ev=replay?{line:0}:run.event;
  const pool=replay?[...basics,...pcs]:run.owned;
  const scene=node('section',undefined,'alleyScene cartScene '+event.id);
@@ -1572,9 +1598,9 @@ function renderSkillScene(el,replay,event,story){
   if(slot!==undefined){
    const unit=replay?templates[pool[slot]]:ownedUnit(slot),skill=ev.skill||skills[0];
    const {label,total,detail,dice,triple,doubleSuccess,formula,certain}=rollEventSkill(slot,skill,replay?unit:null,difficulty,story.below,ev);
-   success=certain||(story.below?total<difficulty:total>=difficulty);
+   success=certain||eventCheckPassed(total,difficulty,story.below);
    const check=formula??((triple?'（':'')+label+' ＋ '+dice+'D6（'+detail+'）'+(triple?'）×3':''));
-   report=unit.name+'　'+skill+' '+check+(certain?'':'＝ '+total)+' ／ '+(story.below?difficulty+'未満で成功':'難易度'+difficulty)+'　'+skillResult(success,doubleSuccess);
+   report=unit.name+'　'+skill+' '+check+(certain?'':'＝ '+total)+' ／ '+(story.below?difficulty+'以下で成功':'難易度'+difficulty)+'　'+skillResult(success,doubleSuccess);
   }
   ev.result={success,report,ignored:!!story.help&&!ev.helping,...story.resolve(success,pool,slot!==undefined,ev.skill||skills[0])};
   ev.line=0;
@@ -1593,27 +1619,27 @@ function renderSkillScene(el,replay,event,story){
   }else actor.className=!r&&ev.line===0?'empty':(!r?ev.line<4:!r.success&&ev.line>=lines.length-3)?'sleep':'awake';
   if(!line){
    if(story.help&&!ev.helping){
-    const offer=button(story.offer||'手伝う',()=>{ev.helping=true;ev.line=0;draw()});
-    const watch=button(story.watch||'無視する',()=>resolve());
-    if(story.watch)panel.append(watch,offer);
+    const offer=eventOption(story.offer||'手伝う',story.offerNote,()=>{ev.helping=true;ev.line=0;draw()});
+    const watch=eventOption(story.watch||'無視する',story.watchNote||noReward,()=>resolve());
+    if(story.watchFirst)panel.append(watch,offer);
     else panel.append(offer,watch);
     return;
    }
    if(skills.length>1&&!ev.skill){
     panel.classList.remove('cartSelect');
-    for(const skill of skills)panel.append(button((story.help&&!story.offer?'探す：'+skill:skill+'判定')+'【'+difficulty+'】',()=>{ev.skill=skill;draw()}));
-    if(story.decline)panel.append(button(story.decline,()=>resolve()));
+    for(const skill of skills)panel.append(eventOption((story.help&&!story.offer?'探す：'+skill:skill+'判定')+'【'+difficulty+'】',effect(skill),()=>{ev.skill=skill;draw()}));
+    if(story.decline)panel.append(decline());
     return;
    }
    const skill=ev.skill||skills[0],dice=eventDice(skill,replay);
    const select=node('select');
    select.setAttribute('aria-label',skill+'判定を行うユニット');
    addSkillOptions(select,pool,skill,replay,undefined,ev);
-   const check=button(skill+'判定',()=>resolve(Number(select.value)),'primary');
+   const check=eventOption(skill+'判定',effect(skill),()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;
-   const back=skills.length>1?button('戻る',()=>{delete ev.skill;draw()}):button(story.decline,()=>resolve());
+   const back=skills.length>1?button('戻る',()=>{delete ev.skill;draw()}):decline();
    panel.classList.add('cartSelect');
-   panel.append(node('b',skill+'判定　【'+difficulty+'】'+(story.below?'未満で成功':'以上で成功')+(dice===3?'　ソクラテスの無駄知識＋2D6':'')),select,back,check);
+   panel.append(node('b',skill+'判定　【'+difficulty+(story.below?'以下】で成功':'】以上で成功')+(dice===3?'　ソクラテスの無駄知識＋2D6':'')),select,back,check);
    return;
   }
   panel.classList.remove('cartSelect');
@@ -1662,6 +1688,8 @@ function renderSocrates(el,replay=false){
  renderSkillScene(el,replay,this,{
   relic:'socrates',actorName:'ソクラテス',location:'路地裏',difficulty:10,
   skills:['知識','閃き'],decline:'お前に教える事はない。',
+  effect:{success:relicGain('socrates'),failure:'次戦の敵にソクラテス（モヒカン）1体を追加。'},
+  declineNote:'次戦の敵にソクラテス（モヒカン）1体を追加。',
   intro:[
    '道を歩いていると、奇妙なモヒカンに話しかけられた。',
    '「俺の名はソクラテス！！！」','「全ての知識を収集している！！！」',
@@ -1818,14 +1846,26 @@ function renderWallEvent(el,replay=false){
   resolve(success?'broken':'detour',unit.name+'　'+report+(success?'　破壊成功！':'　破壊失敗…'));
  }
  function choose(action){ev.action=action;draw()}
+ const detourEffect='回り道。次戦の最初の1R、味方全員の行動値−10（最低1）。';
+ const fightEffect=battleNotice(replay,'次戦は全ルートで工業地帯のイッポンダタラ'+(third?10:5)+'体と戦う。');
+ const saveCat={
+  success:'猫を救出。次に壁を壊せば【壁マスター】を獲得。',
+  failure:'猫は残る。救出の再挑戦はできない。'
+ };
+ function breakEffect(){
+  if(second)return {success:relicGain('speedStar')+'「最強の壁③」が出現候補に加わる。',failure:'再挑戦不可。「指摘する」か「引き返す」を選ぶ。'};
+  if(!third)return {success:relicGain('wallBreaker')+'「最強の壁②」が出現候補に加わる。',failure:detourEffect};
+  if(!ev.cat?.success)return '猫がいるため成否を問わずレリックなし。'+fightEffect;
+  return {success:relicGain('wallMaster')+fightEffect,failure:detourEffect};
+ }
  function choices(){
   if(second){
-   const point=button('指摘する。',()=>resolve('point'));
-   const back=button('引き返す。',()=>resolve('detour'));
+   const point=eventOption('指摘する。','判定なしで'+relicGain('essentialism')+'「最強の壁③」が出現候補に加わる。',()=>resolve('point'));
+   const back=eventOption('引き返す。',detourEffect,()=>resolve('detour'));
    if(ev.miss){panel.append(point,back);return}
-   if(!ev.action){panel.append(button('壁を壊す。',()=>choose('method')),point,back);return}
+   if(!ev.action){panel.append(eventOption('壁を壊す。','命中'+hitDifficulty+'以上で【スピードスター】を獲得。失敗後も指摘できる。',()=>choose('method')),point,back);return}
    if(ev.action==='method'){
-    panel.append(button('命中判定【'+hitDifficulty+'】',()=>choose('hit')),point,button('戻る',()=>choose(null)));
+    panel.append(eventOption('命中判定【'+hitDifficulty+'】',breakEffect(),()=>choose('hit')),point,button('戻る',()=>choose(null)));
     return;
    }
    const select=node('select');
@@ -1833,28 +1873,32 @@ function renderWallEvent(el,replay=false){
    addSkillOptions(select,pool,'命中',replay,undefined,ev);
    panel.classList.add('cartSelect');
    panel.append(node('b','命中　難易度【'+hitDifficulty+'】 ／ 挑戦は1回だけ'),select,
-    button('戻る',()=>choose('method')),button('命中判定',()=>attempt(Number(select.value)),'primary'));
+    button('戻る',()=>choose('method')),eventOption('命中判定',breakEffect(),()=>attempt(Number(select.value)),'primary'));
    return;
   }
   if(!ev.action){
-   panel.append(button('壁を壊す。',()=>choose('method')),button('イッポンダタラを壊す。',()=>resolve('fight')),button('引き返す。',()=>resolve('detour')));
+   const method=third?'猫を救出してから壁を壊すと【壁マスター】を獲得。猫を残して壊すとレリックなし。'+fightEffect:
+    '力技12かダメージ20以上で【壁壊し1級】を獲得。失敗すると'+detourEffect;
+   panel.append(eventOption('壁を壊す。',method,()=>choose('method')),
+    eventOption('イッポンダタラを壊す。','レリックなし。'+fightEffect,()=>resolve('fight')),
+    eventOption('引き返す。',detourEffect,()=>resolve('detour')));
   }else if(ev.action==='method'){
    if(third){
     const prefix=ev.cat?.success?'壊す':'そのまま壊す';
-    panel.append(button(prefix+'（力技12）',()=>choose('force')),button(prefix+'（ダメージ20）',()=>choose('attack')));
-    if(ev.cat)panel.append(button(ev.cat.success?'やっぱりやめておく':'諦めて引き返す',()=>resolve('detour')));
-    else panel.append(button('猫を追い出して壊す（威圧10）',()=>choose('威圧')),button('猫を捕まえて出す（技術10）',()=>choose('技術')),button('戻る',()=>choose(null)));
+    panel.append(eventOption(prefix+'（力技12）',breakEffect(),()=>choose('force')),eventOption(prefix+'（ダメージ20）',breakEffect(),()=>choose('attack')));
+    if(ev.cat)panel.append(eventOption(ev.cat.success?'やっぱりやめておく':'諦めて引き返す',detourEffect,()=>resolve('detour')));
+    else panel.append(eventOption('猫を追い出して壊す（威圧10）',saveCat,()=>choose('威圧')),eventOption('猫を捕まえて出す（技術10）',saveCat,()=>choose('技術')),button('戻る',()=>choose(null)));
     return;
    }
-   panel.append(button('力技判定【12】',()=>choose('force')),button('攻撃【20ダメージ】',()=>choose('attack')),button('戻る',()=>choose(null)));
+   panel.append(eventOption('力技判定【12】',breakEffect(),()=>choose('force')),eventOption('攻撃【20ダメージ】',breakEffect(),()=>choose('attack')),button('戻る',()=>choose(null)));
   }else{
    const force=ev.action==='force',skill=force?'力技':ev.action==='attack'?null:ev.action,select=node('select');
    select.setAttribute('aria-label','壁を壊すユニット');
    addSkillOptions(select,pool,skill||'ダメージ',replay,undefined,ev);
-   const go=button(skill?skill+'判定':'攻撃する',()=>attempt(Number(select.value)),'primary');
+   const go=eventOption(skill?skill+'判定':'攻撃する',skill&&!force?saveCat:breakEffect(),()=>attempt(Number(select.value)),'primary');
    go.disabled=!select.length;
    panel.classList.add('cartSelect');
-   panel.append(node('b',(skill?skill+'　難易度'+(force?12:10):'攻撃　20ダメージ以上')+(third&&!ev.cat?.success?'':' ／ 失敗すると引き返す')),select,button('戻る',()=>choose('method')),go);
+   panel.append(node('b',skill?skill+'　難易度'+(force?12:10):'攻撃　20ダメージ以上'),select,button('戻る',()=>choose('method')),go);
   }
  }
  function draw(){
@@ -1976,7 +2020,7 @@ function renderYdfStop(el,replay=false){
    'しかしYDFは、まるで最初からわかっていたかのようにそれを躱して見せる。',
    '「自分が何をやってるのかわかってるのか？　公務執行妨害だ」',
    '言葉と裏腹に、YDFは凶悪な笑みを浮かべている。',
-   '次のステージは全ルートでYDF10体と戦闘。うち固有は靉翁を含む3〜5体。勝利すれば【'+name+'】は没収されない。'
+   '次のステージは全ルートでYDF10体と戦闘。うち★３ユニットは靉翁を含む3〜5体。勝利すれば【'+name+'】は没収されない。'
   ]
  };
  const scene=node('section',undefined,'alleyScene ydfStop');
@@ -2015,10 +2059,8 @@ function renderYdfStop(el,replay=false){
   if(item)item.hidden=!!outcome||ev.line<4;
   panel.replaceChildren();
   if(!line){
-   const give=button('【'+name+'】を渡す',()=>resolve('handover'));
-   const refuse=button('引き渡しを拒否する',()=>resolve('fight'),'ydfRefuse');
-   give.append(node('small','このレリックを失う'));
-   refuse.append(node('small','YDF10体と戦闘（靉翁を含む固有3〜5体）'));
+   const give=eventOption('【'+name+'】を渡す','このレリックを失う。次戦の敵編成は変わらない。',()=>resolve('handover'));
+   const refuse=eventOption('引き渡しを拒否する','レリックを保持。次戦は全ルートでYDF10体と戦う（靉翁を含む★３ユニット3〜5体）。',()=>resolve('fight'),'ydfRefuse');
    panel.append(give,refuse);
    return;
   }
@@ -2075,7 +2117,7 @@ function renderHandyman(el,replay=false){
   }
   finishInterlude();
  }
- // 旧版の結果画面や、満員時の入れ替え決定後から再開した場合。
+ // 旧版の結果画面から再開した場合。
  if(ev.result||ev.line>=lines.length)return finish();
  const scene=node('section',undefined,'alleyScene'),art=node('div',undefined,'alleyArt handymanStation');
  const actor=node('div',undefined,'handymanActor'),panel=node('div',undefined,'alleyPanel');
@@ -2090,7 +2132,7 @@ function renderHandyman(el,replay=false){
   const line=lines[ev.line];
   const speaker=line.startsWith('「')?(ev.contact==='seer'?'隼人':'ハヤト'):'駅前広場';
   const message=button('',()=>{
-   if(ev.awaitingSwap||!message.isConnected)return;
+   if(!message.isConnected)return;
    if(last)return finish();
    ev.line++;
    draw();
@@ -2148,8 +2190,9 @@ function renderUnagi(el,replay=false){
   const lines=!ev.result?intro:ev.result.refused?refuse:treat;
   const last=!!ev.result&&ev.line===lines.length-1;
   if(ev.line===lines.length){
-   panel.append(button('うな重を奢る（共有因子10Rd消費）',()=>choose(false),'primary'),
-    button('冗談じゃない',()=>choose(true)));
+   const bench=replay||run.owned.includes(byKey.viznar)?'味方のビシュナルは次戦のみ出撃不可。':'';
+   panel.append(eventOption('うな重を奢る（共有因子10Rd消費）',relicGain('unagi'),()=>choose(false),'primary'),
+    eventOption('冗談じゃない','支払いなし。次戦の敵に右藤 ビシュナル1体を追加。'+bench,()=>choose(true)));
   }else{
    const [line,pose='idle']=lines[ev.line];
    actor.dataset.pose=pose;

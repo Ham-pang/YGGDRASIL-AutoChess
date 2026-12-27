@@ -42,18 +42,23 @@ body[data-screen=run]:has(#journey[data-phase=shop])::before{
 .shopReceipt:not(:empty){margin-top:8px;padding-top:7px;border-top:1px dashed #876581}
 .shopReceipt img,.shopReceipt .icon{width:32px;height:32px;object-fit:contain;flex:none}
 .shopRack{height:var(--shop-height);display:flex;flex-direction:column;gap:9px;padding:12px;background:linear-gradient(#332137,#1d1527)}
-.shopTabs{display:grid;grid-template-columns:1fr .75fr 1.16fr 1.16fr;gap:3px}
+.shopTabs{display:grid;grid-template-columns:1fr .72fr 1.2fr 1.2fr .72fr;gap:3px}
+.shopList[data-page=party]>*{flex-shrink:0}
+.shopList .formation h3{margin:7px 0 8px}
+.shopList .formation>p{font-size:14px;line-height:1.5;margin:10px 0}
+.shopList .lineup{gap:6px}
+.shopList .lineup .unitSelect{padding:9px}
 .shopTabs button{min-height:46px;padding:8px 5px 11px;white-space:nowrap;font-size:16px;--lip:#ad91b7;--frame:#926ba2;--edge-dark:#513a66;--base:#241932;--metal:linear-gradient(#513a68 50%,#402c57 50%)}
 .shopTabs button[aria-pressed=true]{--lip:#ffe4ac;--frame:#ffc164;--edge-dark:#b5643a;--base:#55253b;--metal:linear-gradient(#974357 50%,#84344e 50%);color:#fff0bd;text-shadow:0 2px #54172a}
 .shopList{display:flex;flex-direction:column;gap:7px;flex:1 1 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#966582 #1f1628}
 .shopRow{display:grid;grid-template-columns:66px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 14px;background:linear-gradient(110deg,#39263e,#252039);box-shadow:inset 0 0 0 2px #62435b,inset 0 4px #815770}
 .shopList:is([data-page=goods],[data-page=hire]) .shopRow{flex:1 0 auto}
-.shopHireNotice{margin:0;padding:6px 10px;color:#ffdb95;background:#29192b;border-left:3px solid #e4a75a;font-size:14px;line-height:1.5}
 .shopList .shopHire{background:linear-gradient(115deg,#4e2935,#362032);box-shadow:inset 0 0 0 2px #996045,inset 0 4px #b7825e}
 .shopRow.sold{filter:saturate(.4);background:#221b2c}
 .shopRow.sold>.icon{opacity:.55}
 .shopRow>.icon{width:62px;height:62px;justify-self:center;filter:drop-shadow(2px 3px 0 #100b20a6)}
-.shopRow>img{width:54px;height:54px;object-fit:contain;background:#151126;box-shadow:0 0 0 2px #846282;image-rendering:pixelated}
+.shopRow>img,.shopMember .starredFace img{width:54px;height:54px;object-fit:contain;background:#151126;box-shadow:0 0 0 2px #846282;image-rendering:pixelated}
+.shopMember .unitStars,.dismissList .unitStars{font-size:12px}
 .shopInfo strong{font-size:18px;line-height:1.35;color:var(--peach);text-shadow:0 2px #0d0a1c;overflow-wrap:anywhere}
 .shopInfo p{font-size:14px;color:#e5dcec;line-height:1.5;margin:3px 0 0}
 .shopPickup{display:flex;gap:4px;align-items:center;flex-wrap:wrap;color:#ffc487;margin-top:6px}
@@ -125,17 +130,17 @@ body[data-screen=run]:has(#journey[data-phase=shop])::before{
  .shopReceipt{font-size:12px;gap:6px}
  .shopReceipt img,.shopReceipt .icon{width:24px;height:24px}
  .shopRack{padding:6px;gap:4px}
- .shopTabs{grid-template-columns:1fr .65fr 1.22fr 1.22fr;gap:0}
+ .shopTabs{grid-template-columns:1fr .6fr 1.22fr 1.22fr .6fr;gap:0}
  .shopTabs button{font-size:13px;min-height:43px;letter-spacing:0;padding-inline:2px}
  .shopRow{grid-template-columns:37px minmax(0,1fr) auto;gap:7px;padding:10px 7px}
- .shopRow>.icon,.shopRow>img{width:36px;height:36px}
+ .shopRow>.icon,.shopRow>img,.shopMember .starredFace img{width:36px;height:36px}
  .shopInfo p,.shopHelp{font-size:13px}
  .shopInfo strong{font-size:15px}
  .shopRack .shopPrice{min-width:59px;min-height:52px;font-size:14px;padding:6px 5px 10px}
  .shopPrice small{font-size:13px}
  .shopPickup small{font-size:11px}
  .shopPickup img{width:24px;height:24px}
- .shopList:is([data-page=care],[data-page=give]){max-height:62svh}
+ .shopList:is([data-page=care],[data-page=give],[data-page=party]){max-height:62svh}
  .shopList:is([data-page=care],[data-page=give]) .shopMember{grid-template-columns:42px 1fr;padding:9px}
  .shopList:is([data-page=care],[data-page=give]) .shopControls{grid-column:1/-1}
  .shopList[data-page=care] .shopPrice{flex:1;flex-direction:row;gap:6px;min-height:40px}

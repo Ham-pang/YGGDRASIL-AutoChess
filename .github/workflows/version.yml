@@ -1,29 +1,42 @@
-name: Update game version
+name: Deploy game to GitHub Pages
+# Settings → Pages → Build and deployment → Source で GitHub Actions を選択。
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 concurrency:
-  group: game-version-main
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  version:
+  build:
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: read
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          ref: main
           fetch-depth: 0
-      - run: python3 scripts/update_version.py
-      - name: Save version if changed
-        run: |
-          git diff --quiet -- index.html && exit 0
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'chore(version): update game version' -- index.html
-          git push origin HEAD:main
+          persist-credentials: false
+      - uses: actions/configure-pages@v6
+      - name: Build versioned game
+        run: python3 scripts/update_version.py "$RUNNER_TEMP/site"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

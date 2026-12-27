@@ -1,6 +1,8 @@
 'use strict';
 
 function holdsFactors(unit){return unit.type!=='beckoningCat'&&unitCategory(unit)!=='generic'}
+// 総消費を復活させる場合は 5 に戻す。戦闘処理とキーワードで共用。
+const ppPerFactor=0;
 // 戦闘中の factorD は制限しない。出撃人数は実際に戦った時点で固定する。
 function factorLimit(slot,haloSize=unitCondition(slot).haloSize??0){
  const unit=templates[run.owned[slot]];
@@ -42,7 +44,7 @@ function settleFactors(deployed,won,sharedAwards=0){
 }
 function clearPayText(){
  const {level,base=level,halo,overflow,sharedAwards}=run.clearPay;
- return 'クリア報酬 ＋'+base+'Rd'+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'')+(sharedAwards?'　汎用 ＋'+sharedAwards+'Rd':'');
+ return 'クリア報酬 ＋'+base+'Rd'+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'')+(sharedAwards?'　★１ユニット分 ＋'+sharedAwards+'Rd':'');
 }
 function prepareRunEconomy(){
  // 旧版の未選択報酬は、元のレリック候補を含む店に一度だけ移行する。
@@ -80,19 +82,23 @@ function hireAtShop(random=false){
  const looks=pickup&&(type==='grigori'||memberVariants[type])?enemyLooks(run.stage,type):[];
  const look=looks.length?pick(looks):undefined;
  run.sharedFactor-=cost;
- if(run.owned.length>=ownedLimit){
-  // 支払いと抽選を確定し、再開時も同じ候補で入れ替えを待つ。
-  run.shop.pendingHire={i,pickup,look,cost};
-  battleHistory.step('hire',{key:unitKey(templates[i]),random,pickup,cost,pending:true});
-  storeRun();
-  return;
- }
  const slot=gainUnit(i,look);
  battleHistory.step('hire',{key:unitKey(templates[i]),random,pickup,cost,pending:false},slot);
  return {slot,pickup};
 }
 // イベントでの入手や没収とは独立して、ラン中の購入数だけで価格を決める。
 function relicPrice(){return 5+F(run.relicPurchases/2)}
+const starUpgradePrice=5,maxPartyStars=30;
+function canExpandParty(){return partyStarLimit()<maxPartyStars}
+function expandParty(){
+ if(run.phase!=='shop'||run.shop?.pendingHire||run.sharedFactor<starUpgradePrice||!canExpandParty())return false;
+ run.sharedFactor-=starUpgradePrice;
+ run.starUpgrades=(run.starUpgrades??0)+1;
+ // v2の購入記録ではレリック以外の商品は空欄にし、商品キーと購入後の上限を残す。
+ battleHistory.step('buy',{key:'starUpgrade',relic:'',amount:partyStarLimit(),cost:starUpgradePrice});
+ sound.play('reward');
+ return true;
+}
 function buyRelic(key){
  const price=relicPrice();
  if(run.phase!=='shop'||run.sharedFactor<price||!run.shop.stock.includes(key)||!availableRelics().includes(key))return false;
@@ -134,6 +140,7 @@ const shopLines={
   '事情はいい。俺が聞いてんのは、アンタがいくら出せるかだ。'
  ],
  short:['……足りねぇな。仲間の分を使うんなら、「因子の譲渡」で共有に戻しな。'],
+ expand:['……枠は空けた。そいつを埋める人手は別勘定だ。','通行証は用意した。……誰を連れてくかは、アンタが決めな。'],
  hire:[
   '腕は保証する。……忠義は別勘定だ。',
   'ちょうど一人、空きが出た。前の雇い主が死んでな。'
@@ -169,10 +176,10 @@ function sharedFactorDisplay(){
  return box;
 }
 
-function rosterManager(required=false){
+function rosterManager(){
  const manager=node('div',undefined,'rosterManager');
- const count=node('strong','所持 '+run.owned.length+' / '+ownedLimit);
- const open=button('解雇',()=>chooseDismissal({required}));
+ const count=node('strong','所持 '+run.owned.length+'人');
+ const open=button('解雇',chooseDismissal);
  open.disabled=run.owned.length<2;
  manager.append(count,open);
  return manager;
@@ -187,14 +194,13 @@ function dismissUnit(slot){
  return true;
 }
 
-function chooseDismissal({required=false,incoming,onDecision,paidHire=0}={}){
+function chooseDismissal(){
  if(document.querySelector('.dismissDialog'))return;
  const d=node('dialog',undefined,'dismissDialog');
  d.setAttribute('aria-labelledby','dismissTitle');
- const title=node('h2',incoming?incoming+' の加入':required?'所持上限を超えています':'仲間を解雇');
+ const title=node('h2','仲間を解雇');
  title.id='dismissTitle';
- const reason=paidHire?'雇用料'+paidHire+'Rdは支払い済みです。入れ替える仲間を選んでください。加入を断っても返金されません。':incoming?'満員です。入れ替える仲間を選ぶか、加入を断ってください。':
-  required?'あと'+(run.owned.length-ownedLimit)+'人を解雇すると続けられます。':'解雇する仲間を選んでください。';
+ const reason='解雇する仲間を選んでください。';
  const list=node('div',undefined,'dismissList'),detail=node('p','所持因子はすべて共有因子に戻ります。');
  detail.setAttribute('aria-live','polite');
  const actions=node('div',undefined,'dismissActions');
@@ -203,11 +209,10 @@ function chooseDismissal({required=false,incoming,onDecision,paidHire=0}={}){
   if(!d.open)return;
   if(accept&&!dismissUnit(chosen))return;
   d.close();d.remove();
-  if(onDecision)return onDecision(accept);
   if(accept)showRun();
  }
- const cancel=button(incoming?'加入を断る':'キャンセル',()=>finish(false));
- const confirm=button(incoming?'解雇して迎える':'解雇する',()=>finish(true));
+ const cancel=button('キャンセル',()=>finish(false));
+ const confirm=button('解雇する',()=>finish(true));
  confirm.disabled=true;
  run.owned.forEach((_,slot)=>{
   const member=runMember(slot),{hp,maxHP,pp,c}=nextDeployment(slot);
@@ -220,7 +225,7 @@ function chooseDismissal({required=false,incoming,onDecision,paidHire=0}={}){
   const info=node('span',member.name);
   info.append(node('small',(run.party.includes(slot)?'出撃':'控え')+'　HP '+hp+'/'+maxHP+'　PP '+pp+'　深度 '+c.depth+(holdsFactors(member)?'　'+c.factor+'Rd':'')));
   row.setAttribute('aria-pressed','false');
-  row.append(node('small',String(slot+1)),unitFace(member),info);
+  row.append(node('small',String(slot+1)),starredFace(member),info);
   list.append(row);
  });
  d.oncancel=e=>{e.preventDefault();finish(false)};
@@ -273,7 +278,7 @@ function renderShop(el){
   speak(kind,message,icon);
   refresh();
  }
- for(const [id,caption,icon] of [['goods','レリック','relic'],['hire','雇用','recruit'],['care','回復・治療','heart'],['give','因子の譲渡','factor']]){
+ for(const [id,caption,icon] of [['goods','レリック','relic'],['hire','雇用','recruit'],['care','回復・治療','heart'],['give','因子の譲渡','factor'],['party','編成','units']]){
   const tab=button(caption,()=>{
    if(!active()||page===id)return;
    shop.page=page=id;
@@ -285,7 +290,7 @@ function renderShop(el){
   tabs.append(tab);
  }
  function refresh(){
-  manager.querySelector('strong').textContent='所持 '+run.owned.length+' / '+ownedLimit;
+  manager.querySelector('strong').textContent='所持 '+run.owned.length+'人';
   manager.querySelector('button').disabled=run.owned.length<2;
   for(const t of tabs.children)t.setAttribute('aria-pressed',String(t.dataset.page===page));
   const y=list.scrollTop,key=document.activeElement?.dataset.shopKey;
@@ -293,6 +298,7 @@ function renderShop(el){
   list.dataset.page=page;
   if(page==='goods')goods();
   else if(page==='hire')hires();
+  else if(page==='party')formation();
   else services();
   list.scrollTop=y;
   if(key)list.querySelector('[data-shop-key="'+key+'"]')?.focus({preventScroll:true});
@@ -307,32 +313,31 @@ function renderShop(el){
   return b;
  }
 
+ function formation(){
+  const offer=node('article',undefined,'shopRow shopHire'),info=node('div',undefined,'shopInfo');
+  const limit=partyStarLimit(),available=canExpandParty();
+  info.append(node('strong','出撃枠の拡張'),node('p','このランの星上限　'+limit+(available?' → '+(limit+1):'（最大）')));
+  const buy=control('expand',available?'★＋1':'最大',available?starUpgradePrice:0,available,'出撃枠を星1個分拡張',()=>{
+   if(expandParty())complete('expand','出撃枠を拡張　★ '+limit+' → '+partyStarLimit(),ui.icon('units'));
+  });
+  offer.append(ui.icon('units'),info,buy);
+  const grid=node('section',undefined,'formation');
+  partyEditor(grid,()=>{
+   storeRun();
+   updateRunIcons();
+   refresh();
+  });
+  list.append(offer,grid);
+ }
  function hiredMember({slot,pickup}){
   const member=runMember(slot);
-  complete(pickup?'pickup':'hire',(isPC(run.owned[slot])?'固有':'汎用')+' ／ '+member.name+' が加入',unitFace(member));
- }
- function resolveHire(){
-  const offer=shop.pendingHire;
-  if(!offer)return;
-  $('sharedBalance').textContent=run.sharedFactor+'Rd';
-  const paidHire=offer.cost??3; // 旧セーブでは3Rdを支払い済み
-  chooseDismissal({incoming:templates[offer.i].name,paidHire,onDecision(accept){
-   delete shop.pendingHire;
-   const slot=accept?gainUnit(offer.i,offer.look):null;
-   battleHistory.step('hireDecision',{key:unitKey(templates[offer.i]),accepted:accept},slot);
-   if(accept)hiredMember({slot,pickup:offer.pickup});
-   else{
-    storeRun();
-    speak('welcome',templates[offer.i].name+' の加入を断った（雇用料'+paidHire+'Rd消費）',ui.icon('factor'));
-    refresh();
-   }
-  }});
+  complete(pickup?'pickup':'hire',unitLabel(member)+' ／ '+member.name+' が加入',unitFace(member));
  }
  function hires(){
   const row=node('article',undefined,'shopRow shopHire');
   const pool=shopCandidates(),candidates=pool.pickup.flat();
   const info=node('div',undefined,'shopInfo');
-  const uniqueRate=([generic,unique],rate)=>!unique.length?'汎用のみ':!generic.length?'固有のみ':'固有'+rate+'％';
+  const uniqueRate=([generic,unique],rate)=>!unique.length?'★１のみ':!generic.length?'★２以上のみ':'★２以上 '+rate+'％';
   const normal=uniqueRate(pool.all,hireRules.normalUnique);
   const odds=candidates.length?hireRules.pickup+'％で直近の敵をピックアップ（'+uniqueRate(pool.pickup,hireRules.pickupUnique)+'）。それ以外は全候補から抽選（'+normal+'）。':'全候補から抽選（'+normal+'）。';
   info.append(node('strong','勧誘'),node('p',odds));
@@ -347,18 +352,15 @@ function renderShop(el){
    faces.title='候補が片方の種別しかない場合は、その種別から抽選します。';
    info.append(faces);
   }
-  const full=run.owned.length>=ownedLimit;
-  if(full)list.append(node('p','満員のため雇用後に入れ替えます。加入を断っても'+hireRules.price+'Rdを消費します。','shopHireNotice'));
   function hireButton(random){
    return control(random?'randomHire':'hire','雇う',hireRules.price,pool.all.some(a=>a.length),random?'ランダム雇用で1人雇う':'1人勧誘する',()=>{
     const hired=hireAtShop(random);
     if(hired)hiredMember(hired);
-    else resolveHire();
    });
   }
   row.append(ui.icon('recruit'),info,hireButton(false));
   const random=node('article',undefined,'shopRow shopHire'),summary=node('div',undefined,'shopInfo');
-  const rates=pool.all.every(a=>a.length)?'固有'+hireRules.randomUnique+'％・汎用'+(100-hireRules.randomUnique)+'％':uniqueRate(pool.all,hireRules.randomUnique);
+  const rates=pool.all.every(a=>a.length)?'★２以上 '+hireRules.randomUnique+'％・★１ '+(100-hireRules.randomUnique)+'％':uniqueRate(pool.all,hireRules.randomUnique);
   summary.append(node('strong','ランダム雇用'),node('p','直近の敵に関係なく全候補から抽選。'+rates+'。'));
   random.append(ui.icon('recruit'),summary,hireButton(true));
   list.append(row,random);
@@ -384,7 +386,7 @@ function renderShop(el){
  }
  function services(){
   const care=page==='care';
-  const text=care?'HPB・PPBは各1D6回復。治療はHP・PP全快、崩壊深度を1軽減。':'共有因子が足りないときは、残っている分だけ渡します。汎用ユニットは因子を持てません。';
+  const text=care?'HPB・PPBは各1D6回復。治療はHP・PP全快、崩壊深度を1軽減。':'共有因子が足りないときは、残っている分だけ渡します。★１ユニットは因子を持てません。';
   list.append(node('p',text,'shopHelp'));
   const order=[...run.party,...run.owned.map((_,i)=>i).filter(i=>!run.party.includes(i))];
   for(const slot of order){
@@ -433,11 +435,18 @@ function renderShop(el){
      moveButton('giveMax','上限まで渡す',true,available)
     );
    }
-   row.append(unitFace(member),info,controls);
+   row.append(starredFace(member),info,controls);
    list.append(row);
   }
  }
+ // 旧セーブで雇用料を支払って入れ替え待ちだった仲間は、再抽選・再徴収せず迎える。
+ if(shop.pendingHire){
+  const {i,look,pickup}=shop.pendingHire;
+  delete shop.pendingHire;
+  const slot=gainUnit(i,look);
+  battleHistory.step('hireDecision',{key:unitKey(templates[i]),accepted:true},slot);
+  return hiredMember({slot,pickup});
+ }
  speak(run.sharedFactor<hireRules.price&&run.owned.some((_,i)=>unitCondition(i).factor)?'short':'welcome');
  refresh();
- resolveHire();
 }

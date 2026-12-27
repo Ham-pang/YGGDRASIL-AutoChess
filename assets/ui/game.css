@@ -424,9 +424,8 @@ body[data-screen="run"]::before{background:linear-gradient(#07102cca,#060e26d9),
    linear-gradient(#99e6ff 0 0) right top/14px 3px,linear-gradient(#99e6ff 0 0) right top/3px 14px;
  background-repeat:no-repeat;opacity:.8;
 }
-.cardArt img{position:absolute;height:95%;width:auto;max-width:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(3px 0 #030f27a3);transition:transform .18s steps(3,end)}
+.cardArt img{position:absolute;bottom:26px;height:calc(100% - 26px);width:auto;max-width:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(3px 0 #030f27a3);transition:transform .18s steps(3,end)}
 img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left center!important}
-.unitChoice .cardArt img.spriteFace{width:auto;height:108%}
 .unitChoice>strong,.unitChoice>small,.cardStats,.routeCard>*{margin-inline:clamp(15px,1.6vw,28px)}
 .unitChoice>strong,.routeCard h2,.routeCard strong{font-size:clamp(19px,1.48vw,25px);color:#fff4d6;font-weight:800;margin-block:20px 6px}
 .unitChoice>small,.routeCard small{font-size:15px;font-weight:400;color:#c9dcff}
@@ -476,10 +475,16 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .lineupCard{display:flex;flex-direction:column;min-width:0;background:#0b1834;box-shadow:inset 0 0 0 2px #36557c;clip-path:var(--step)}
 .lineup .unitSelect{display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:1fr auto auto;flex:1;text-align:left;gap:3px 8px;padding:12px;letter-spacing:0}
 .lineup .unitIdentity{display:grid;gap:3px;align-content:center}
+.starredFace{display:grid;align-self:center;justify-items:center;gap:3px}
+.unitStars{display:block;color:#ffd467;letter-spacing:1px;font-size:13px;line-height:1.2;font-weight:700;text-shadow:0 1px 0 #783800;white-space:nowrap}
+.cardArt .unitStars,.recruitCard .unitStars{font-size:18px;letter-spacing:2px}
+.cardArt .unitStars{position:relative;padding:0 9px;line-height:26px;background:#061632e6;border-radius:5px 5px 0 0}
+.stat[data-stat="星（スター）"]{color:#ffd467}
 .lineup .unitSelect strong{line-height:1.25;word-break:keep-all;overflow-wrap:anywhere}
 .lineup .unitSelect small{align-self:start;font-size:12px;color:#ced9e2;font-weight:500}
 .lineup .deployed{--frame:#6de1ff;--lip:#b3f4ff;--edge-dark:#2c799a;--metal:#163859}
 .lineup button.picked{--frame:var(--gold);--lip:#fff9c6;--edge-dark:#c17d36;--metal:#49352c}
+.lineup button.swapTarget{--frame:#86f1bd;--lip:#d2ffe9;--edge-dark:#21705f;--metal:#10403d}
 .lineup img{height:48px;width:48px;object-fit:contain;background:#0c1c36;box-shadow:0 0 0 1px #557499}
 .unitSelect :is(.resources,.unitCondition,.duplicate){grid-column:1/-1}
 .lineup .unitSelect .resources{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:5px 0 3px;font-size:14px;font-weight:700}
@@ -528,6 +533,9 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .missionStrip,.toolbar,.playback,.fileActions,#trainingStage{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .missionStrip:has(#runBrief:not([hidden])){justify-content:space-between;margin-bottom:11px}
 #runBrief{font-weight:800;letter-spacing:.05em;color:var(--gold)}
+.rescueSummary{display:block;padding:7px 11px;background:#211932;border-left:3px solid #eab877;color:#fff0c1;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+#runBrief .rescueSummary{margin-top:5px}
+#journey>.rescueSummary{margin:0 0 12px}
 #battleRelics{flex:1 1 145px;justify-content:safe center}
 #battleMain:not(.rogueBattle) #battleRelics:not([hidden]){margin-bottom:10px;justify-content:flex-start}
 #runStatus{margin:0;font-size:13px}
@@ -592,11 +600,15 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .unitCategories{min-width:0;display:flex;gap:3px;align-items:stretch;border:0;padding:0;margin:0 0 12px}
 .unitCategories label{position:relative;display:grid;flex:1 1 auto}
 .unitCategories input{opacity:0;position:absolute;width:1px;height:1px}
-.unitCategories span{display:grid;align-items:center;text-align:center;padding:8px 3px;background:#091531;border:2px solid #344e7c;box-shadow:var(--well);font-size:14px;font-weight:700;color:#b2c7e5}
+.unitCategories span{display:flex;align-items:center;justify-content:center;padding:8px 3px;background:#091531;border:2px solid #344e7c;box-shadow:var(--well);font-size:14px;font-weight:700;color:#b2c7e5}
 .unitCategories label:active span{transform:translateY(2px)}
 .unitCategories label:hover span{background:#273850}
 .unitCategories input:checked+span{color:var(--team);background:color-mix(in srgb,var(--team) 14%,#0d1a37);border-color:var(--team);box-shadow:inset 0 -3px #0d163580}
 .unitCategories input:focus-visible+span{outline:2px solid var(--gold)}
+.unitSuffix{font-weight:inherit}
+@media(max-width:360px){
+ .unitCategories .unitSuffix{display:none}
+}
 .teamBox .row button{padding-inline:10px}
 .trainingDraw{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .trainingDraw button{font-size:13px}
@@ -809,16 +821,32 @@ body:has(dialog[open]){overflow:hidden}
 .guideTable{width:100%;border-collapse:collapse;text-align:left}
 #guide[open]:has(.unitPages){display:flex;flex-direction:column;overflow:hidden;margin:5dvh auto auto}
 #guideBody:has(.unitPages){display:flex;flex-direction:column;min-height:0}
+@media(max-height:480px){
+ #guide[open]:has(.unitPages){display:block;overflow-y:auto}
+ #guideBody:has(.unitPages){display:block}
+}
 .unitLists{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#5a85bb #0b1730;padding:2px 5px 5px 2px}
 .unitLists:focus-visible{outline:2px solid var(--gold)}
-.unitPages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.unitSort{display:flex;align-items:center;gap:8px;margin-right:10px;font-size:14px;color:#cedff3}
+.unitSort select{color:#eef6fc}
+.unitPages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
 .unitPages button{display:flex;justify-content:center;align-items:baseline;gap:12px}
 .unitPages small{color:inherit;text-shadow:inherit;font-size:14px;letter-spacing:.02em;white-space:nowrap}
 .summonTitle{margin:24px 0 12px;color:var(--gold);font-size:16px;padding:8px 12px;background:#162e53;border-left:4px solid}
-@media(max-width:580px){
+@media(max-width:900px){
  .unitPages{gap:5px;margin-bottom:12px}
  .unitPages button{padding:6px 2px 9px;flex-direction:column;align-items:center;gap:1px;font-size:15px}
  .unitPages small{font-size:12px}
+}
+@media(max-width:620px){
+ .unitSort{order:1;flex-basis:100%;margin:2px 0 0}
+ .unitSort select{flex:1;font-size:14px}
+ .collectionTools:has(.unitSort){margin-bottom:10px}
+ .unitPages button{font-size:13px}
+}
+@media(max-width:480px){
+ .unitPages .unitSuffix{display:none}
+ .unitPages button{font-size:15px}
 }
 .unitGrid{display:block}
 .unitGrid thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
@@ -833,8 +861,10 @@ body:has(dialog[open]){overflow:hidden}
  --metal:var(--dither),#152d50;color:#fff1d3;
 }
 .unitGrid button span{flex:1;display:flex;align-items:center;justify-content:center}
+.unitGrid button .unitStars{flex:none;font-size:15px}
 .unitGrid img{width:92px;height:92px;object-fit:contain}
 .unitGrid td:nth-child(2){color:#e4f3ff;background:#213d62;padding:4px 0}
+.unitGrid td:nth-child(2) small{display:block;color:#c6def5;font-size:12px}
 .unitGrid td:nth-child(3){color:#b2c8e1;background:#0b1934;padding:3px}
 .unitGrid .locked{color:#9bafcc;border:2px solid #30496d;background:var(--dither),#0a1935}
 .unitGrid .locked::before{color:#708599}
@@ -956,8 +986,7 @@ body:has(dialog[open]){overflow:hidden}
  }
  .unitChoice .cardArt{grid-row:1/5;grid-column:1;width:100%;height:auto;border:0;border-right:2px solid #5477a4}
  .cardArt::after{display:none}
- .unitChoice .cardArt img,.unitChoice .cardArt img.spriteFace{height:auto;width:100%;bottom:0}
- .unitChoice .cardArt img.spriteFace{bottom:12%}
+ .cardArt img{height:auto;max-height:calc(100% - 26px)}
  .unitChoice>strong,.unitChoice>small,.cardStats{margin-inline:11px}
  .unitChoice>strong{margin-top:14px;font-size:17px;line-height:1.27}
  .unitChoice>small{font-size:13px}
@@ -1410,6 +1439,31 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 .catWall .alleyPanel.methods{display:grid;grid-template-columns:1fr 1fr auto;gap:5px;padding:8px}
 .catWall .methods button{font-size:clamp(12px,1.8vw,17px);min-height:38px;padding:5px}
 .catWall .methods button:last-child{grid-area:1/3/3/4}
+
+/* 選択肢の説明はクリック・タップの前から表示し、ボタン全体で選べるようにする。 */
+.alleyPanel button.eventOption{
+ grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;align-self:stretch;align-items:stretch;
+ gap:6px;padding:10px 10px 14px;line-height:1.4;font-size:clamp(16px,1.6vw,20px);overflow-wrap:anywhere;
+}
+.eventLabel{text-wrap:balance}
+.alleyPanel .eventOption .eventEffect{
+ display:grid;align-content:center;gap:5px;padding:8px 10px;background:#0d1833e8;box-shadow:inset 0 2px #080f23;
+ color:#edf4ff;text-shadow:0 1px #070e21;font-size:clamp(13px,1.15vw,15px);font-weight:500;
+ letter-spacing:0;line-height:1.55;text-wrap:pretty;
+}
+.eventEffect>span{display:grid;grid-template-columns:auto 1fr;gap:8px;text-align:left}
+.eventEffect em{color:#8df0bb;font-weight:700;font-style:normal;white-space:nowrap}
+.eventEffect .failure em{color:#ffada1}
+.cartScene .cartSelect:has(.eventOption){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.cartScene .cartSelect:has(input){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:650px){
+ .alleyPanel:has(.eventOption){gap:7px;padding:10px}
+ .alleyPanel button.eventOption{padding:8px 9px 12px;gap:4px}
+ .alleyPanel .eventOption .eventEffect{padding:6px 8px;gap:3px}
+ .cartScene .cartSelect:has(.eventOption){grid-template-columns:minmax(0,1fr)}
+ .catWall .alleyPanel.methods{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .catWall .methods button:last-child{grid-area:auto;grid-column:1/-1}
+}
 
 .eventList button[data-event="fallenAngel"]{background:linear-gradient(90deg,#0a1635ee 10%,#10203e55),url('../images/marina-office.png') center/cover}
  .eventList button[data-event="lostCat"]{background:linear-gradient(90deg,#080f29ef,#14132e66),url('../images/lost-cat-street.png') center/cover}

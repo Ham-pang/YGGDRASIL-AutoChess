@@ -184,6 +184,8 @@ async function main(){
    const {stock}=run.shop;
    if(buyRelic(stock[0]))throw Error('Duplicate sale');
    buyRelic(stock[1]);buyRelic(stock[2]);
+   document.querySelector('.shopTabs [data-page="party"]').click();
+   document.querySelector('[data-shop-key="expand"]').click();
    document.querySelector('.shopTabs [data-page="give"]').click();
    const click=key=>document.querySelector('[data-shop-key="'+key+'0"]').click();
    click('takeAll');
@@ -194,12 +196,13 @@ async function main(){
    recoverBeforeStage(0,'hpMissing');recoverBeforeStage(0,'ppMissing');treatAtShop(0);
    hireAtShop(true);hireAtShop(false);
    dismissUnit(2);
-   while(run.owned.length<10)gainUnit(byKey.mohawk);
+   for(let i=run.owned.length;i<10;i++)gainUnit(byKey.mohawk);
    showRun();
    document.querySelector('.shopTabs [data-page="hire"]').click();
    document.querySelector('[data-shop-key="randomHire"]').click();
   });
-  await find('.dismissDialog button').filter({hasText:'加入を断る'}).click();
+  assert.equal(await find('.dismissDialog').count(),0);
+  assert.equal(await p.evaluate(()=>run.owned.length),11);
   await p.evaluate(()=>{
    rewardDone();
    const ev=run.event;
@@ -247,9 +250,12 @@ async function main(){
   assert.equal(await find('.historyShopStats tbody tr').count(),3);
   await find('.historyShopStats>summary').click();
   assert((await find('.historyShopStats').innerText()).includes('6.0Rd'));
-  assert.deepEqual(of('buy').map(r=>r.relic),expected.stock);
-  assert.deepEqual(of('buy').map(r=>r.cost),[5,5,6]);
+  assert.deepEqual(of('buy').filter(r=>r.relic).map(r=>r.relic),expected.stock);
+  assert.deepEqual(of('buy').map(r=>r.cost),[5,5,6,5]);
   assert.equal(of('buy')[2].balance,expected.balance-16);
+  const upgrade=await p.evaluate(r=>yggHistoryFormat.forCloud(r),of('buy')[3]);
+  assert.equal(upgrade.key,'starUpgrade');assert.equal(upgrade.amount,11);
+  assert.equal(upgrade.balance,expected.balance-21);
   const startFactor=of('shop')[0].roster[0].factor;
   assert.deepEqual(of('transfer').map(r=>r.delta),[-startFactor,10,-1]);
   assert.deepEqual(of('transfer').map(r=>r.unit.factor),[0,10,9]);
@@ -259,8 +265,10 @@ async function main(){
   assert.deepEqual(of('hire').map(r=>r.random),[true,false,true]);
   assert.equal(of('shop')[0].hirePrice,2);
   assert.deepEqual(of('hire').map(r=>r.cost),[2,2,2]);
-  assert(of('hire')[2].pending);assert.equal(of('hireDecision')[0].accepted,false);
-  assert.equal(of('leave')[0].balance,expected.balance-16+startFactor-9-2-10-6);
+  assert(!of('hire')[2].pending&&of('hire')[2].unit);
+  assert.equal(of('hireDecision').length,0);
+  assert.equal(of('leave')[0].roster.length,11);
+  assert.equal(of('leave')[0].balance,expected.balance-21+startFactor-9-2-10-6);
   assert.deepEqual(of('leave')[0].relics,expected.stock);
   assert.equal(of('dismiss')[0].unit.member,fights[1].members[2].member);
   assert.equal(fights[2].members[2].member,fights[1].members[3].member);
@@ -268,7 +276,7 @@ async function main(){
   assert.equal(of('eventEnd')[0].options.success,true);
   assert.equal(of('routes').at(-1).level,2);
   assert(fights[2].before.roster.some(m=>m.member===of('hire')[0].unit.member));
-  console.log('Loss, retry, survival, damage, store, item prices, hiring, refusal and next stage OK',rows.length,'records');
+  console.log('Loss, retry, survival, damage, store, item prices, hiring past 10 and next stage OK',rows.length,'records');
   const rr=fights.at(-1);
   const other={...rr,id:'a'.repeat(32),runId:'b'.repeat(32),stage:'<b>Other</b>',level:10,ending:'clear'};
   const lost={...structuredClone(rr),schema:'ygg-play-v1',id:'c'.repeat(32),runId:'d'.repeat(32),level:8,result:'loss',ending:'lost'};
@@ -290,7 +298,7 @@ async function main(){
   await find('.historyStage>summary').first().click();
   const detail=await find('.historyStageBody').first().innerText();
   assert(detail.includes('共有から10Rd譲渡')&&detail.includes('勧誘')&&detail.includes('ランダム雇用'));
-  assert(detail.includes('再挑戦')&&detail.includes('−6Rd')&&detail.includes('辞退')&&detail.includes('退店時'));
+  assert(detail.includes('再挑戦')&&detail.includes('−6Rd')&&detail.includes('11人')&&detail.includes('退店時'));
   await p.setViewportSize({width:390,height:812});
   await p.evaluate(()=>document.querySelectorAll('.historyStageBody details').forEach(el=>el.open=true));
   const spills=await find('.historyPage').evaluate(e=>e.scrollWidth-e.clientWidth);

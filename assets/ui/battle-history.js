@@ -296,7 +296,7 @@ const battleHistory=(()=>{
    ...(split?[m.friendlyDamage,m.selfDamage]:[]),m.healing,m.actions??'—']);
   r.members.forEach(m=>show(m,false));
   for(const m of r.reinforcements||[])show(m,true);
-  if(r.reward)box.append(node('p','クリア報酬 ＋'+r.reward.level+'Rd ／ ヘイロー ＋'+r.reward.halo+'Rd ／ 超過分 ＋'+r.reward.overflow+'Rd ／ 汎用 ＋'+r.reward.sharedAwards+'Rd'));
+  if(r.reward)box.append(node('p','クリア報酬 ＋'+r.reward.level+'Rd ／ ヘイロー ＋'+r.reward.halo+'Rd ／ 超過分 ＋'+r.reward.overflow+'Rd ／ ★１ユニット分 ＋'+r.reward.sharedAwards+'Rd'));
   if(r.after)showCamp(box,r.after,names,'精算後の仲間と所持品');
   host.append(box);
  }
@@ -311,7 +311,7 @@ const battleHistory=(()=>{
  function showStage(box,entries,names){
   const name=k=>names.get(k)||k;
   const label=i=>['A','B','C'][i]||'—';
-  const routeTitle=s=>[s.name,mapName(s.terrain),deploymentNames[s.shape]].join(' ／ ');
+  const routeTitle=s=>[encounterName(s.name),mapName(s.terrain),deploymentNames[s.shape]].join(' ／ ');
   const enemies=keys=>Array.from(new Set(keys),k=>name(k)+(keys.indexOf(k)!==keys.lastIndexOf(k)?' ×'+keys.filter(x=>x===k).length:'')).join('、');
   const emit=(text,cls)=>box.append(node('p',text,cls));
   let choices=false;
@@ -342,14 +342,17 @@ const battleHistory=(()=>{
      break;
     case 'battle':
      if(!choices&&r.options?.length)offers(r.options,r.choice);
-     emit(resultName(r.result)+'　'+r.stage+'　'+(r.attempt===1?'初回':'再挑戦'),'historyAccent');
+     emit(resultName(r.result)+'　'+encounterName(r.stage)+'　'+(r.attempt===1?'初回':'再挑戦'),'historyAccent');
      emit('出撃　'+r.members.filter(m=>!m.side).map(m=>memberLabel(m,names)+'（'+statusName(m)+(hasDamageBreakdown(m)?'・対敵 ':'・旧集計 ')+m.damage+'）').join('、'));
      battleDetails(box,r,names);choices=false;break;
     case 'shop':
      emit('ショップ　入店時 '+r.balance+'Rd','historyAccent');
      emit('入店時の価格 '+r.price+'Rd　'+(r.stock.map(relicName).join('、')||'売り切れ'));
      emit('雇用 '+r.hirePrice+'Rd ／ ピックアップ候補　'+(r.pickup.map(name).join('、')||'なし'));break;
-    case 'buy':emit('購入　'+relicName(r.relic)+pay+(r.nextPrice!==r.cost?'　次は '+r.nextPrice+'Rd':''));break;
+    case 'buy':
+     if(r.key==='starUpgrade')emit('出撃枠の拡張　星上限 '+r.amount+pay);
+     else emit('購入　'+relicName(r.relic)+pay+(r.nextPrice!==r.cost?'　次は '+r.nextPrice+'Rd':''));
+     break;
     case 'hire':emit((r.random?'ランダム雇用':'勧誘')+(r.pickup?'（ピックアップ）':'')+'　'+(unit||name(r.key))+(r.pending?'　入替待ち':' が加入')+pay);break;
     case 'hireDecision':case 'invitation':emit((unit||name(r.key))+(r.accepted?' が加入':' の加入を辞退'));break;
     case 'boost':emit(unit+'　'+r.stat+'B　＋'+r.amount+pay);break;
@@ -358,7 +361,11 @@ const battleHistory=(()=>{
     case 'treat':emit(unit+'　治療　HP＋'+r.hp+' ／ PP＋'+r.pp+' ／ 深度−'+r.depth+pay);break;
     case 'leave':showCamp(box,r,names,'退店時の仲間と所持品');break;
     case 'event':emit('イベント　'+event(),'historyAccent');break;
-    case 'check':emit(unit+'　'+r.skill+'　'+(r.certain?'確定':r.total)+(r.difficulty?' ／ 難易度 '+r.difficulty:''));break;
+    case 'check':{
+     // 「猫ちゃん、こっちおいで！」の旧記録は5未満で成功。
+     const limit=r.below?r.difficulty+(r.event==='lostCat'&&r.difficulty===5?'未満':'以下'):'難易度 '+r.difficulty;
+     emit(unit+'　'+r.skill+'　'+(r.certain?'確定':r.total)+(r.difficulty?' ／ '+limit:''));break;
+    }
     case 'eventEnd':{
      const info=r.options||{};
      const outcome=info.refused?'辞退':info.ignored?'見送り':info.success===true?'成功':info.success===false?'失敗':'終了';
@@ -386,7 +393,7 @@ const battleHistory=(()=>{
    for(const lv of new Set(entries.map(r=>r.level))){
     const group=entries.filter(r=>r.level===lv);
     const stage=node('details',undefined,'historyStage');
-    const picks=group.filter(r=>r.kind==='battle').map(r=>r.stage+'・'+resultName(r.result));
+    const picks=group.filter(r=>r.kind==='battle').map(r=>encounterName(r.stage)+'・'+resultName(r.result));
     const purchases=group.filter(r=>r.kind==='buy'||r.kind==='hire').length;
     stage.append(node('summary','Lv'+lv+'　'+(picks.join(' → ')||'準備中')+(purchases?' ／ 購入・雇用 '+purchases+'件':'')));
     stage.ontoggle=()=>{
@@ -409,7 +416,7 @@ const battleHistory=(()=>{
    for(const r of run.entries){
     if(!selected.has(r.afterBattle))continue;
     if(r.kind==='shop'){shop=r;purchases.clear()}
-    if(r.kind==='buy')purchases.set(r.relic,r.cost);
+    if(r.kind==='buy'&&r.relic)purchases.set(r.relic,r.cost);
     if(r.kind!=='leave'||shop?.afterBattle!==r.afterBattle)continue;
     visits++;
     for(const key of shop.stock){
@@ -471,7 +478,7 @@ const battleHistory=(()=>{
   }
   const sorted=map=>[...map.values()].sort((a,b)=>b.w/b.n-a.w/a.n||b.n-a.n);
   const fighters=sorted(groups),hasOld=fighters.some(s=>s.classified<s.count);
-  host.append(node('h3','出撃ユニット'),node('p','同じ汎用が複数いても出撃は1戦。ダメージ・回復量・生存率は出撃した本人ごとの平均です。味方へのダメージには自傷を含みません。','hint'));
+  host.append(node('h3','出撃ユニット'),node('p','同じ★１ユニットが複数いても出撃は1戦。ダメージ・回復量・生存率は出撃した本人ごとの平均です。味方へのダメージには自傷を含みません。','hint'));
   if(hasOld)host.append(node('p','内訳のない戦績は「旧集計」に分け、敵・味方・自傷の平均から除いています。','hint'));
   if(campaign)host.append(node('p','クリア数は条件に合う戦闘に参加し、クリアかゲームオーバーまで記録されたランで集計します。','hint'));
   const stats=table(host,['ユニット','出撃','勝率',...(campaign?['クリア / 完走']:[]),'与ダメージ（敵）','味方へのダメージ','自傷',...(hasOld?['旧集計']:[]),'回復量','生存率']);
@@ -487,7 +494,7 @@ const battleHistory=(()=>{
   host.append(node('h3','直近の戦闘（最大20件）'));
   for(const r of rows.slice(0,20)){
    const detail=node('details'),map=Object.hasOwn(battleMaps,r.terrain)?battleMaps[r.terrain].name:r.terrain;
-   const label=[new Date(r.at).toLocaleDateString('ja-JP'),r.level?'Lv'+r.level+' '+r.stage:map,{win:'勝利',loss:'敗北',draw:'引き分け'}[r.result],r.seconds+'秒'].join('　');
+   const label=[new Date(r.at).toLocaleDateString('ja-JP'),r.level?'Lv'+r.level+' '+encounterName(r.stage):map,{win:'勝利',loss:'敗北',draw:'引き分け'}[r.result],r.seconds+'秒'].join('　');
    detail.append(node('summary',label));
    for(const side of [0,1]){
     detail.append(node('p',(side?'敵軍　':'自軍　')+r.members.filter(m=>m.side===side).map(m=>names.get(m.key)||m.key).join(' ／ ')));

@@ -25,7 +25,7 @@ function winterSheet(u,section,add){
  section('SPE／カルマ');
  add('SPE／聖夜の奇跡','5秒ごとに災いの箱を出現させる。残っている箱は別の場所に転移する。');
  add('災いの箱','距離4以内のユニットは手動命令を優先しつつ箱に向かう。箱を出した陣営が取ると冬将軍を1回強化。敵が取ると敵陣営全員の各判定（ダメージを含む）が'+miracleRounds+'R（'+(miracleRounds*roundSeconds)+'秒）間＋24。再取得で時間を更新。');
- add('カルマ／暴君','10秒ごとにニコラウス派の汎用ユニットを2体召喚。');
+ add('カルマ／暴君','10秒ごとにニコラウス派の★１ユニットを2体召喚。');
 }
 
 const winterArt={};
@@ -442,6 +442,10 @@ function drawWinterBox(c,calamityBox){
  c.strokeText(label,0,-52);c.fillText(label,0,-52);
  c.restore();
 }
+function drawSnowball(c){
+ c.fillStyle='#9edcf8';c.beginPath();c.arc(0,0,9,0,2*Math.PI);c.fill();
+ c.fillStyle='#fafcff';c.beginPath();c.arc(-1,-2,7,0,2*Math.PI);c.fill();
+}
 function drawWinterEffect(c,e){
  if(e.winter==='avalanche'||e.winter==='lantern')return drawSnowEffect(c,e);
  if(e.winter==='shot'){
@@ -455,8 +459,7 @@ function drawWinterEffect(c,e){
   const offset=e.facing*Math.min(28,Math.abs(b.x-a.x)*.47);
   c.translate((a.x+offset)*(1-f)+b.x*f,(a.y-a.scale*47)*(1-f)+(b.y-b.scale*40)*f-118*f*(1-f));
   c.scale(a.scale,a.scale);c.rotate(e.facing*f*5);
-  c.fillStyle='#9edcf8';c.beginPath();c.arc(0,0,9,0,2*Math.PI);c.fill();
-  c.fillStyle='#fafcff';c.beginPath();c.arc(-1,-2,7,0,2*Math.PI);c.fill();
+  drawSnowball(c);
   return;
  }
  const p=project(e.x,e.y);

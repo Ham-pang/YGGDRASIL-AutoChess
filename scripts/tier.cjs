@@ -59,7 +59,8 @@ function createBenchmark() {
     for (const u of roster.filter(u => u.side === 0).sort((a,b)=>distanceRank(a)-distanceRank(b))) {
       const rank = distanceRank(u);
       const y = [2,3.6,.5,5,1.25][placed.length];
-      const p = activeFloor() ? positionOnDeck(0,placed,0,rank) : {x:[3.2,2,1][rank],y};
+      const p = activeFloor() ? positionOnDeck(0,placed,0,rank) :
+        y===undefined ? openPosition(0,placed) : {x:[3.2,2,1][rank],y};
       Object.assign(u,p);
       placed.push(u);
     }
@@ -91,7 +92,7 @@ function createBenchmark() {
       const support = isApostle(u) && run.owned.includes(byKey.kyle) && u.type==='apostle' ? 1 : 0;
       return (slot===anchor ? 10 : 0) + Number(isPC(id)) + support + hp/maxHP + .35*(maxPP ? pp/maxPP : 1);
     };
-    run.party = run.owned.map((_,i)=>i).sort((a,b)=>value(b)-value(a)).slice(0,partyLimit);
+    run.party = fitParty(run.owned.map((_,i)=>i).sort((a,b)=>value(b)-value(a)));
   }
   function bank() {
     run.owned.forEach((id,i)=>{
@@ -104,8 +105,8 @@ function createBenchmark() {
     delete run.shop;
     prepareRunEconomy();
     bank();
-    const hire=()=>run.sharedFactor>=hireRules.price+reserve && run.owned.length<ownedLimit && hireAtShop(true);
-    while (run.owned.length<partyLimit && hire()) {}
+    const hire=()=>run.sharedFactor>=hireRules.price+reserve && hireAtShop(true);
+    while (partyStars()<partyStarLimit() && hire()) {}
     chooseTeam(anchor);
     const stock=run.shop.stock.slice().sort((a,b)=>priority(b)-priority(a));
     for(const k of stock) {
@@ -156,22 +157,25 @@ function createBenchmark() {
   function midgame(base,id,n) {
     run=clone(base);
     run.sharedFactor-=hireRules.price;
-    const anchor=gainUnit(id);
+    let anchor=gainUnit(id);
     if(anchor<0 || run.sharedFactor<0)throw Error('Invalid camp');
+    const member=unitCondition(anchor);
     let last=3;
     for (let level=4; level<=10; level++){
       if(!fight(level,n,anchor))break;
       last=level;
       if(level===10) break;
+      // Lost units compact the roster. Follow the original member, including duplicate generics.
+      anchor=run.owned.findIndex((_,slot)=>unitCondition(slot)===member);
       seed(n+level*78979);
       shop(anchor,0);
     }
     return [last,run.relicPurchases,run.relics,run.stage.name];
   }
-  // Same 4 other PCs, opponent, stage, starting state and RNG seed. Change only the item being tested.
+  // Use the same star limit in both trials. Change only the item being tested.
   function paired(id, scene, n) {
     const {level,stage,peers,stock}=scene;
-    const key=testKey(id), party=[id,...peers.filter(i=>i!==id).slice(0,4)];
+    const key=testKey(id), party=[id,...peers.filter(i=>i!==id)];
     const core=stock.filter(k=>k!==key).slice(0,level===10?5:3);
     const test=withItem=>{
       run=fresh();
@@ -188,7 +192,7 @@ function createBenchmark() {
     seed(n+2011);
     const level=[8,9,10,10][j%4];
     const stage=pick(encounterOptions(level));
-    const peers=sample(pcs,5);
+    const peers=[...sample(pcs,5),...sample(basics,2)];
     const stock=sample(['hit','evade','max','hitDie','evadeDie','speed','revive','hp','pp'],6);
     return {level,stage,peers,stock};
   }

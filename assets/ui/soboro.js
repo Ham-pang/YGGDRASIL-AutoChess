@@ -136,6 +136,10 @@ function drawStolen(c,item,age,a,b){
  const scale=item===3?1:a.scale;
  c.scale(dir*scale,scale);
  c.rotate(age<.2?-.9:Math.atan2(dy-64*(1-2*f),Math.abs(dx))+f*[0,6.283,15,8][item]);
+ drawStolenItem(c,item,f);
+ c.restore();
+}
+function drawStolenItem(c,item,f){
  if(item===3){
   drawGrenadeIcon(c);
  }else if(stolenArt.naturalWidth){
@@ -144,5 +148,4 @@ function drawStolen(c,item,age,a,b){
   const grip=(item===1?14.5:item===0?5:0)*(1-f);
   c.drawImage(stolenArt,item*w,0,w,stolenArt.naturalHeight,grip-size/2,-size/2,size,size);
  }
- c.restore();
 }

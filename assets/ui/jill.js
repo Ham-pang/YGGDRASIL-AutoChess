@@ -269,12 +269,14 @@ function frontYell(supporter,target,check){
  return 1;
 }
 // Events use owned slots. Do not spend PP or draw random numbers for previews.
-function frontEventYell(slot,unit){
+function frontEventYell(slot,unit,eligible,estimate=false){
  if(!hasAffiliation(unit,frontTag))return 0;
  let bonus=0;
  for(const [i,key] of run.owned.entries()){
   const chance=frontYellChance(templates[key]);
-  if(i===slot||!chance||nextDeployment(i).pp<3||rng()>=chance)continue;
+  if(i===slot||!chance||eligible&&!eligible.has(i)||nextDeployment(i).pp<3)continue;
+  if(estimate){bonus+=chance;continue}
+  if(rng()>=chance)continue;
   unitCondition(i).ppMissing+=3;
   bonus++;
  }

@@ -16,7 +16,7 @@ function trainingAllies(){
  roster.sort((a,b)=>a.side-b.side);
  selected=roster[0].id;
  refresh();
- $('result').textContent='青チーム　汎用'+common+'体・固有PC'+unique+'体';
+ $('result').textContent='青チーム　★１ '+common+'体・★２以上 '+unique+'体';
 }
 function syncTrainingPicker(key){
  const group=document.querySelectorAll('input[name="category'+key+'"]');

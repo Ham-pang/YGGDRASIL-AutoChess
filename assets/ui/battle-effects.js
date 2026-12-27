@@ -61,11 +61,108 @@ function strikeFlash(u,t,kind,flame,mental){
  // The point of impact flashes as the victim leaves the ground. The fan follows John's motion.
  else if(kind==='eruption')battleFlash(t,'fire',88,.46,0,flip);
  else if(flame)battleFlash(t,'fire',88,.46,0,flip,kind==='blaze'?.23:.06);
- else if(mental||kind==='mirror'||kind==='revenge')battleFlash(t,'mind',91,.44,40,flip);
+ else if(mental||kind==='revenge')battleFlash(t,'mind',91,.44,40,flip);
  else if(['blaster','lightRush','lightBeam','metalBurst'].includes(kind))battleFlash(t,'charge',89,.36,36,flip,.06);
  else if(['blade','nightstick','baton','strike','train'].includes(kind)||kind==='normal'&&u.range<=1)
   battleFlash(t,'slash',103,.31,39,flip);
  else battleFlash(t,'hit',kind==='forcePunch'?108:74,.29,36,flip,.06);
+}
+
+// 反射は描画のみ。着弾後に判定する投擲は、往路を二度再生しない。
+const arrivedShots=new Set(['halo','blade','stolen','sisterShot','snowball','giftShot','eggThrow','lightBeam','fireShow','fireSwim']);
+function reflectProjectile(kagami,shooter,{incoming:kind,origin}={}){
+ if(kind==='normal'){
+  if(meleeReach(shooter,normalAttackRange(shooter)))return 0;
+  if(shooter.type==='marina')kind='halo';
+  else if(shooter.type==='girl')kind='stone';
+  else if(shooter.type==='hakurato'||shooter.weapon==='flamer')kind='blaze';
+ }else if(!singleProjectiles.has(kind)&&!arrivedShots.has(kind)&&
+  !['blaster','drugGun','blaze','hayatoFan','tiger','metalBurst'].includes(kind))return 0;
+
+ const flight=Math.min(.31,.17+.026*distance(kagami,shooter));
+ const meet=arrivedShots.has(kind)?0:flight,impact=meet+.05+flight;
+ if(meet&&shooter.hp>0)beginAttackPose(shooter,kagami,kind);
+ if(kind==='sisterShot'){
+  // 着弾のミンチは反射先だけに残す。
+  const cast=effects.find(e=>e.diary&&!e.meteor&&e.from===origin);
+  if(cast)cast.ttl=0;
+ }
+ const duration=impact+(kind==='sisterShot'?diaryImpactDuration:.44);
+ effects.push({mirrorShot:kind,meet,impact,duration,ttl:duration,shooter,item:(shooter.stolenUsed||1)-1,
+  from:{x:shooter.x,y:shooter.y},to:{x:kagami.x,y:kagami.y}});
+ return impact;
+}
+
+function drawMirrorShot(c,e){
+ const kind=e.mirrorShot,age=e.duration-e.ttl;
+ // 反撃のノックバックで射手がずれても、復路の弾と着弾光は本人の位置に合わせる。
+ const back=age>=e.meet,source=back?e.shooter:e.from;
+ const a=project(source.x,source.y),b=project(e.to.x,e.to.y);
+ if(age>=e.impact){
+  battleSprites.paint(c,'mind',(age-e.impact)/.44,a.x,a.y-40*a.scale,91*a.scale,a.x<b.x);
+  if(kind==='sisterShot')drawDiaryImpact(c,a.x,a.y,.73*a.scale,age-e.impact);
+  return;
+ }
+ const dir=Math.sign(e.to.x-e.from.x)||1;
+ const sx=a.x+dir*Math.min(24*a.scale,Math.abs(b.x-a.x)*.3);
+ const sy=a.y-(kind==='blaster'?55:['pistol','shot','drugGun','support'].includes(kind)?65:42)*a.scale;
+ const mx=b.x-dir*Math.min(24*b.scale,Math.abs(b.x-a.x)*.24),my=b.y-(kind==='sisterShot'?16:40)*b.scale;
+ const flash=(age-e.meet+.055)/.26;
+ // 罠と同じ菱形を接点で一瞬だけ開く。
+ if(flash>0&&flash<1){
+  const s=b.scale*Math.sin(Math.PI*flash);
+  c.save();c.translate(mx,my);c.rotate(dir*.18);c.scale(s,s);
+  c.fillStyle='#997bfa99';c.strokeStyle='#e8edff';c.lineWidth=2;
+  c.beginPath();c.moveTo(0,-43);c.lineTo(14,0);c.lineTo(0,43);c.lineTo(-14,0);c.closePath();c.fill();c.stroke();
+  c.fillStyle='#fff';c.fillRect(-1,-32,2,64);
+  battleSprites.paint(c,'charge',flash,0,0,82);
+  c.restore();
+ }
+ const f=back?Math.max(0,(age-e.meet-.05)/(e.impact-e.meet-.05)):age/e.meet;
+ const dx=back?a.x-mx:mx-sx,dy=back?a.y-41*a.scale-my:my-sy;
+ const x=(back?mx:sx)+dx*f,y=(back?my:sy)+dy*f;
+ const angle=Math.atan2(dy,dx),scale=back?b.scale+(a.scale-b.scale)*f:a.scale+(b.scale-a.scale)*f;
+ if(!back&&['pistol','shot','drugGun','support','blaster','smg','robotShot','kirin','hayatoFan','tiger'].includes(kind))
+  battleSprites.paint(c,kind==='blaster'?'charge':'shot',f,sx,sy,52*a.scale,false,angle);
+ c.translate(x,y);c.scale(scale,scale);
+ c.imageSmoothingEnabled=false;
+ if(back){
+  c.save();c.rotate(angle);
+  const length=Math.min(84,Math.hypot(dx,dy)*f/scale);
+  for(let i=0;i<4;i++){
+   c.fillStyle=['#9570ff55','#b990ff99','#d8cdff','#fff'][i];
+   const w=Math.round(length*(1-i*.23));
+   c.fillRect(-w,i-4,w,8-i*2);
+  }
+  c.restore();
+ }
+ // 投擲物は元の絵のまま向きを返す。双剣は本体側のモーションで既に手元へ戻る。
+ if(kind==='eggThrow')return;
+ if(kind==='sisterShot')return drawFlyingSister(c,0,0,.73,-dir,f<.45?17:16,-dir*(f-.4)*.86);
+ if(kind==='halo')return drawHalo(c,0,0,1,.3*Math.cos(12*f));
+ if(kind==='icicle')return battleSprites.paint(c,'ice',.44,0,0,41,false,angle+Math.PI/2);
+ if(kind==='blaze')return battleSprites.paint(c,'fire',.24+f*.35,0,10,47);
+ if(kind==='thunderShock')return battleSprites.paint(c,'charge',.35,0,0,52,false,angle);
+ if(kind==='giftShot'){c.rotate(-dir*f*5);c.translate(0,12);return drawGift(c,false,24)}
+ if(kind==='snowball')return drawSnowball(c);
+ if(kind==='stone')return drawStone(c,f);
+ if(kind==='stolen'){c.scale(-dir,1);c.rotate(f*8);return drawStolenItem(c,e.item,1)}
+ if(kind==='blade'){
+  c.rotate(-dir*f*14);
+  if(sawDisc.naturalWidth)c.drawImage(sawDisc,-12,-12,24,24);
+  return;
+ }
+ c.rotate(angle);
+ drawTracer(c,['blaster','drugGun','fireShow','fireSwim'].includes(kind));
+}
+
+function drawStone(c,f){
+ c.rotate(f*8);c.fillStyle='#302936';c.fillRect(-6,-5,12,10);
+ c.fillStyle='#b1a99d';c.fillRect(-4,-4,8,6);c.fillStyle='#eee4ce';c.fillRect(-3,-3,5,2);
+}
+function drawTracer(c,blue){
+ c.fillStyle=blue?'#2cbfff':'#f87a27';c.fillRect(-24,-2,25,4);
+ c.fillStyle=blue?'#d2ffff':'#ffe99c';c.fillRect(-16,-1,19,2);
 }
 
 // Project multiple emanations onto the battlefield, far edge first.
@@ -83,6 +180,7 @@ function drawAreaSprites(c,e){
 
 function drawCombatEffect(c,e){
  const paint=battleSprites.paint;
+ if(e.mirrorShot)return drawMirrorShot(c,e);
  if(e.light){drawLight(c,e);return}
  if(e.volcano){
   const t=1-e.ttl;
@@ -154,8 +252,7 @@ function drawShot(c,e){
    const f=t*1.6-i*.28;
    if(f>1||f<0)continue;
    c.save();c.translate(sx+dx*f,sy+dy*f+i*3);c.rotate(angle);
-   c.fillStyle=e.blaster?'#2cbfff':'#f87a27';c.fillRect(-24,-2,25,4);
-   c.fillStyle=e.blaster?'#d2ffff':'#ffe99c';c.fillRect(-16,-1,19,2);
+   drawTracer(c,e.blaster);
    c.restore();
   }
  }else if(!e.contact){
