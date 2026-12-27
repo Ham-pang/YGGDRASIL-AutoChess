@@ -204,7 +204,8 @@ function paintNameplates(ctx, units) {
     const edge = active ? '#ffda79' : color;
     const flagWidth=unit.order?25:0;
     const w = Math.min(168, Math.max(80, Math.ceil(ctx.measureText(name).width) + 14 + flagWidth));
-    const h = 40, top = p.y - offset;
+    const hpOnly=pp===null;
+    const h=hpOnly?30:40, top=p.y-offset;
     let x = p.x, y = top - h/2 - 7;
     const side = p.x < 600 ? -1 : 1;
     const outward=w/2+50;
@@ -238,15 +239,18 @@ function paintNameplates(ctx, units) {
     if(flagWidth)drawOrderFlag(ctx,left+7,y+1,1.04);
     ctx.fillText(name,x+flagWidth/2,y-6,w-10-flagWidth);
     const width=w-8, health=Math.round(width*hp), power=Math.round(width*pp);
-    ctx.fillStyle='#293751';ctx.fillRect(left+4,y+4,width,6);ctx.fillRect(left+4,y+12,width,3);
+    ctx.fillStyle='#293751';ctx.fillRect(left+4,y+4,width,6);
     ctx.fillStyle='#38c890';ctx.fillRect(left+4,y+4,health,6);
     ctx.fillStyle='#9efabe';ctx.fillRect(left+4,y+4,health,2);
-    ctx.fillStyle='#69baff';ctx.fillRect(left+4,y+12,power,3);
-    // 0–150%, with the critical threshold marked at 100%.
-    ctx.fillStyle='#293751';ctx.fillRect(left+4,y+17,width,4);
-    ctx.fillStyle=rage>=100?'#ff455e':'#ffab47';
-    ctx.fillRect(left+4,y+17,Math.round(width*Math.min(150,Math.max(0,rage))/150),4);
-    ctx.fillStyle='#ffedcf';ctx.fillRect(left+4+Math.round(width*2/3),y+17,1,4);
+    if(!hpOnly){
+      ctx.fillStyle='#293751';ctx.fillRect(left+4,y+12,width,3);
+      ctx.fillStyle='#69baff';ctx.fillRect(left+4,y+12,power,3);
+      // 0–150%, with the critical threshold marked at 100%.
+      ctx.fillStyle='#293751';ctx.fillRect(left+4,y+17,width,4);
+      ctx.fillStyle=rage>=100?'#ff455e':'#ffab47';
+      ctx.fillRect(left+4,y+17,Math.round(width*Math.min(150,Math.max(0,rage))/150),4);
+      ctx.fillStyle='#ffedcf';ctx.fillRect(left+4+Math.round(width*2/3),y+17,1,4);
+    }
     ctx.fillStyle='#07132799';
     for(let j=1;j<5;j++)ctx.fillRect(left+4+Math.round(width*j/5),y+4,1,6);
     if(active){

@@ -22,6 +22,7 @@ function meikaSupport(u){
  const allies=units.filter(v=>v.side===u.side&&v.hp>0);
  let low=.5,key;
  for(const v of allies)for(const k of ['hp','pp']){
+  if(v[k]>=v.s[k])continue;
   const ratio=v[k]/v.s[k];
   if(ratio<=low){low=ratio;key=k}
  }
@@ -31,7 +32,9 @@ function meikaSupport(u){
  const amount=die()+die();
  for(const v of allies){
   for(const k of acting?['hp','pp']:[key]){
-   const gain=Math.min(amount,Math.max(0,v.s[k]-v[k]));
+   // PPが無限のボスも満タン扱いにし、Infinity同士の減算を避ける。
+   if(v[k]>=v.s[k])continue;
+   const gain=Math.min(amount,v.s[k]-v[k]);
    v[k]+=gain;
    if(k==='hp')u.healed+=gain;
   }

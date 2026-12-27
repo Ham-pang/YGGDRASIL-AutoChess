@@ -43,10 +43,16 @@ function wanderTaro(u,dt){
  u.intent='でたらめな踊り';u.walkUntil=time+.08;
 }
 
-function taroAttack(u){
+// 最遠の1体を狙う技と、個人を狙わない範囲技を、攻撃前の標的照会でも区別する。
+function taroAttackPlan(u){
  const live=units.filter(onBattlefield);
  const area=live.length>=5&&u.pp>=5;
  const cost=area?5:2;
+ const target=area||u.pp<cost?null:live.filter(v=>v!==u).sort((a,b)=>distance(u,b)-distance(u,a))[0];
+ return {live,area,cost,target};
+}
+function taroAttack(u){
+ const {live,area,cost,target}=taroAttackPlan(u);
  if(u.pp<cost){passForPP(u);return}
  spendPP(u,cost);
  if(u.hp<=0||has(u,'能力異常')&&odd())return;
@@ -60,10 +66,7 @@ function taroAttack(u){
     if(u.hp>0&&onBattlefield(v)&&distance(v,p)<=mythRadius)attack(u,v,true,'myth');
    }
   }
- }else{
-  const target=live.filter(v=>v!==u).sort((a,b)=>distance(u,b)-distance(u,a))[0];
-  if(target)attack(u,target,true,'artBlast');
- }
+ }else if(target)attack(u,target,true,'artBlast');
  u.swingUntil=time+.6;
 }
 

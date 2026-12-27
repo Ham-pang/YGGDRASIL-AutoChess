@@ -1,5 +1,7 @@
 const minaArt=new Image();
 minaArt.src='assets/images/sprites/mina.png';
+const minaImmatureArt=new Image();
+minaImmatureArt.src='assets/images/sprites/minaImmature.webp';
 const minaMoves={
  nervous:{name:'神経質（ナーバス）',cost:9,area:true},
  nerveArea:{name:'神経圧迫/全区域破壊',cost:5,area:true},
@@ -62,6 +64,9 @@ function minaCast(u,t,enemies){
  if(kind==='nervous'){
   for(const mod of ['nerveEvade','nerveRes'])for(let n=0;n<2;n++)pick(rolls).push(mod);
  }
+ // 反動後の無効化抽選で、今回の攻撃モーションまで切り替わらないようにする。
+ const immature=!u.immatureOff;
+ u.weaponPose=immature?'immature':kind;
  beginAttackPose(u,t,kind);u.intent=move.name;
  if(move.area)effects.push({nervePulse:true,x:t.x,y:t.y,ttl:.55});
  if(focus)popup(u,'精神統一＋'+bonus,'#f3aaff');
@@ -69,9 +74,9 @@ function minaCast(u,t,enemies){
   if(u.hp<=0)return;
   if(v.hp>0)attack(u,v,true,kind,bonus,false,rolls[i]);
  }
- if(!u.immatureOff&&u.hp>0){
+ if(immature&&u.hp>0){
   const recoil=Math.ceil(die()/2);
-  hurt(u,recoil,{selfDamage:true});
+  takeRecoil(u,recoil);
   if(rng()<.3)u.immatureOff=true;
   log(team(u)+' 未熟：反動'+recoil+(u.immatureOff?' ／ 未熟を無効化':''));
  }
@@ -87,7 +92,22 @@ function drawNervePulse(c,p,age){
  }
  c.restore();
 }
+// 通常シートの12コマに続けて、未熟の溜めと解放を長めに見せる。
+const minaImmatureStart=12;
+function minaImmatureFrame(phase){
+ if(phase>=1)return gridIdle;
+ if(!minaImmatureArt.naturalWidth)return soboroFrame('attack',Math.max(0,phase)*attackPoseSeconds);
+ return minaImmatureStart+(phase<.12?0:phase<.26?1:phase<.50?2:phase<.71?3:phase<.87?4:5);
+}
 function drawMina(c,i){
+ if(i>=minaImmatureStart){
+  const frame=i-minaImmatureStart,row=F(frame/3),col=frame%3;
+  // 靴底を原点に揃え、原画の上下段で異なる縮尺を補正する。
+  const scale=row ? .179 : .19,pivot=[289,754,1226,305,757,1240][frame];
+  c.drawImage(minaImmatureArt,col*512,row*512,512,512,
+   (col*512-pivot)*scale,-(row?492:470)*scale,512*scale,512*scale);
+  return;
+ }
  if(!minaArt.naturalWidth)return;
  const row=F(i/4),col=i%4,edges=[0,350,710,1054,1448];
  const top=[0,340,710][row],bottom=[340,710,1086][row];

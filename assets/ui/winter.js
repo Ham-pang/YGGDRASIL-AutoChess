@@ -8,89 +8,108 @@ const snowGolemTemplate={
  name:'スノーゴーレム',type:'snowGolem',category:'generic',p:[0,0,0,0,0,0,0],
  atk:[3,8],power:[3,8],range:4,srange:4,skill:'none',rage:0,spec:12,accuracy:24
 };
-function winterUnit(u){return u.type==='nikolaus'||u.type==='snowGolem'}
+function winterUnit(u){return u.type==='nikolaus'||snowBody(u)}
 function winterSheet(u,section,add){
+ if(u.type==='snowGiant')return snowGiantSheet(section,add);
  if(u.type==='snowGolem'){
   add('雪投げ','消費なし ／ 射程4。雪玉を投げる。命中＋1D6、威力3D6＋8。');
   section('パッシブ能力');
   add('雪の身体','低温による状態異常を無効化し、低温ダメージを半減。高温ダメージは1.2倍。');
   return;
  }
- add('冬将軍','袋から雪を吐き出し、スノーゴーレムを1体召喚。');
+ add('冬将軍','スノーゴーレムを1体召喚。自陣営が災いの箱を取った個数分、次の召喚から1回ずつスノージャイアントに変わる。');
  add('悪夢の贈り物','射程6 ／ 象撃ち銃でプレゼントを発射。武器攻撃6D6＋0。この攻撃への回避−16。');
- add(sleighLabel,'機械仕掛けのソリで戦場を横断する。走行中、自身を中心に半径'+sleighMistRadius+'以内の敵に'+sleighMistHitText+'を5秒間付与。1回の走行につき各敵1回。再付与で時間を更新。');
+ add(sleighLabel,'機械仕掛けのソリで戦場を横断する。走行中、自身を中心に半径'+sleighMistRadius+'以内の敵に命中−'+sleighMistBase+'を5秒間付与。ニコラウスのHPが半分以下の間は、付与済みの霧も含めて命中−'+sleighMistBoosted+'。1回の走行につき各敵1回。再付与で時間を更新。');
  section('パッシブ能力');
  add('状態異常無効','瞬間免疫・異常耐性。状態異常を受けない。');
  section('SPE／カルマ');
  add('SPE／聖夜の奇跡','5秒ごとに災いの箱を出現させる。残っている箱は別の場所に転移する。');
- add('災いの箱','距離4以内なら手動命令を優先しつつ箱に向かう。プレイヤー側が拾うと味方全員の行動値と各判定（ダメージを含む）が10秒間＋24。再取得で時間を更新。敵側は取得のみ。ニコラウスは強化の対象外。');
+ add('災いの箱','距離4以内のユニットは手動命令を優先しつつ箱に向かう。箱を出した陣営が取ると冬将軍を1回強化。敵が取ると敵陣営全員の各判定（ダメージを含む）が'+miracleRounds+'R（'+(miracleRounds*roundSeconds)+'秒）間＋24。再取得で時間を更新。');
  add('カルマ／暴君','10秒ごとにニコラウス派の汎用ユニットを2体召喚。');
 }
 
 const winterArt={};
-for(const key of ['nikolaus','snowGolem','calamityBox','nikolaus-sleigh','nikolaus-actions']){
+for(const key of ['nikolaus','snowGolem','snowGiant','snowGiantBroken','snowGiantEffects','calamityBox','nikolaus-sleigh','nikolaus-actions']){
  const image=new Image();
- image.src='assets/images/'+(key==='calamityBox'?'objects':'sprites')+'/'+key+'.webp'+(key==='nikolaus-actions'?'?v=weight5':key.startsWith('nikolaus')?'?v=shoulder4':'');
+ image.src='assets/images/'+(key==='calamityBox'?'objects':'sprites')+'/'+key+'.webp'+(key==='snowGiant'?'?v=forms2':key==='nikolaus-actions'?'?v=weight5':key.startsWith('nikolaus')?'?v=shoulder4':'');
  winterArt[key]=image;
 }
 
-let calamityBox=null,miracleUntil=0,nextBoxAt=5;
+// A box belongs to the faction that created it, including in mirrored training battles.
+const miracleRounds=1;
+const calamityBoxes=new Map(),miracleExpiries=new Map(),giantCharges=new Map();
+let nextBoxAt;
 function resetWinter(){
- calamityBox=null;
- miracleUntil=0;
- nextBoxAt=5;
+ calamityBoxes.clear();
+ miracleExpiries.clear();
+ giantCharges.clear();
+ nextBoxAt=roundSeconds;
 }
 function miracleBonus(u){
- return u?.side===0&&u.type!=='nikolaus'&&time+1e-8<miracleUntil&&(state==='running'||state==='paused')?24:0;
+ return u&&time+1e-8<miracleExpiries.get(u.side)&&(state==='running'||state==='paused')?24:0;
 }
-function moveBox(){
- // Pick on the walkable floor and away from walls and spawn collisions.
- const previous=calamityBox;
+function miracleStatus(){
+ let text='';
+ for(const [side,end] of miracleExpiries)if(miracleBonus({side}))
+  text+='　'+(side?'赤':'青')+' 判定＋24（'+Math.ceil(end-time)+'秒）';
+ return text;
+}
+function moveBox(side){
+ const previous=calamityBoxes.get(side);
+ const free=p=>[...calamityBoxes.values()].every(b=>distance(p,b)>=1);
+ let pos;
  for(let i=0;i<48;i++){
-  const pos={x:rng()*11,y:rng()*5};
-  clampPosition(pos);
-  if(previous&&distance(pos,previous)<1)continue;
-  if(!iaExitFree(null,pos))continue;
-  calamityBox=pos;
-  break;
+  const p={x:rng()*11,y:rng()*5};
+  clampPosition(p);
+  if(free(p)&&iaExitFree(null,p)){pos=p;break}
  }
- if(calamityBox===previous){
+ if(!pos){
   const candidates=[];
   for(let x=0;x<=11;x++)for(let y=0;y<=5;y++){
    const p={x,y};clampPosition(p);
-   if((!previous||distance(p,previous)>=1)&&!iceWalls.some(w=>Math.abs(w.x-p.x)<.4&&p.y>=w.lo-.4&&p.y<=w.hi+.4))candidates.push(p);
+   if(free(p)&&!iceWalls.some(w=>Math.abs(w.x-p.x)<.4&&p.y>=w.lo-.4&&p.y<=w.hi+.4))candidates.push(p);
   }
-  calamityBox=pick(candidates);
+  if(!candidates.length)return;
+  pos=pick(candidates);
  }
- const label=previous?'転移':'出現';
- log('聖夜の奇跡：災いの箱が'+label);
- effects.push({...calamityBox,winter:'spark',ttl:.6});
+ calamityBoxes.set(side,{...pos,boxSide:side});
+ log('聖夜の奇跡：災いの箱が'+(previous?'転移':'出現'));
+ effects.push({...pos,winter:'spark',ttl:.6});
 }
 function collectBox(){
- if(!calamityBox)return;
- const taker=nearest(calamityBox,units.filter(v=>v.hp>0&&!v.ambush&&!v.venomPending&&distance(v,calamityBox)<=.48&&clearFooting(v,calamityBox)&&!blockedWall(v,calamityBox)));
- if(!taker)return;
- const boost=taker.side===0;
- if(boost)miracleUntil=time+10;
- effects.push({...calamityBox,winter:'open',ttl:.72});
- calamityBox=null;
- const label=boost?'災いの箱　全員＋24':'災いの箱を奪取';
- popup(taker,label,boost?'#ffe090':'#ff91a2',124);
- log(team(taker)+' '+label+(boost?'（10秒間）':''));
+ for(const [side,box] of calamityBoxes){
+  const taker=nearest(box,units.filter(v=>v.hp>0&&!v.ambush&&!v.venomPending&&distance(v,box)<=.48&&clearFooting(v,box)&&!blockedWall(v,box)));
+  if(!taker)continue;
+  const boost=taker.side!==side;
+  if(boost)miracleExpiries.set(taker.side,time+miracleRounds*roundSeconds);
+  else giantCharges.set(side,(giantCharges.get(side)||0)+1);
+  effects.push({...box,winter:'open',ttl:.72});
+  calamityBoxes.delete(side);
+  const label=boost?'災いの箱　判定＋24':'冬将軍強化 ×'+giantCharges.get(side);
+  popup(taker,label,boost?'#ffe090':'#9deaff',124);
+  log(team(taker)+' 災いの箱を取得　'+(boost?'陣営全員の判定＋24（'+miracleRounds+'R）':'スノージャイアント召喚 残り'+giantCharges.get(side)+'回'));
+ }
 }
-function wantsBox(u){return calamityBox&&!u.order&&distance(u,calamityBox)<=4}
+function wantedBox(u){
+ if(u.order||!calamityBoxes.size)return;
+ return nearest(u,[...calamityBoxes.values()].filter(b=>distance(u,b)<=4));
+}
+function wantsBox(u){return !!wantedBox(u)}
 function pursueBox(u,dt){
- if(!wantsBox(u))return false;
- steer(u,calamityBox,0,[],dt);
+ const box=wantedBox(u);
+ if(!box)return false;
+ steer(u,box,0,[],dt);
  u.intent='災いの箱へ';
  return true;
 }
 function winterTick(){
  if(time+1e-8>=nextBoxAt){
-  nextBoxAt+=5;
-  if(units.some(v=>v.type==='nikolaus'&&v.hp>0))moveBox();
+  nextBoxAt+=roundSeconds;
+  const sides=new Set(units.filter(v=>v.type==='nikolaus'&&v.hp>0).map(v=>v.side));
+  for(const side of sides)moveBox(side);
  }
  collectBox();
+ tickSnowWorld();
  for(const boss of units){
   if(boss.type!=='nikolaus'||boss.hp<=0)continue;
   boss.tyrantAt??=10;
@@ -111,7 +130,8 @@ function winterPosition(u,j){
  return openPosition(u.side,units.filter(v=>v.hp>0));
 }
 function summonWinter(u,tyrant){
- const pool=tyrant?basics.filter(id=>hasAffiliation(templates[id],'ニコラウス派')):[byKey.snowGolem];
+ const charges=giantCharges.get(u.side)||0,giant=!tyrant&&charges>0;
+ const pool=tyrant?basics.filter(id=>hasAffiliation(templates[id],'ニコラウス派')):[giant?byKey.snowGiant:byKey.snowGolem];
  const label=tyrant?'暴君':'冬将軍',count=tyrant?2:1,names=[];
  for(let j=0;j<count;j++){
   const template=templates[pick(pool)];
@@ -119,6 +139,7 @@ function summonWinter(u,tyrant){
   const looks=memberVariants[ally.type];
   if(looks)ally.memberLook=chooseLook(units.filter(v=>v.side===u.side&&v.hp>0).map(v=>v.memberLook),looks);
   ally.emergeAt=time;
+  if(giant){giantCharges.set(u.side,charges-1);ally.nextBlizzard=time+dotInterval}
   names.push(ally.name);
   units.push(ally);
   effects.push({x:ally.x,y:ally.y,winter:'snow',ttl:.65});
@@ -126,9 +147,14 @@ function summonWinter(u,tyrant){
  log(team(u)+' '+label+'：'+names.join('・')+'を召喚');
  if(tyrant)popup(u,'暴君','#ffd680',128);
 }
-const sleighMistLife=1.15,sleighMistRadius=4,sleighMistPenalty=12;
-const sleighMistHitText='命中−'+sleighMistPenalty;
+const sleighMistLife=1.15,sleighMistRadius=4,sleighMistBase=12,sleighMistBoosted=24;
 const sleighLabel='衰弱の霧';
+function sleighMistPenalty(target){
+ if(!(time+1e-8<target.winterFogUntil))return 0;
+ // Only the caster's current HP changes the strength. Keep the original expiry.
+ const source=units.find(u=>u.id===target.winterFogSource);
+ return source&&source.hp*2<=source.s.hp?sleighMistBoosted:sleighMistBase;
+}
 
 function startSleigh(u,t){
  // Commit to the lane now, so moving out of its path can avoid the mist.
@@ -158,10 +184,12 @@ function mistOnPath(u,cast,from){
   if(Math.hypot(v.x-from.x-k*dx,v.y-from.y-k*dy)>sleighMistRadius)continue;
   cast.seen.add(v.id);
   if(guardStatus(v,sleighLabel))continue;
+  v.winterFogSource=u.id;
   v.winterFogUntil=time+5;
+  const hitText='命中−'+sleighMistPenalty(v);
   effects.push({winter:'mistHit',x:v.x,y:v.y,ttl:.62});
-  popup(v,sleighMistHitText,'#d3b1ff',104);
-  log(team(u)+' '+sleighLabel+' → '+team(v)+'（'+sleighMistHitText+'、5秒）');
+  popup(v,hitText,'#d3b1ff',104);
+  log(team(u)+' '+sleighLabel+' → '+team(v)+'（'+hitText+'、5秒）');
  }
 }
 function advanceSleigh(u,cast,dt){
@@ -198,7 +226,7 @@ function advanceSleigh(u,cast,dt){
 
 function snowDamage(n,hot,kind){
  if(hot)return F(n*1.2);
- return ['eggIce','blizzard','icicle','snowball'].includes(kind)?F(n/2):n;
+ return ['eggIce','blizzard','icicle','snowball','avalanche','snowWorld'].includes(kind)?F(n/2):n;
 }
 function nikolausTurn(u,t,enemies,dt){
  if(!actionReady(u))return steer(u,t,u.range,enemies,dt);
@@ -225,6 +253,7 @@ function winterTurn(u,t,kind){
 }
 // Track the same line of fire during flight and at impact, keeping the intended target.
 function advanceWinterCast(u,dt){
+ if(u.winterCast.kind==='snowFist')return advanceSnowFist(u);
  if(u.winterCast.kind==='sleigh')return advanceSleigh(u,u.winterCast,dt);
  const cast=u.winterCast,age=time-cast.at;
  const {kind,from,target}=cast;
@@ -378,6 +407,7 @@ function winterFrame(pose,t,variant){
  return 0;
 }
 function drawWinterUnit(c,u,index){
+ if(u.type==='snowGiant')return drawSnowGiant(c,u,index);
  const ride=u.winterCast;
  if(ride?.kind==='sleigh'&&u.hp>0){
   const age=motionTime()-ride.at,brake=ride.brakeAt==null?-1:motionTime()-ride.brakeAt;
@@ -395,7 +425,9 @@ function drawGift(c,open,size){
  if(art.naturalWidth)c.drawImage(art,open?192:0,0,192,192,-size/2,-size,size,size);
 }
 function drawCalamityBox(c){
- if(!calamityBox)return;
+ for(const box of calamityBoxes.values())drawWinterBox(c,box);
+}
+function drawWinterBox(c,calamityBox){
  const p=project(calamityBox.x,calamityBox.y);
  c.save();c.translate(p.x,p.y);c.scale(p.scale,p.scale);
  c.fillStyle='#160b26a6';c.beginPath();c.ellipse(0,0,21,6,0,0,2*Math.PI);c.fill();
@@ -404,11 +436,14 @@ function drawCalamityBox(c){
  drawGift(c,false,49);
  c.shadowBlur=0;
  c.font='bold 15px DotGothic16,sans-serif';c.textAlign='center';
- c.lineWidth=4;c.strokeStyle='#341227';c.fillStyle='#ffe7a0';
- c.strokeText('災いの箱',0,-52);c.fillText('災いの箱',0,-52);
+ c.lineWidth=4;c.strokeStyle='#341227';
+ const label='災いの箱';
+ c.fillStyle=calamityBox.boxSide?'#ffb2ae':'#abe7ff';
+ c.strokeText(label,0,-52);c.fillText(label,0,-52);
  c.restore();
 }
 function drawWinterEffect(c,e){
+ if(e.winter==='avalanche'||e.winter==='lantern')return drawSnowEffect(c,e);
  if(e.winter==='shot'){
   const a=project(e.from.x,e.from.y),b=project(e.to.x,e.to.y);
   if(e.kind==='giftShot'){

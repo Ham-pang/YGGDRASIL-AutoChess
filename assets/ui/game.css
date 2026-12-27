@@ -526,7 +526,7 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .missionStrip:has(#runBrief:not([hidden])){justify-content:space-between;margin-bottom:11px}
 #runBrief{font-weight:800;letter-spacing:.05em;color:var(--gold)}
 #battleRelics{flex:1 1 145px;justify-content:safe center}
-#battleMain:not(.rogueBattle) #battleRelics{display:none}
+#battleMain:not(.rogueBattle) #battleRelics:not([hidden]){margin-bottom:10px;justify-content:flex-start}
 #runStatus{margin:0;font-size:13px}
 #runStatus[open]{width:100%}
 #runInventory .inventory{margin-top:12px}
@@ -584,8 +584,8 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .teamBox{--team:var(--blue)}
 .teamBox:has(.red){--team:var(--red)}
 .teamSize{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:12px}
-.teamSize label,#trainingEnemies label{font-size:13px;color:var(--muted);font-weight:600}
-.teamSize select,#trainingEnemies select{margin-left:5px;min-width:64px;font-size:14px}
+.teamSize label,.trainingDraw label{font-size:13px;color:var(--muted);font-weight:600}
+.teamSize select,.trainingDraw select{margin-left:5px;min-width:64px;font-size:14px}
 .unitCategories{min-width:0;display:flex;gap:3px;align-items:stretch;border:0;padding:0;margin:0 0 12px}
 .unitCategories label{position:relative;display:grid;flex:1 1 auto}
 .unitCategories input{opacity:0;position:absolute;width:1px;height:1px}
@@ -595,8 +595,40 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 .unitCategories input:checked+span{color:var(--team);background:color-mix(in srgb,var(--team) 14%,#0d1a37);border-color:var(--team);box-shadow:inset 0 -3px #0d163580}
 .unitCategories input:focus-visible+span{outline:2px solid var(--gold)}
 .teamBox .row button{padding-inline:10px}
-#trainingEnemies{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
-#trainingEnemies button{font-size:13px}
+.trainingDraw{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.trainingDraw button{font-size:13px}
+.trainingDraw label{white-space:nowrap}
+.trainingDraw button{margin-left:auto}
+#trainingRelics button{margin-left:0}
+#trainingRelics label{margin-right:auto}
+#editTrainingRelics{gap:0}
+#editTrainingRelics .icon{margin-right:6px}
+dialog#trainingRelicPanel{width:min(880px,95vw);max-height:90dvh}
+#trainingRelicPanel[open]{display:flex;flex-direction:column}
+#trainingRelicPanel h3,.relicActions{display:flex;align-items:center;gap:10px}
+#trainingRelicList{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;overflow-y:auto;
+ padding:3px 6px 3px 2px;scrollbar-color:#6596be #061837;overscroll-behavior:contain
+}
+#trainingRelicList label{
+ display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:10px;cursor:pointer;
+ border:2px solid #334d79;background:#0a1530;padding:9px;box-shadow:var(--well)
+}
+#trainingRelicList label:hover{border-color:#8fcfff}
+#trainingRelicList label:focus-within{outline:2px solid var(--gold)}
+#trainingRelicList label:has(:checked){border-color:var(--blue);background:#113456}
+#trainingRelicList label:has(:disabled){opacity:.55;cursor:default}
+#trainingRelicList .icon{width:36px;height:36px}
+#trainingRelicList b{font-size:15px;color:var(--gold)}
+#trainingRelicList small{display:block;margin-top:3px;color:#dae6ff;line-height:1.4;font-size:13px}
+.relicActions{padding-top:12px;border-top:1px solid var(--line);margin-top:9px}
+.relicActions strong{color:var(--gold);margin-right:auto;font-variant-numeric:tabular-nums}
+.relicActions .primary{min-width:98px}
+@media(max-width:680px){
+ #trainingRelicList{grid-template-columns:1fr}
+ .relicActions .primary{min-width:76px}
+ .trainingDraw button{padding-inline:9px}
+}
 .roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:7px;margin-top:13px}
 .chip{justify-content:flex-start;font-size:13px;letter-spacing:0;text-align:left;font-weight:600;padding:6px 9px 8px;line-height:1.35}
 .chip img{width:36px;height:36px;object-fit:contain}
@@ -973,7 +1005,7 @@ body:has(dialog[open]){overflow:hidden}
  .stat small .icon{width:14px;height:14px}
  .teamBox .row select{flex:1 1 100px;width:0}
  .teamBox .row button{padding-inline:9px;font-size:13px}
- #trainingEnemies label{white-space:nowrap}
+ .trainingDraw{gap:6px}
  .unitCategories span{font-size:12px}
  .tags span{font-size:12px}
  #unitTitle{font-size:16px}

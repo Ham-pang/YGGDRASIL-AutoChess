@@ -45,6 +45,6 @@ function drawHamPose(c,atlas,u,pose,index){
   frame=(bare?16:0)+local;
  }
  const swing=frame>=32&&frame<40;
- const scale=swing ? .30 : pose==='charge'&&index!==gridIdle ? .25 : .265;
+ const scale=pose==='charge'&&index!==gridIdle ? .25 : .265;
  c.drawImage(atlas,frame%8*448,Math.floor(frame/8)*448,448,448,-(swing?176:192)*scale,-421*scale,448*scale,448*scale);
 }

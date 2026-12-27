@@ -37,18 +37,26 @@ function hasCovering(u){return u.type==='hamcel'||u.type==='hakurato'||u.type===
 // deciding whom to protect. A redirected shot is not an intention for the next step.
 const guardPlans=new Map();
 function guarding(u){
- return tacticOf(u)==='guard'&&!u.controlled&&(!u.order||u.order.kind==='select');
+ return tacticOf(u)==='guard'&&!u.controlled&&!soboroFleeing(u)&&(!u.order||u.order.kind==='select');
 }
+// みかたをまもれとスニーク・アタックで同じ標的を参照する。作戦の実行や再抽選は行わない。
 function threatTarget(enemy,candidates){
- if(enemy.controlled||enemy.stun>0||isHeld(enemy)||enemy.venomCasting||enemy.order?.kind==='move')return null;
+ if(enemy.controlled||enemy.stun>0||enemy.eruptionFlight||isHeld(enemy)||enemy.venomCasting)return null;
+ const replyTo=pendingCounter(enemy);
+ if(replyTo)return replyTo;
+ const fleeing=soboroFleeing(enemy);
+ if(!fleeing&&enemy.order?.kind==='move')return null;
+ if(enemy.type==='taroman')return taroAttackPlan(enemy).target;
  if(enemy.winterCast)return enemy.winterCast.kind==='general'?null:enemy.winterCast.target;
  if(enemy.haloCast)return enemy.haloCast.target;
+ if(enemy.stolenShot)return enemy.stolenShot.target;
  if(enemy.duoCast&&(enemy.duoCast.done||!duoMoves[enemy.duoCast.key].range))return null;
+ candidates??=attackCandidates(enemy);
  const locked=enemy.chargeTarget??enemy.holdLink?.targetId??enemy.flurryCast?.targetId??
   enemy.diaryCast?.targetId??enemy.duoCast?.target;
  if(locked!=null)return candidates.find(v=>v.id===locked);
- if(wantsBox(enemy)||enemy.winterPlan==='general'||duoMoves[enemy.duoPlan?.key]?.range===0)return null;
- return orderTarget(enemy)||nearest(enemy,candidates);
+ if((!fleeing&&wantsBox(enemy))||enemy.winterPlan==='general'||duoMoves[enemy.duoPlan?.key]?.range===0)return null;
+ return attackTarget(enemy,candidates);
 }
 function refreshGuardPlans(){
  guardPlans.clear();
@@ -81,6 +89,7 @@ function guardPlan(u){
  return pair;
 }
 function activeTactic(u){
+ if(!u.controlled&&soboroFleeing(u))return 'flee';
  const choice=tacticOf(u);
  return choice==='guard'&&!guardPlan(u)?'auto':choice;
 }

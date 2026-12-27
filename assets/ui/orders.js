@@ -31,8 +31,13 @@ function orderedEnemy(u,enemies){
  // Decoys and temporary untargetability still work. Resume focus when the target returns.
  return target&&enemies.find(v=>(v.ownerId??v.id)===target.id&&directlyTargetable(v));
 }
+function attackCandidates(u){
+ return units.filter(v=>v.side!==u.side&&v.hp>0&&!v.ambush).map(decoyFor);
+}
+// トリック・アタックは自動選択の優先順にだけ適用。射程・移動・命中減衰は実距離を使う。
+function targetingDistance(u,v){return distance(u,v)*(v.type==='soboro'?2:1)}
 function attackTarget(u,enemies){
- return orderedEnemy(u,enemies)||nearest(u,enemies.filter(directlyTargetable));
+ return orderedEnemy(u,enemies)||nearest(u,enemies.filter(directlyTargetable),targetingDistance);
 }
 function clearOrder(u){
  if(!u?.order)return;
@@ -44,7 +49,11 @@ function clearOrder(u){
 }
 function droppedFromBattle(unit){
  clearOrder(unit);
- for(const u of units)if(u.order?.kind==='focus'&&u.order.id===unit.id)clearOrder(u);
+ delete unit.counterQueue;
+ for(const u of units){
+  if(u.order?.kind==='focus'&&u.order.id===unit.id)clearOrder(u);
+  if(u.counterQueue?.length)u.counterQueue=u.counterQueue.filter(entry=>entry.id!==unit.id);
+ }
 }
 function pruneOpeningOrders(){
  for(const u of roster){

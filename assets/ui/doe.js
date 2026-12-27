@@ -127,7 +127,7 @@ function doeEruption(u,t,enemies){
  }
  // One recoil roll for the cast, even when every attack misses.
  if(u.hp>0){
-  const recoil=hurt(u,die(),{showHit:false});
+  const recoil=takeRecoil(u,die());
   log(team(u)+' イラプション：反動で'+recoil+'ダメージ');
  }
 }

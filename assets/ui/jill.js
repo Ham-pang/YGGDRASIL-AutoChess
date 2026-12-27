@@ -12,11 +12,12 @@ const frontMemberTemplate={
 function isRevolutionary(u){return u.type==='jill'||u.type==='frontMember'}
 function frontYellChance(u){return u.type==='jill'?.25:0}
 const frontTag='能力者解放戦線';
+const revolutionDescription='自身を除く生存中の味方【'+frontTag+'】1人につき、バトル中の各種判定＋1。';
 const jillAtlas=new Image();
 jillAtlas.src='assets/images/sprites/jill.webp';
 
 function revolutionBonus(u,lineup=units){
- if(!isRevolutionary(u))return 0;
+ if(!isRevolutionary(u)||!isBattleLineup(lineup))return 0;
  return lineup.filter(v=>v!==u&&(u.id==null||v.id!==u.id)&&v.side===u.side&&(v.hp==null||v.hp>0)&&hasAffiliation(v,frontTag)).length;
 }
 function adaptationLevel(u,at=time){
@@ -32,11 +33,11 @@ function adaptationStatus(u){
 function jillSheet(u,live,section,addAction){
  addAction('選択圧の支配者','PP4 ／ 近距離・接触 ／ 鋭い爪で敵を引き裂く。命中時、50％で出血を付与（1D6回）。');
  addAction('弱肉淘汰','PP3 ／ 遠距離・接触（射程6） ／ 地中か天井裏に姿を消し、1秒後に敵の足元か頭上から奇襲。隠密で命中、察知で回避を判定する。姿を消している間は範囲攻撃も受けない。標的が倒れた場合はその地点に現れて攻撃を終了。');
- addAction('怒りの時代','PP4 ／ 【適応の極限点】Lv0～2で使用。次の回避判定に＋2D6。効果中は再使用しない。敵の射程内なら後方宙返りで3点離れ、射程外ならその場で一服する。'+(live&&u.smokeReady?'（発動中）':''));
+ addAction('怒りの時代','PP4 ／ 次の回避判定に＋2D6。効果中は再使用しない。敵の射程内なら後方宙返りで3点離れ、射程外ならその場で一服する。'+(live&&u.smokeReady?'（発動中）':''));
  section('パッシブ能力');
  addAction('適応の極限点','開戦時は回避判定＋18。1R（'+roundSeconds+'秒）ごとにLvが1上がり、回避補正が3減り、命中判定と行動値がそれぞれ3増える。最大Lv3。'+(live?'現在'+adaptationStatus(u)+'。':'開戦時の補正は回避の表示値に反映済み。'));
  addAction('状態異常／出血',dotInterval+'秒ごとに3ダメージ。');
- addAction('革命への狼煙','自分以外の生存中の味方【能力者解放戦線】1体につき各種判定＋1。');
+ addAction('革命への狼煙',revolutionDescription);
  section('SPE／カルマ');
  addAction('瞬動','攻撃終了時、50％で即時再行動。');
  addAction('越境者','戦闘中に1回、最初の臨界ロールを自動成功させ、超活性を発動。'+(u.crossedLimit?'（使用済み）':''));
@@ -67,9 +68,9 @@ function finishJillAttack(u,t){
  }
  burnAfterAction(u);
 }
-function beginAmbush(u,t){
+function beginAmbush(u,t,chain){
  const overhead=rng()<.5;
- u.ambush={id:t.id,x:t.x,y:t.y,from:{x:u.x,y:u.y},start:time,overhead};
+ u.ambush={chain,id:t.id,x:t.x,y:t.y,from:{x:u.x,y:u.y},start:time,overhead};
  u.facing=Math.sign(t.x-u.x)||u.facing||1;
  u.walkUntil=time;u.kx=u.ky=0;u.intent=overhead?'天井裏':'潜行';
  sound.play('hit');
@@ -99,7 +100,7 @@ function ambushLanding(u){
  return {x,y,facing:u.facing,target};
 }
 function emergeJill(u){
- const {x,y,facing,target:t}=ambushLanding(u),from=u.ambush.from;
+ const {x,y,facing,target:t}=ambushLanding(u),{from,chain}=u.ambush;
  u.weaponPose=u.ambush.overhead?'land':'emerge';
  delete u.ambush;
  u.x=x;u.y=y;u.facing=facing;
@@ -107,7 +108,7 @@ function emergeJill(u){
  u.swingUntil=time+.38;
  if(t){
   log(team(u)+' 弱肉淘汰：隠密で奇襲 → '+t.name+'（察知で回避）');
-  attack(u,t,true,'ambush',0,false,[],null,new Set(),u,from);
+  attack(u,t,true,'ambush',0,false,[],null,chain,u,from);
  }else log(team(u)+' 弱肉淘汰：標的を失い、地上に戻った');
  finishJillAttack(u,t);
 }
@@ -118,10 +119,26 @@ function threatensJill(enemy,u){
  const reach=attackReach(enemy,u);
  return distance(enemy,u)<=reach&&(reach>1||clearFooting(enemy,u)&&!attackWall(enemy,u));
 }
-function jillAction(u,t){
- if(!u.smokeReady&&adaptationLevel(u)<3&&(u.pp>=4||creationAvailable(u,4))&&rng()<.5&&ensurePP(u,4)){
-  spendPP(u,4);
-  if(u.hp<=0)return;
+function chooseJillAction(u,t,chain){
+ const choices=[],gap=distance(u,t);
+ if(u.pp>=4||creationAvailable(u,4)){
+  if(!chain&&!u.smokeReady)choices.push('smoke');
+  if(gap<=u.range&&clearFooting(u,t)&&!attackWall(u,t))choices.push('selection');
+ }
+ if(gap<=u.srange&&canAmbush(u))choices.push('ambush');
+ return choices.length>1?pick(choices):choices[0]??'normal';
+}
+function jillAction(u,t,chain){
+ const action=chooseJillAction(u,t,chain);
+ const cost=action==='ambush'?3:4;
+ if(action==='normal'||!ensurePP(u,cost)){
+  attack(u,t,false,'normal',0,false,[],null,chain);
+  finishJillAttack(u,t);
+  return;
+ }
+ spendPP(u,cost);
+ if(u.hp<=0)return;
+ if(action==='smoke'){
   u.smokeReady=true;
   const threat=tacticOf(u)==='spacing'?(threatensJill(t,u)?t:null):nearest(u,units.filter(v=>threatensJill(v,u)));
   u.weaponPose='smoke';u.walkUntil=time;
@@ -135,18 +152,8 @@ function jillAction(u,t){
   burnAfterAction(u);
   return;
  }
- const close=distance(u,t)<=u.range&&clearFooting(u,t)&&!attackWall(u,t);
- const claw=close&&(u.pp>=4||creationAvailable(u,4))&&rng()<.5;
- const cost=claw?4:3;
- if(!ensurePP(u,cost)){
-  attack(u,t,false,'normal');
-  finishJillAttack(u,t);
-  return;
- }
- spendPP(u,cost);
- if(u.hp<=0)return;
- if(!claw){beginAmbush(u,t);return}
- attack(u,t,true,'selection');
+ if(action==='ambush'){beginAmbush(u,t,chain);return}
+ attack(u,t,true,'selection',0,false,[],null,chain);
  finishJillAttack(u,t);
 }
 

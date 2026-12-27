@@ -315,8 +315,8 @@ function releaseCheck(u,attribute,target,baseDice,opponent){
 }
 
 // Resolve the losing roll without committing trial rerolls or spending a charge on a loss.
-function eggraAppeal(egg,own,other,ownTotal,otherTotal,opponent,n,lucky){
- const better={...own};
+function rareSpeciesRoll(own){
+ const better={sixes:0,...own};
  if(own.ones){
   better.total+=own.refund+5*own.ones;
   for(let i=0;i<own.ones;i++){
@@ -325,6 +325,10 @@ function eggraAppeal(egg,own,other,ownTotal,otherTotal,opponent,n,lucky){
   }
   better.ones=0;better.refund=0;better.critical=true;
  }
+ return better;
+}
+function eggraAppeal(egg,own,other,ownTotal,otherTotal,opponent,n,lucky){
+ const better=rareSpeciesRoll(own);
  const score=ownTotal(better.total);
  const wins=(a,b)=>a>b||(a===b&&rng()<.5);
  let preferRare=own.ones>0&&wins(score,otherTotal(other.total));
