@@ -538,7 +538,7 @@ const stageLineups={
   'テセウス殴り込み部隊':{ham:1,omerta:1,yagi:1,enforcer:1,totori:1,family:1},
   '何でも屋':{waku:1,cherry:1,hakurato:1,seer:1,hayato:1},
   'LUNA隊':{viznar:1,salt:1,aiou:1,luster:1,taroman:1},
-  '動物園':{viznar:1,roland:1,badassElectroRat:1,kagami:1,electroRat:1,kuro:1},
+  '動物園':{viznar:1,roland:1,badassElectroRat:1,kagami:1,electroRat:1,kuro:1,beckoningCat:1},
   '唯我独尊':{tomi:1,hamcel:1,aaron:1,gaston:1,luster:1},
   '異形同盟':{hakurato:1,jill:1,kuro:1,kyle:1}
  }
@@ -568,7 +568,7 @@ function tuneEncounter(stage,level){
  if(level===8&&stage.name==='アワー・ファミリー')stage.name='女子会';
  const lineup=stageLineups[level]?.[stage.name];
  if(lineup){
-  const revision=220;
+  const revision=stage.name==='動物園'?221:220;
   if(stage.balanceRevision!==revision){
    stage.ids=lineupIds(lineup);
    stage.balanceRevision=revision;
