@@ -576,13 +576,13 @@ const tomiSkills=[
  {name:'あ～見た見た。知っておる知っておる。',skills:['観察眼','知識'],pp:5}
 ];
 function eventSkillInfo(unit,skill,replay,slot){
- const passive=unit.type==='seer'&&['観察眼','察知'].includes(skill)&&(replay||nextDeployment(slot).pp>=3)?{pp:3,bonus:8}:unit.type==='tomi'&&tomiSkills.find(p=>p.skills.includes(skill)&&(replay||nextDeployment(slot).pp>=p.pp));
+ const passive=unit.type==='soboro'&&['俊敏','隠密','話術','幸運'].includes(skill)&&(replay||nextDeployment(slot).pp>=6)?{pp:6,bonus:0,dice:3}:unit.type==='seer'&&['観察眼','察知'].includes(skill)&&(replay||nextDeployment(slot).pp>=3)?{pp:3,bonus:8}:unit.type==='tomi'&&tomiSkills.find(p=>p.skills.includes(skill)&&(replay||nextDeployment(slot).pp>=p.pp));
  const base=passive?.fixed??derive(unit).exploration?.checks[skill];
  // Events allow the entire owned roster. Replays only simulate the selected actor.
  const allies=replay?[unit]:run.owned.map(i=>templates[i]);
  const front=revolutionBonus(unit,allies),holy=holyNightBonus(unit,allies);
  const value=base+front+holy;
- const label=String(base)+(front?'＋'+front+'（革命）':'')+(holy?'＋'+holy+'（聖夜）':'')+(passive?'＋'+(passive.bonus??9)+'（PP'+passive.pp+'）':'');
+ const label=String(base)+(front?'＋'+front+'（革命）':'')+(holy?'＋'+holy+'（聖夜）':'')+(passive?.dice?'＋3D6（PP6）':passive?'＋'+(passive.bonus??9)+'（PP'+passive.pp+'）':'');
  return {value,label,passive};
 }
 function eventLuck(unit,slot,preview,lucky=false){
@@ -629,7 +629,7 @@ function rollEventSkill(slot,skill,previewUnit=null,difficulty=0,below=false){
  if(passive&&!previewUnit)unitCondition(slot).ppMissing+=passive.pp;
  const bonus=passive?(passive.bonus??9):boost?12:inspired?6:expert?(unit.type==='ushiro'?8:4):0;
  const luck=eventLuck(unit,slot,!!previewUnit);
- const dice=eventDice(skill,previewUnit)+girlSupport(slot,previewUnit)+(previewUnit?0:frontEventYell(slot,unit));
+ const dice=eventDice(skill,previewUnit)+(passive?.dice??0)+girlSupport(slot,previewUnit)+(previewUnit?0:frontEventYell(slot,unit));
  const roll=()=>eventCheck(slot,dice,luck,!!previewUnit);
  let {total:rolled,detail}=roll();
  if((expert||unit.type==='ushiro')&&(below?value+bonus+rolled>=difficulty:value+bonus+rolled<difficulty)&&(previewUnit||!run.event.expertUsed?.[slot])){
@@ -643,7 +643,8 @@ function rollEventSkill(slot,skill,previewUnit=null,difficulty=0,below=false){
  const total=(value+bonus+rolled)*(triple?3:1);
  const doubleSuccess=!below&&difficulty>0&&total>=difficulty*2;
  if(doubleSuccess&&!previewUnit)awardPersonalFactor(slot,1);
- return {value,label,passive,bonus,roll:rolled,total,dice,detail,triple,doubleSuccess};
+ const resultLabel=passive?.dice?label.replace('＋3D6（PP6）','（技能強化込み・PP6）'):label;
+ return {value,label:resultLabel,passive,bonus,roll:rolled,total,dice,detail,triple,doubleSuccess};
 }
 function skillResult(success,doubleSuccess){
  return doubleSuccess?'倍差成功！ 因子＋1Rd':success?'成功！':'失敗';
