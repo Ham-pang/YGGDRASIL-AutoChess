@@ -195,7 +195,7 @@
 <script src="assets/ui/cover.js?v=counter1"></script>
 <script src="assets/ui/sister.js?v=guard1"></script>
 <script src="assets/ui/shop.js?v=cat1"></script>
-<script src="assets/ui/keywords.js?v=shop5"></script>
+<script src="assets/ui/keywords.js?v=stunHit1"></script>
 <script src="assets/ui/winter.js?v=winter14"></script>
 <script src="assets/ui/snow-giant.js?v=3"></script>
 <script src="assets/ui/christmas-trio.js?v=4"></script>
@@ -3548,14 +3548,15 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
  const ssCheck=groundTrap||mirror||mental;
  const s=u.s;let ts=t.s;
  const hitLuck=luckTier(u,equipped(u,'luck')),evadeLuck=luckTier(t,equipped(t,'luck'));
- const certainHit=kind==='lightRush'||kind==='fullbox'||kind==='fatedStaff'||revenge||forced&&u===t;
+ const stunHit=t.stun>0;
+ const certainHit=stunHit||kind==='lightRush'||kind==='fullbox'||kind==='fatedStaff'||revenge||forced&&u===t;
  const fleeBonus=t.type==='soboro'&&t.pp>=6;
  if(fleeBonus){triggerTonzura(t);if(t.hp<=0)return}
  // 回避でホールドが解けても、攻撃を受けた時点で誰を狙っていたかを使う。
  const unmarked=u.type==='soboro'&&threatTarget(t)?.id!==u.id;
  const bound=isHeld(t);
  const miracle=t.miracle>0;
- const foresight=!bound&&(miracle||t.fateDodges>0&&activationReady(t,11));
+ const foresight=!stunHit&&!bound&&(miracle||t.fateDodges>0&&activationReady(t,11));
  if(foresight){
   if(miracle)t.miracle--;
   else{t.fateDodges--;spendPP(t,11)}
@@ -3709,9 +3710,11 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
   if(!active)popup(u,'行動値半減','#ffc282',106);
   log(team(t)+' 倍差回避 → '+team(u)+'の行動値を1R半減');
  }
+ // Consume the old stun after the hit check, before this attack can inflict a new one.
+ if(stunHit&&!miss)releaseStunOnHit(t);
  if(groundTrap){
   const wire=kind==='tripWire',label=wire?'ワイヤートラップ':kind==='puddle'?'炎幕':'トラップボム';
-  log(team(u)+' '+label+' → '+t.name+' SS対抗（'+a+'/'+b+'）'+(miss?' 回避':' 命中')+rangeNote);
+  log(team(u)+' '+label+' → '+t.name+(guaranteed?' 自動命中':' SS対抗（'+a+'/'+b+'）'+(miss?' 回避':' 命中'))+rangeNote);
   if(miss){popup(t,'MISS','#a1b2c1');return}
   if(preventPJHit(t,u))return;
   if(wire){
@@ -4722,6 +4725,13 @@ function start(){$('outcome').hidden=true;if(![0,1].every(side=>roster.some(u=>u
  tryBirthBlessing();
  refresh()}
 const electricSkills={thunderShock:'でんきショック',lightning:'らいげき',discharge:'ほうでん'};
+function releaseStunOnHit(t){
+ if(!(t.stun>0)||t.catNap)return;
+ const label=sleepingFromGas(t)?'睡眠':'制止';
+ t.stun=0;t.stunKind=null;t.stunAccuracy=null;t.stunSourceId=null;
+ popup(t,label+'解除','#a8ffe1');
+ log(team(t)+' 自動命中で'+label+'解除');
+}
 function applyStun(t,source,kind,accuracy=null){
  if(t.catNap)return;
  t.stun=2;
@@ -5162,6 +5172,7 @@ function triggerBombTraps(){
    continue;
   }
   effects.push({explosion:true,x:trap.x,y:trap.y,ttl:.5});sound.play('grenade');
+  releaseStunOnHit(victim);
   if(preventPJHit(victim,trap.owner))continue;
   const material=victim.type==='luster'?lusterMaterial(victim):0;
   if(victim.hp<=0)continue;
