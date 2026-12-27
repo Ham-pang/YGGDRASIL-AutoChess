@@ -1378,6 +1378,39 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
 
 .eventList button[data-event="fallenAngel"]{background:linear-gradient(90deg,#0a1635ee 10%,#10203e55),url('../images/marina-office.png') center/cover}
  .eventList button[data-event="lostCat"]{background:linear-gradient(90deg,#080f29ef,#14132e66),url('../images/lost-cat-street.png') center/cover}
+.theft .alleyArt{background:center/cover url('../images/theftStreet.png')}
+.theft .alleyArt>div:not(.empty){position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:97%;aspect-ratio:1;background:url('../images/theftActor.png') 0 bottom/300% 100% no-repeat}
+.theft .alleyArt>div.running{background:center bottom/contain no-repeat url('../images/theftRun.png');height:86%;bottom:-2%}
+.theft .alleyArt>div.plead{background-position:50% bottom;bottom:-2.6%}
+.theft .alleyArt>div.basin{background:none}
+.theft .basin::before,.theft .basin::after{content:"";position:absolute;pointer-events:none}
+.theft .basin::before{
+ inset:25% 12% -1%;background:center bottom/contain no-repeat url('../images/theftStunned.png');
+ transform-origin:50% 100%;
+}
+.theft .basin::after{
+ left:17%;width:66%;height:31%;bottom:59%;
+ background:center bottom/contain no-repeat url('../images/theftBasin.png');
+}
+@media(prefers-reduced-motion:no-preference){
+ .theft .basin::before{animation:theftFlinch 1s both}
+ .theft .basin::after{animation:theftDrop 1s both}
+ @keyframes theftDrop{
+  0%{transform:translateY(-135%) rotate(-8deg);animation-timing-function:ease-in}
+  45%{transform:translateY(0)}
+  51%{transform:translateY(24%);animation-timing-function:ease-out}
+  66%{transform:translateY(-19%) rotate(8deg);animation-timing-function:ease-in}
+  82%{transform:translateY(0) rotate(-3deg)}
+  100%{transform:none}
+ }
+ @keyframes theftFlinch{
+  0%,44.9%{background:center bottom/contain no-repeat url('../images/theftRun.png');transform:translate(-5%,2%) scale(1.17)}
+  45%{background:center bottom/contain no-repeat url('../images/theftStunned.png');transform:none}
+  51%{transform:translateY(10%) rotate(-4deg)}
+  66%{transform:translateY(1%) rotate(2deg)}
+  100%{transform:none}
+ }
+}
 .lostCat .alleyArt{background:center/cover url('../images/lost-cat-street.png')}
 .lostCat .alleyArt>div{position:absolute;inset:0}
 .lostCat .alleyArt>div::before,.lostCat .alleyArt>div::after{content:'';position:absolute;aspect-ratio:1;filter:drop-shadow(0 5px 5px #130b2399)}

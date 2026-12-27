@@ -30,6 +30,8 @@ const journeyEvents = [
   canStart:()=>!run.owned.some(id=>id===byKey.seer||id===byKey.hayato)},
  {id:'unagi',title:'うなぎの時間です。',render:renderUnagi,
   canStart:()=>run.owned.length>=2&&run.sharedFactor>=10},
+ {id:'theft',title:'レリック泥棒',render:renderTheft,
+  canStart:()=>run.relics.length>0&&!run.owned.includes(byKey.soboro)},
 ];
 
 function eventPool(events,seen){
@@ -1408,6 +1410,38 @@ function renderLostCat(el,replay=false){
  });
 }
 
+function renderTheft(el,replay=false){
+ const key=replay?pick(Object.keys(relicBook)):(run.event.stolenKey??=pick(run.relics));
+ const name=relicBook[key][0];
+ renderSkillScene(el,replay,this,{
+  location:'下層の繁華街',actorName:'？',
+  intro:['道を歩いていると','ドンッ！','誰かとぶつかってしまったようだ。',
+   '……あれ？「'+name+'」がない！','「これは高く売れるっていう♪」','男はそのまま走って逃げていく！'],
+  offer:'追う',watch:'追いかけない',help:[],skills:['俊敏','幸運'],difficulty:10,
+  ending:r=>r.ignored?['諦めよう……。']:!r.success?['見失ってしまった……。']:r.caught?
+   ['追い付いた！','「な、何の用だっていう？」','この状況でしらばっくれている……。',
+    '「こ、拳を下ろせって……な？」','「これは返すしもう逆らわないから許してください！」',
+    'じゃあ迷惑料として協力してもらおうか']:
+   ['突然降ってきたタライが男の頭上に直撃！','「ぎゃっ！？」',
+    '当たりどころが悪く、気絶してしまったようだ……。','盗られたものは返してもらおう。'],
+  expression(line,ev){
+   const r=ev.result;
+   if(!r)return ev.helping||ev.line>=4?'running':'empty';
+   if(line===r.report)return 'running';
+   return !r.success?'empty':r.caught?'plead':'basin';
+  },
+  resolve(success,pool,attempted,skill){
+   if(!success){
+    if(!replay)confiscateRelic(key);
+    return {reward:'「'+name+'」を失った。'};
+   }
+   const caught=skill==='俊敏';
+   if(caught&&!replay&&!pool.includes(byKey.soboro))eventHire(byKey.soboro);
+   return {caught,reward:'「'+name+'」を取り戻した。'+(caught?'粗朧 義弘が仲間になった！':'')};
+  }
+ });
+}
+
 function triplesIntimidation(unit,skill,replay){
  return skill==='威圧'&&(unit.type==='hakurato'||(!replay&&owns('fearsomeFace')));
 }
@@ -1432,7 +1466,7 @@ function renderSkillScene(el,replay,event,story){
    success=story.below?total<difficulty:total>=difficulty;
    report=unit.name+'　'+skill+' '+(triple?'（':'')+label+(bonus&&!passive?'＋'+bonus+([4,8].includes(bonus)?'（エキスパート）':'（天啓！ PP3）'):'')+' ＋ '+dice+'D6（'+detail+'）'+(triple?'）×3':'')+'＝ '+total+' ／ '+(story.below?difficulty+'未満で成功':'難易度'+difficulty)+'　'+skillResult(success,doubleSuccess);
   }
-  ev.result={success,report,ignored:!!story.help&&!ev.helping,...story.resolve(success,pool,slot!==undefined)};
+  ev.result={success,report,ignored:!!story.help&&!ev.helping,...story.resolve(success,pool,slot!==undefined,ev.skill||skills[0])};
   ev.line=0;
   draw();
  }
