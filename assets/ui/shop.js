@@ -1,6 +1,6 @@
 'use strict';
 
-function holdsFactors(unit){return unit.type!=='beckoningCat'&&unit.type!=='snowGolem'&&unitCategory(unit)!=='generic'}
+function holdsFactors(unit){return unit.type!=='hyaku'&&unit.type!=='beckoningCat'&&unit.type!=='snowGolem'&&unitCategory(unit)!=='generic'}
 // 総消費を復活させる場合は 5 に戻す。戦闘処理とキーワードで共用。
 const ppPerFactor=0;
 // 戦闘中の factorD は制限しない。出撃人数は実際に戦った時点で固定する。

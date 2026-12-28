@@ -691,6 +691,7 @@ const eventSkillBoosts={
  tomi:tomiSkills.map(p=>({...p,bonus:9})),
  seer:[{skills:['観察眼','察知'],pp:3,bonus:8}],
  kagami:[{skills:['力技','俊敏'],pp:5,bonus:12}],
+ shunya:[{skills:['力技','威圧','俊敏'],pp:2,bonus:10}],
  gaston:[{skills:['力技','威圧'],pp:3,bonus:6}],
  marina:[{skills:['幸運','閃き'],pp:3,bonus:6}],
  ushiro:[{skills:['観察眼'],expert:true,bonus:8}],
@@ -779,7 +780,9 @@ function resolveEventSkill(slot,skill,previewUnit,difficulty,below,ev){
  if(!previewUnit&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;
  const total=(value+bonus+rolled)*(triple?3:1);
  const doubleSuccess=!below&&difficulty>0&&total>=difficulty*2;
- if(doubleSuccess&&!previewUnit)awardPersonalFactor(slot,1);
+ const artisan=unit.type==='shunya'&&difficulty>0&&(below?total<difficulty:total>=difficulty);
+ if(!previewUnit&&(doubleSuccess||artisan))awardPersonalFactor(slot,Number(doubleSuccess)+Number(artisan));
+ if(artisan)detail+='、職人：因子＋1Rd';
  const resultLabel=extraDice?label+'（技能強化込み・PP'+pp+'）':label;
  return {value,label:resultLabel,bonus,roll:rolled,total,dice,detail,triple,doubleSuccess};
 }
