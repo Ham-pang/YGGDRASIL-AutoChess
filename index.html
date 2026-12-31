@@ -94,7 +94,6 @@
     <div class="fileActions">
       <button id="save" data-icon="save">編成を保存</button>
       <button id="load" data-icon="folder">読込</button>
-      <button id="download" title="保存したHTMLは assets フォルダーと同じ場所に置いてください" data-icon="download">HTML保存</button>
     </div>
   </div>
   <div class="layout">
@@ -242,7 +241,6 @@
 <script>
 'use strict';
 const gameVersion=document.getElementById('versionBadge').textContent.replace('Ver. ','');
-const sourceHtml='<!doctype html>'+document.documentElement.outerHTML;
 const $=id=>document.getElementById(id), clone=o=>JSON.parse(JSON.stringify(o)), F=Math.floor;
 const sound=createGameAudio($);
 const ui=createGameInterface($,sound,eventAdvanceTarget);
@@ -7284,7 +7282,6 @@ $('save').onclick=()=>{try{localStorage.setItem('yggBattleV1',JSON.stringify({ro
 $('load').onclick=()=>{try{let d=JSON.parse(localStorage.getItem('yggBattleV1'));if(!validTrainingRoster(d?.roster))throw Error();trainingTactic=Object.hasOwn(tactics,d.teamTactic)?d.teamTactic:'auto';roster=d.roster.flatMap(u=>{const preset=templates.find(t=>t.type===u.type&&(!['clap','ydf'].includes(t.type)||t.weapon===u.weapon)&&(t.type!=='mohawk'||(t.weapon==='flamer')===(u.weapon==='flamer')));return preset?[{...u,...(['totori','family','doe'].includes(preset.type)?preset:{}),name:preset.name}]:[]});nextId=Math.max(0,...roster.map(u=>u.id))+1;for(let [id,k] of [['hpBase','base'],['hpMul','mul'],['interval','interval'],['agility','agility']])$(id).value=d.settings[k];selected=roster[0]?.id;$('result').textContent=roster.length===d.roster.length?'編成を読み込みました':'対応するユニットを読み込みました';
  setTrainingRelics(d.relics);
  }catch(e){$('result').textContent='保存済みの編成がありません'}};
-$('download').onclick=()=>{let html=sourceHtml;let b=new Blob([html],{type:'text/html'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='ygg_battle_v'+gameVersion+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 for(let side=0;side<2;side++)for(let i=0;i<3;i++)add(side,i===2?1:0);roster.forEach((u,i)=>{u.y=[1,3,4][i%3];u.x=u.side?([8,10,10][i%3]):([3,1,1][i%3])});selected=roster[0].id;refresh();let uiTime=0;function frame(now){let dt=Math.min(.1,(now-last)/1000||0);last=now;if($('guide').open){drawGuidePreview(now);requestAnimationFrame(frame);return}updateBattleFrame(dt);animateMorale(now);draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
 trainingRoster=clone(roster);
 $('freshRun').onclick=()=>{
