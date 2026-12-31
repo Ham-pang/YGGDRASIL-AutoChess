@@ -691,6 +691,7 @@ const eventSkillBoosts={
  tomi:tomiSkills.map(p=>({...p,bonus:9})),
  seer:[{skills:['観察眼','察知'],pp:3,bonus:8}],
  kagami:[{skills:['力技','俊敏'],pp:5,bonus:12}],
+ suma:[{skills:['俊敏'],pp:3,bonus:3,extraDice:1}],
  shunya:[{skills:['力技','威圧','俊敏'],pp:2,bonus:10}],
  gaston:[{skills:['力技','威圧'],pp:3,bonus:6}],
  marina:[{skills:['幸運','閃き'],pp:3,bonus:6}],
@@ -702,7 +703,7 @@ function eventSkillInfo(unit,skill,replay,slot){
  const value=boost?.fixed??derive(unit).exploration?.checks[skill];
  const {bonus=0,pp=0,expert=false,extraDice=0}=boost??{};
  const note=expert?'エキスパート':(unit.type==='marina'?'天啓！ ':'')+'PP'+pp;
- const label=String(value)+(bonus?'＋'+bonus+'（'+note+'）':'');
+ const label=String(value)+(bonus&&extraDice?'＋'+bonus:bonus?'＋'+bonus+'（'+note+'）':'');
  return {value,label,bonus,pp,expert,extraDice,triple:triplesIntimidation(unit,skill,replay)};
 }
 function addSkillOptions(select,pool,skill,replay,displayName=(u,slot)=>(slot+1)+'. '+u.name,ev){
