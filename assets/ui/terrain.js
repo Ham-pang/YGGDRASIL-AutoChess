@@ -53,25 +53,26 @@ const plantFloor=makeFloor([
  platform(-.2,2.8),platform(2.8,4.3,.8,1.10),
  platform(4.3,6.7),platform(6.7,8.2,3.80,4.18),platform(8.2,11.2)
 ]);
+function movementFloor(){return currentTerrain()==='duchamp'?plazaFloor:activeFloor()}
 function activeFloor(){return battleMaps[currentTerrain()].floor}
 function inField(p,pad=0){
- const floor=activeFloor();
+ const floor=movementFloor();
  return floor?floor.parts.some(r=>containsPoint(r,p,pad+floorEpsilon)):containsPoint(movementBounds,p,pad);
 }
 function clearFooting(a,b){
- const floor=activeFloor();
+ const floor=movementFloor();
  return !floor||floorTravel(floor.parts,a,b)===1;
 }
 // The single-file stairs are narrower than the usual separation distance.
 // Let allies pass here, but keep opponents blocking each other.
 function passingOnStairs(a,b){
  if(a.side!==b.side)return false;
- const floor=activeFloor();
+ const floor=movementFloor();
  return !!floor&&floor.parts.some(r=>r.front-r.back<.53&&(containsPoint(r,a,floorEpsilon)||containsPoint(r,b,floorEpsilon)));
 }
 // The route omits the start point, ends at b, and is shared with order previews.
 function groundRoute(a,b){
- const floor=activeFloor();
+ const floor=movementFloor();
  if(!floor||floorTravel(floor.parts,a,b)===1)return [b];
  const {parts,doors,paths}=floor;
  const tail=doors.map(d=>floorTravel(parts,d,b)===1?distance(d,b):Infinity);
@@ -87,7 +88,7 @@ function groundRoute(a,b){
  return [...via.filter(p=>distance(a,p)>floorEpsilon),b];
 }
 function clampPosition(u){
- const floor=activeFloor();
+ const floor=movementFloor();
  if(!floor){
   u.x=Math.max(movementBounds.left,Math.min(movementBounds.right,u.x));
   u.y=Math.max(movementBounds.back,Math.min(movementBounds.front,u.y));
@@ -104,7 +105,7 @@ function clampPosition(u){
 // Walking, pushing and dashing stop at the first edge, even for a large step.
 // A teleport may choose another deck, so it uses clampPosition instead.
 function groundStep(u,dx,dy){
- const floor=activeFloor();
+ const floor=movementFloor();
  if(floor&&(dx||dy)){
   const f=floorTravel(floor.parts,u,{x:u.x+dx,y:u.y+dy});
   dx*=f;dy*=f;

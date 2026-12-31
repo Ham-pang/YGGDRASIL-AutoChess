@@ -75,7 +75,7 @@ function painterAttack(u,t,enemies){
  spendPP(u,wave||kind==='inkOctopus'?4:1);
  if(u.hp<=0)return;
  inkCast(u,wave?{x:u.x+dx*3,y:u.y+dy*3}:t,kind);
- for(const v of wave?areaTargets(u,front,true,kind):[t])if(v.hp>0&&u.hp>0)attack(u,v,true,kind);
+ for(const v of wave?areaTargets(u,withMonument(front,v=>distance(u,v)<=3&&(v.x-u.x)*dx+(v.y-u.y)*dy>=0),true,kind):[t])if(v.hp>0&&u.hp>0)attack(u,v,true,kind);
 }
 function inkFrame(u,pose,age){
  const t=Math.max(0,age);

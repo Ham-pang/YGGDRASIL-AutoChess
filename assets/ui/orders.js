@@ -20,7 +20,7 @@ function updateFieldHint(u){
 }
 function orderTarget(u){
  if(u?.order?.kind!=='focus')return null;
- return orderUnits().find(v=>v.id===u.order.id&&v.side!==u.side&&(state==='setup'||v.hp>0))||null;
+ return orderUnits().find(v=>v.id===u.order.id&&hostilePair(u,v)&&(state==='setup'||v.hp>0))||null;
 }
 function orderedEnemy(u,enemies){
  const cat=enemies.find(v=>v.type==='beckoningCat'&&directlyTargetable(v)&&distance(u,v)<=attackReach(u,v));
@@ -34,7 +34,7 @@ function orderedEnemy(u,enemies){
  return target&&enemies.find(v=>(v.ownerId??v.id)===target.id&&directlyTargetable(v));
 }
 function attackCandidates(u){
- return units.filter(v=>v.side!==u.side&&v.hp>0&&!v.ambush).map(decoyFor);
+ return units.filter(v=>hostilePair(u,v)&&v.hp>0&&!v.ambush).map(decoyFor);
 }
 // トリック・アタックは自動選択の優先順にだけ適用。射程・移動・命中減衰は実距離を使う。
 function targetingDistance(u,v){return distance(u,v)*(v.type==='soboro'?2:1)}
@@ -219,7 +219,7 @@ function dragTarget({unit,cursor}){
  if(!cursor||!canCommand(unit)||!orderUnits().includes(unit))return null;
  const {hit,pos}=fieldPointer(cursor);
  if(!hit)return moveOrder(pos);
- return hit.side!==unit.side?{kind:'focus',id:hit.id}:null;
+ return hostilePair(unit,hit)?{kind:'focus',id:hit.id}:null;
 }
 function finishOrderDrag(e){
  if(orderDrag?.id!==e.pointerId)return;

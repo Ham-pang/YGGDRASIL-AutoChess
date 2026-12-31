@@ -55,7 +55,7 @@ function minaCast(u,t,enemies){
  spendPP(u,move.cost);
  if(u.hp<=0||has(u,'能力異常')&&odd())return;
  const targets=[t];
- if(move.area)for(const v of enemies){
+ if(move.area)for(const v of withMonument(enemies,()=>true)){
   if(v.id!==t.id&&v.hp>0&&!v.ambush&&distance(v,t)<=2)targets.push(v);
  }
  const focus=move.area&&targets.length===1;
