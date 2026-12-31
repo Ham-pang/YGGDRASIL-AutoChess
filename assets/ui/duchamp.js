@@ -18,7 +18,7 @@ function goldSheet(u,section,add){
  add('自己修復機構','敵対起動時から'+dotInterval+'秒ごとにHPを2回復。回数制限なし');
  add('命中補正プログラム','攻撃を回避されるたび戦闘終了まで命中＋1。重複する');
  section('ステージギミック');
- add('ニュー・ハムセル・デュシャン地区','静止中は自動命中。射線や範囲攻撃に巻き込まれると攻撃した陣営に敵対。像だけが残ると引き分け');
+ add('ニュー・ハムセル・デュシャン地区','静止中は自動命中。起動させた一撃のダメージは無効。射線や範囲攻撃に巻き込まれると攻撃した陣営に敵対。像だけが残ると引き分け');
 }
 function placeMonument(cfg){
  const statue=battleUnit({...templates[byKey.goldHam],...plazaCentre,id:nextId++,side:2,monument:true,hostiles:[],facing:1},cfg);

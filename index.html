@@ -223,7 +223,7 @@
 <script src="assets/ui/doe.js?v=11"></script>
 <script src="assets/ui/luster.js?v=instinct1"></script>
 <script src="assets/ui/terrain.js?v=duchamp1"></script>
-<script src="assets/ui/duchamp.js?v=5"></script>
+<script src="assets/ui/duchamp.js?v=6"></script>
 <script src="assets/ui/orders.js?v=duchamp1"></script>
 <script src="assets/ui/cover.js?v=counter1"></script>
 <script src="assets/ui/sister.js?v=morale1"></script>
@@ -2960,6 +2960,13 @@ function damageNumber(u,n,kind,delay=0){
 }
 function hurt(u,n,{showHit=true,selfDamage=false,source=null,physicalAttack=false,mentalAttack=false,killer=false,attackKind=null}={}){
  if(u.leftBattle||u.venomPending||u.faint||doeImmune(u,attackKind))return 0;
+ if(onPedestal(u)){
+  if(source&&source!==u){
+   awakenGold(u,source);
+   log(team(u)+' 起動時のダメージを無効化');
+  }
+  return 0;
+ }
  if(u.monument&&source&&n>0)awakenGold(u,source);
  if(u.type==='gaston'&&source&&source!==u&&(physicalAttack||mentalAttack||attackKind==='avalanche')){
   if(!hasRoundBuff(u,'gastonSpeed'))popup(u,'強いぜ、ガストン！','#ffda79');
@@ -4173,7 +4180,7 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
  else if(duoMoves[kind])duoImpact(u,t,kind);
  else if(!avalanche&&!mirror&&kind!=='flurry')strikeFlash(u,t,kind,flame,mental);
  if(u.failSafeUses>0&&u.side!==t.side){u.failSafeUses--;if(!guardStatus(t,'フェイル・セーフ')){t.failSafeUntil=time+roundSeconds;log(team(u)+' フェイル・セーフ → '+t.name+'（攻撃力−12、5秒）')}}
- if(onPedestal(t))awakenGold(t,u);
+
  n=hurt(t,n,{source:u,physicalAttack:!mental&&!avalanche,mentalAttack:mental,killer:mods.includes('killer'),attackKind:kind});
  if(u.type==='gaston'&&u.hp>0&&kind==='normal'){if(mods.includes('gastonDrain'))gastonHeal(u,n);gastonRegen(u)}
  // The breaking hit still fights the full wall. Later hits, even in this action, do not.
