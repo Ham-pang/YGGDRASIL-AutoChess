@@ -27,7 +27,7 @@ function stageClearReward(stage){
   return sum+count*(kind==='pc'||kind==='boss'?3:1);
  },0);
 }
-function settleFactors(deployed,won,sharedAwards=0){
+function settleFactors(deployed,won,sharedAwards=0,omikuji=0){
  let overflow=0,halo=0;
  run.owned.forEach((id,slot)=>{
   if(id===byKey.hamcel){
@@ -39,12 +39,12 @@ function settleFactors(deployed,won,sharedAwards=0){
  });
  if(!won)return;
  const base=run.stage?.ids?stageClearReward(run.stage):run.level; // 敵編成が残っていない旧セーブのみ旧報酬
- run.clearPay={level:run.level,base,halo,overflow,sharedAwards};
- run.sharedFactor+=base+halo+sharedAwards;
+ run.clearPay={level:run.level,base:base+omikuji,halo,overflow,sharedAwards,omikuji};
+ run.sharedFactor+=run.clearPay.base+halo+sharedAwards;
 }
 function clearPayText(){
  const {level,base=level,halo,overflow,sharedAwards}=run.clearPay;
- return 'クリア報酬 ＋'+base+'Rd'+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'')+(sharedAwards?'　★１・★２分 ＋'+sharedAwards+'Rd':'');
+ return 'クリア報酬 ＋'+base+'Rd'+(run.clearPay.omikuji?'（おみくじ＋'+run.clearPay.omikuji+'Rd含む）':'')+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'')+(sharedAwards?'　★１・★２分 ＋'+sharedAwards+'Rd':'');
 }
 function prepareRunEconomy(){
  // 旧版の未選択報酬は、元のレリック候補を含む店に一度だけ移行する。

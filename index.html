@@ -206,7 +206,7 @@
 </dialog>
 <script src="assets/audio/player.js?v=morale1"></script>
 <script src="assets/ui/morale.js?v=stars5a"></script>
-<script src="assets/ui/interface.js?v=unagi1"></script>
+<script src="assets/ui/interface.js?v=omikuji1"></script>
 <script src="assets/ui/suma.js?v=2"></script>
 <script src="assets/ui/shunya.js?v=duchamp1"></script>
 <script src="assets/ui/food-cat.js?v=escape1"></script>
@@ -227,7 +227,8 @@
 <script src="assets/ui/orders.js?v=duchamp1"></script>
 <script src="assets/ui/cover.js?v=counter1"></script>
 <script src="assets/ui/sister.js?v=morale1"></script>
-<script src="assets/ui/shop.js?v=duchamp1"></script>
+<script src="assets/ui/omikuji.js?v=1"></script>
+<script src="assets/ui/shop.js?v=omikuji1"></script>
 <script src="assets/ui/keywords.js?v=stars5a"></script>
 <script src="assets/ui/winter.js?v=stars5a"></script>
 <script src="assets/ui/snow-giant.js?v=3"></script>
@@ -373,7 +374,8 @@ const relicBook={
  ydf:['YDF隊員章','開戦時、YDFの★１ユニットと鎮圧部隊からランダムに1体召喚。'],
  free:['バースト依頼書','開戦時、フリーランスの★１ユニットをランダムに1体召喚。'],
  catFood:['猫の餌','開戦時、自軍後方に猫ちゃんを1匹召喚。10％で代わりにクロが出現。'],
- raider:['世紀末覇者エンブレム','開戦時、世紀末覇者の★１ユニットをランダムに1体召喚。']
+ raider:['世紀末覇者エンブレム','開戦時、世紀末覇者の★１ユニットをランダムに1体召喚。'],
+ omikuji:['おみくじ',fortuneDescription]
 };
 function traits(u){
  if(winterUnit(u))return {faction:'キャロルランド住人',affiliations:['ニコラウス派'],species:'ミュータント',ability:'アンノウン'};
@@ -1125,7 +1127,7 @@ function settleBattle(won){
   c.bonus=nextRageBonus(rested);
   report.push(u.name+'：HP '+(maxHP-c.hpMissing)+'／PP '+(maxPP-c.ppMissing)+'　回復後 '+rested+'% → 次戦 '+(u.rage+c.bonus)+'%');
  });
- settleFactors(deployed,won,sharedAwards);
+ settleFactors(deployed,won,sharedAwards,fortuneReward());
  if(won)report.unshift(clearPayText());
  run.rescueReport=Array.from(rescues,([slot,saved])=>{
   const outcome=!saved?'蘇生失敗・ロスト':lost.includes(slot)?'蘇生成功後、深度5でロスト':'蘇生成功';
@@ -1669,7 +1671,7 @@ function useDefenseRise(u){
  u.defenseRiseUses--;log(team(u)+' 防御ライズ：防御＋5（残り'+u.defenseRiseUses+'回）');return 5;
 }
 function defBuff(u){return (u.type==='hyaku'?8:0)+(hasRoundBuff(u,'gastonStart')?4:0)+(hasRoundBuff(u,'gastonGuard')?4:0)+(hasRoundBuff(u,'gorillaGuard')?4:0)+(hasRoundBuff(u,'eggArmor')?5:0)+(hasRoundBuff(u,'harden')?5:0)+(hasRoundBuff(u,'shield')?6:0)+(time<u.gatlingGuardUntil?u.gatlingGuard:0)}
-function actionHitBonus(u){return (hasRoundBuff(u,'gastonAim')?6:0)-(hasRoundBuff(u,'blur')?8:0)-(hasRoundBuff(u,'quake')?4:0)-sleighMistPenalty(u)+(u.chaosHit||0)+adaptationGain(u)+(hasRoundBuff(u,'haloAim')?6:0)+4*kagamiStage(u)+(hasRoundBuff(u,'mirrorAim')?12:0)+(time<u.prismUntil?8:0)-(time<u.aimDownUntil?8:0)+(time<u.bulletUntil?8:0)+(time<u.skateUntil?4:0)+(hasRoundBuff(u,'effect')?6:0)+(hasRoundBuff(u,'track')?10:0)+(hasRoundBuff(u,'lock')?8:0)}
+function actionHitBonus(u){return fortuneBonus(u)+(hasRoundBuff(u,'gastonAim')?6:0)-(hasRoundBuff(u,'blur')?8:0)-(hasRoundBuff(u,'quake')?4:0)-sleighMistPenalty(u)+(u.chaosHit||0)+adaptationGain(u)+(hasRoundBuff(u,'haloAim')?6:0)+4*kagamiStage(u)+(hasRoundBuff(u,'mirrorAim')?12:0)+(time<u.prismUntil?8:0)-(time<u.aimDownUntil?8:0)+(time<u.bulletUntil?8:0)+(time<u.skateUntil?4:0)+(hasRoundBuff(u,'effect')?6:0)+(hasRoundBuff(u,'track')?10:0)+(hasRoundBuff(u,'lock')?8:0)}
 const resonanceChance=.5;
 const skillNames={none:'なし',strike:'物理攻撃',mental:'精神攻撃',heal:'回復',stun:'物理攻撃＋制止'};
 let roster=[],units=[],selected=null,nextId=1,state='setup',time=0,acc=0,last=0,effects=[],logs=[],rng=Math.random;
@@ -2283,6 +2285,8 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   const h=document.createElement('h4');h.textContent=text;el.append(h);
   if(text.startsWith('汎用AE'))el.append(node('p','表示は基礎発動率とPP換算の費用。戦闘中は士気から優先して支払います。'));
  };
+ if(live&&u.fortuneLuck)addAction('おみくじ：悪運','戦闘不能時にHPを2D6回復して復活 ／ '+(u.luckUsed?'使用済み':'残り1回'));
+ if(live&&fortuneBonus(u))addAction('おみくじ',fortuneDetail(fortune.face));
  if(winterUnit(u)){winterSheet(u,section,addAction);if(u.type==='nikolaus'||u.type==='snowGiant')showBaseParameters(u,el);return}
  if(isDuo(u)){duoSheet(u,live,section,addAction);showBaseParameters(u,el);return}
  const showBoosts=()=>{
@@ -3048,7 +3052,7 @@ function hurt(u,n,{showHit=true,selfDamage=false,source=null,physicalAttack=fals
  };
  if(down&&triggerRelic(u,'revive'))restoreHP();
  if(fatal&&!u.hp&&(u.type==='cherry'||u.type==='ia')&&!u.resolveUsed){u.resolveUsed=true;u.hp=1;popup(u,'闘志','#ffdc83');log(team(u)+' 闘志発動！ HP1で耐え、攻撃力＋1D6')}
- if(down&&!u.hp&&(['jiro','richter','salt','yagi'].includes(u.type))&&!u.luckUsed){u.luckUsed=true;restoreHP();popup(u,'悪運','#ffdf89');log(team(u)+' 悪運：HP'+u.hp+'で復活')}
+ if(down&&!u.hp&&(u.fortuneLuck||['jiro','richter','salt','yagi'].includes(u.type))&&!u.luckUsed){u.luckUsed=true;restoreHP();popup(u,'悪運','#ffdf89');log(team(u)+' 悪運：HP'+u.hp+'で復活')}
  const immortal=u.type==='hakurato';
  const reviveCost=u.type==='suma'?3:u.faint&&!immortal?2:hpAfterHit<=severeInjuryHP?4:3;
  if(down&&!u.hp&&canRevive(u)&&!u.reviveUsed&&canSpendBurst(u,reviveCost)){
@@ -3090,7 +3094,7 @@ function hurt(u,n,{showHit=true,selfDamage=false,source=null,physicalAttack=fals
  if(n>0&&u.hp>0&&u.hp<=u.s.hp/2&&triggerRelic(u,'hp'))u.hp=u.s.hp;
  if(attackKind!=='mirror')damageNumber(u,n,attackKind);
  return n}
-function stanceEvade(u){return -(hasRoundBuff(u,'blur')?4:0)+adaptationEvade(u)+(hasRoundBuff(u,'haloEvade')?6:0)+4*kagamiStage(u)+(time<u.lightDashUntil?8:0)+(time<u.expressUntil?8:0)+(time<u.skateUntil?4:0)-(time<u.slipUntil?8:0)+(hasRoundBuff(u,'dodge')?10:0)+(hasRoundBuff(u,'fraud')?6:0)+(time<u.crouchUntil?3:0)}
+function stanceEvade(u){return fortuneBonus(u)-(hasRoundBuff(u,'blur')?4:0)+adaptationEvade(u)+(hasRoundBuff(u,'haloEvade')?6:0)+4*kagamiStage(u)+(time<u.lightDashUntil?8:0)+(time<u.expressUntil?8:0)+(time<u.skateUntil?4:0)-(time<u.slipUntil?8:0)+(hasRoundBuff(u,'dodge')?10:0)+(hasRoundBuff(u,'fraud')?6:0)+(time<u.crouchUntil?3:0)}
 function isReactionType(u){return u.type==='beckoningCat'||u.type==='mina'||u.type==='seer'||isApostle(u)||['roland','sisterDiary','sister','frontMember','hakurato','marina','ia','grigori','electroRat','badassElectroRat','jiro','aiou','salt','viznar','mom','zeed','aaron','courier','clap','waku','omerta','yagi','ydf'].includes(u.type)}
 function reactionBonus(u){return isReactionType(u)?enhanced(u.rageNow):0}
 function hasCohesion(u){return ['ydf','officer','enforcer','mohawk','clap'].includes(u.type)}
@@ -3780,7 +3784,7 @@ function attackPower(u,t,ability,kind,charge,mods){
  if(u.type==='meta'&&t.type==='mohawk'&&u.side!==t.side)raw+=15;
  if(has(u,'身体異常'))raw=F(raw/2);
  }
- return raw;
+ return raw+fortuneBonus(u);
 }
 function nearbyAlly(u,radius=Infinity,requiredType=null){
  return nearest(u,units.filter(v=>v!==u&&(!requiredType||v.type===requiredType)&&v.side===u.side&&v.hp>0&&!v.ambush&&!v.holdLink&&
@@ -4044,7 +4048,7 @@ function attack(u,t,ability,kind,charge=0,forced=false,mods=[],trackY=null,count
   }else{
    const material=t.type==='luster'?lusterMaterial(t):0;
    if(t.hp<=0)return;
-   const amount=Math.max(1,attackDamage(kind,kind==='puddle'?u.power:[5,0],u)+siblingDamage(u,t)-t.s.def-defBuff(t)+nekoPenalty(t)-useDefenseRise(t)-material);
+   const amount=Math.max(1,attackDamage(kind,kind==='puddle'?u.power:[5,0],u)+fortuneBonus(u)+siblingDamage(u,t)-t.s.def-defBuff(t)+nekoPenalty(t)-useDefenseRise(t)-material);
    const hit=flame?resolveFireDamage(t,amount):amount;
    if(hit!==null)hurt(t,hit,{source:u,physicalAttack:true});
   }
@@ -5068,6 +5072,7 @@ function start(){
  for(const u of units.filter(v=>v.type==='cherry'&&!psychicJammed(v)))volcano(u);
  for(const u of units.filter(v=>v.type==='tact'&&v.hp>0))renewLead(u);
  if(owns('box')){const good=rng()<.8;log('パンドラ：'+(good?'味方全員のHP＋20':'味方全員に10ダメージ'));for(const u of units.filter(v=>v.hp>0&&equipped(v,'box'))){if(good){u.s.hp+=20;u.hp+=20}else hurt(u,10)}}
+ rollFortune();
  tryBirthBlessing();
  refresh()}
 const electricSkills={thunderShock:'でんきショック',lightning:'らいげき',discharge:'ほうでん'};
@@ -5158,12 +5163,12 @@ function applyEvadePenalty(u,agility){
  return hasRoundBuff(u,'doubleEvadePenalty')?F(agility/2):agility;
 }
 function noiseAgility(u){
- return applyEvadePenalty(u,u.s.agi+hamAgility(u)+adaptationGain(u)+5*charismaDice(u));
+ return applyEvadePenalty(u,u.s.agi+fortuneBonus(u)+hamAgility(u)+adaptationGain(u)+5*charismaDice(u));
 }
 function railSpeed(u){
  const base=(u.s??baseStats(u,settings())).agi;
  const fatigue=mode==='rogue'&&run?.fatigue&&u.side===0&&time<roundSeconds?5:0;
- let bonus=hamAgility(u)+adaptationGain(u)+5*charismaDice(u)+(u.dawnSpeed||0)+piola(u)-fatigue+4*kagamiStage(u)+(isSensory(u)?enhanced(u.rageNow):0)+(time<u.speedUntil?u.speedBonus:0)+(time<u.leadUntil?8:0);
+ let bonus=fortuneBonus(u)+hamAgility(u)+adaptationGain(u)+5*charismaDice(u)+(u.dawnSpeed||0)+piola(u)-fatigue+4*kagamiStage(u)+(isSensory(u)?enhanced(u.rageNow):0)+(time<u.speedUntil?u.speedBonus:0)+(time<u.leadUntil?8:0);
  if(mode==='rogue'&&run?.wallDetour&&u.side===0&&time<roundSeconds)bonus=Math.max(1-base,bonus-10);
  return applyEvadePenalty(u,base+bonus)-base;
 }
@@ -6099,6 +6104,7 @@ function gridFrame(pose,seconds){
 // Keep visual timing out of the simulation. Only the finishing poses continue after victory.
 const gridClips=new WeakMap();
 function updateBattleFrame(dt){
+ if(state==='running'&&fortune&&fortune.age<fortuneDuration){fortune.age+=dt;return}
  const speed=battleSpeed();
  if(state!=='running'&&state!=='done')return;
  let elapsed=dt;
@@ -7263,6 +7269,7 @@ function draw(){if($('battleMain').hidden)return;let c=ctx;prepareSurface($('fie
   c.restore();
  }
  drawOrderOverlay(c);
+ drawFortune(c);
 }
 bindOrderControls($('field'));
 for(const [side,key] of ['L','R'].entries()){
