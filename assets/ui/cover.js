@@ -1,6 +1,7 @@
 // A single, non-piercing projectile. Range belongs to the move, not the current gap.
 // Keep ground effects, attacks appearing at the target, beams that pierce, and AoE out.
 const singleProjectiles=new Set([
+ 'urushiScratch','urushiClaw',
  'pistol','shot','support','robotShot','smg','kirin','sisterShot','snowball',
  'giftShot','eggThrow','icicle','thunderShock','lightBeam'
 ]);

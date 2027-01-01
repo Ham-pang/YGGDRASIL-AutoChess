@@ -168,8 +168,8 @@ function opposedInputs(u,t,kind,mods,ssCheck,charge,fleeBonus){
  const evadeStat=kind==='ambush'?ambushStat(t,'察知')+(ts.ssEvadeBonus??0):ssCheck||hidden?ts.ss+(ts.ssEvadeBonus??0):ts.evade;
  const outlaw=!ssCheck&&(u.type==='hayato'||u.type==='soboro'||studied(u,'無頼漢'))&&(u.outlawUsed||0)<2;
  const checkBonus=kind==='pomBlast'&&u.type==='grigori'?u.blastCheckBonus:opposedModifier(u);
- const hit=(mods.includes('focus')?charge:0)+checkBonus+brotherBonus(u,t)+F(hitStat/(has(u,'視覚異常')?2:1))+cohesion(u)+reactionBonus(u)+(mods.includes('aim3')?3:0);
- const evade=opposedModifier(t)+brotherBonus(t,u)+F(evadeStat/(has(t,'視覚異常')?2:1))+cohesion(t)+stanceEvade(t)+reactionBonus(t);
+ const hit=(t.type==='urushi'?-2:0)+(mods.includes('focus')?charge:0)+checkBonus+brotherBonus(u,t)+F(hitStat/(has(u,'視覚異常')?2:1))+cohesion(u)+reactionBonus(u)+(mods.includes('aim3')?3:0);
+ const evade=(t.riseLeft>0&&!ssCheck?10:0)+opposedModifier(t)+brotherBonus(t,u)+F(evadeStat/(has(t,'視覚異常')?2:1))+cohesion(t)+stanceEvade(t)+reactionBonus(t);
  const aimDice=(ssCheck?s.dice:(s.hitDice??s.dice))+(kind==='rocket'?3:0)+Number(kind==='snowball')
   +(mods.includes('pisces')?3:0)+(time<u.spiritUntil?2:0)+Number(mods.includes('killer'))+Number(kind==='forcePunch')
   +shura(u)+charismaDice(u)+checkBonusDice(u)+Number(equipped(u,'hitDie'))+sisterDice(u,t)+Number(!ssCheck&&hasJustCause(u,t));
