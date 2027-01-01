@@ -1,16 +1,39 @@
 'use strict';
 
 function createGameAudio($) {
-  // 各 Ogg の LOOPSTART / LOOPEND は 44.1 kHz のサンプル位置。イントロは初回だけ流す。
-  // Per-track trims in dB. Level-match the three stages, then leave jingles 3 dB below them.
+  // Ogg の LOOPSTART / LOOPEND は 44.1 kHz のサンプル位置。曲ごとの音量差を補正し、会話中は少し控えめにする。
+  const song = (id, db, start, end) => ({
+    file: 'MusMus-' + id + '.oga', db, start: start / 44100, end: end / 44100
+  });
   const tracks = {
     title:  {file: 'title.wav', db: 7},
-    prep:   {file: 'MusMus-BGM-172.oga', db: -5.9, start: 447637 / 44100, end: 5258744 / 44100},
-    battle: {file: 'MusMus-BGM-184.oga', db: -3.7, start: 873240 / 44100, end: 17278435 / 44100},
-    boss:   {file: 'MusMus-BGM-196.oga', db: -7.5, start: 3075985 / 44100, end: 8720771 / 44100},
+    prep:   song('BGM-172', -5.9, 447637, 5258744),  // Lightning Brain
+    shop:   song('BGM-113', -6.7, 3962384, 9254443), // 気分上々ジャズ
+    inquiry: song('BGM-091', -2.1, 1528128, 3452491), // Do you have any evidence?
+    chase:  song('BGM-125', -9.3, 1699997, 4956569), // ゆっくり急げ！
+    comedy: song('BGM-149', -7.0, 2414476, 6817348), // お・し・お・き・た～いむ！
+
+    // 通常戦。戦場のキーをそのまま曲名の代わりに使う。
+    roof:      song('BGM-184', -3.7, 873240, 17278435), // 闇夜に駆ける
+    city:      song('BGM-042', -3.6, 0, 7266816),       // Gunshot Straight
+    factory:   song('BGM-168', -5.6, 3142126, 9139727),  // Attack of the Cyborg Legion
+    abandoned: song('CT-NV-23', -3.0, 0, 10084608),      // Concecutive Battle
+    plant:     song('BGM-045', -4.3, 0, 4360320),        // Edge of the galaxy
+    duchamp:   song('BGM-052', -4.9, 27964, 3580788),    // The entrance of Queen of fate
+    carolLand: song('BGM-119', -3.6, 136731, 6173499),   // 雪椿
+
+    // ボス戦
+    sessrumnir:      song('PKPK-008', -1.1, 732049, 2546542), // MusMus Quest ～戦闘～
+    sanFimon:        song('BGM-196', -7.5, 3075985, 8720771), // Archnemesis
+    eclipse:         song('BGM-171', -7.3, 3124474, 5140423), // Fateful Encounter
+    carolSummit:     song('BGM-069', -6.0, 998854, 7172846),   // ハクギン
+    wastelandSummit: song('BGM-121', -6.8, 509358, 6122957),  // ロケンロー
+
     clear:  {file: 'MusMus-JGL-025.mp3', db: -6.3, jingle: true},
     lost:   {file: 'MusMus-JGL-024.mp3', db: -8, jingle: true}
   };
+  tracks.battle = tracks.roof;
+  tracks.boss = tracks.sanFimon;
   const cues = new Set(['start', 'win', 'lose', 'draw', 'reward', 'uiTap', 'uiConfirm']);
   const effects = new Set([
     'diamond', 'pistol', 'shot', 'support', 'robotShot', 'smg', 'kirin', 'tiger',
@@ -29,6 +52,8 @@ function createGameAudio($) {
     levels.mute = saved.mute === true;
   } catch {}
 
+  // 短い編成・買い物を繰り返してもイントロだけにならないよう、タイトルに戻るまで再生位置を保持。
+  const positions = new Map();
   const buffers = new Map(), players = new Set(), voicesPlaying = new Set(), buses = {};
   let context, unlocked = false, scene = 'title', currentTrack, paused = false;
   const volume = key => levels.mute ? 0 : levels[key] / 100;
@@ -64,6 +89,7 @@ function createGameAudio($) {
   function playMedia(url, track) {
     const audio = new Audio(url);
     audio.loop = !!track && !track.jingle;
+    if (positions.has(track)) audio.currentTime = positions.get(track);
     // A one-shot result jingle is music too, independent of the effects slider.
     const bus = track ? 'music' : 'fx';
     const gain = 10 ** ((track?.db ?? 0) / 20);
@@ -91,6 +117,7 @@ function createGameAudio($) {
     function stop() {
       if (!players.delete(player)) return;
       clearTimeout(timer);
+      if (track === tracks.prep || track === tracks.shop) positions.set(track, audio.currentTime);
       audio.pause();
       audio.onended = audio.onerror = null;
       audio.removeAttribute('src');
@@ -143,6 +170,7 @@ function createGameAudio($) {
   }
   function changeMusic() {
     currentTrack?.stop();
+    if (scene === 'title') positions.clear();
     paused = false;
     startMusic();
   }

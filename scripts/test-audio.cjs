@@ -1,6 +1,7 @@
 // Offline media lifecycle checks for the file and Web Audio paths.
 'use strict';
 const path=require('node:path');
+const fs=require('node:fs');
 const {pathToFileURL}=require('node:url');
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -30,6 +31,15 @@ async function main(){
      const file=new URL(route.request().url()).pathname;
      if(file==='/')return route.fulfill({contentType:'text/html',body:'<input type="range" id="volumemusic"><input type="range" id="volumefx"><input type="checkbox" id="soundMute">'});
      if(!/^\/assets\/audio\/(bgm|se)\/[\w.-]+$/.test(file))return route.abort();
+     // A plain 200 response to a range request leaves the stream unseekable in Chrome.
+     const range=/^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range);
+     if(range&&file.endsWith('.oga')){
+      const bytes=fs.readFileSync(path.join(root,file));
+      const start=Number(range[1]),end=range[2]?Math.min(Number(range[2]),bytes.length-1):bytes.length-1;
+      return route.fulfill({status:206,contentType:'audio/ogg',headers:{
+       'Accept-Ranges':'bytes','Content-Range':`bytes ${start}-${end}/${bytes.length}`
+      },body:bytes.subarray(start,end+1)});
+     }
      return route.fulfill({path:path.join(root,file)});
     });
     await p.goto('http://localhost/');
@@ -69,10 +79,62 @@ async function main(){
     visibility(true);check(bgm()[0].paused,'hidden tab');
     toggle();visibility(false);sound.scene('clear');toggle();
     check(!bgm().length,'no belated jingle');
+    // Verify all stage and menu selections against the real files, with no network.
+    const musicByScene={
+     prep:'BGM-172',shop:'BGM-113',inquiry:'BGM-091',chase:'BGM-125',comedy:'BGM-149',
+     roof:'BGM-184',city:'BGM-042',factory:'BGM-168',abandoned:'CT-NV-23',
+     plant:'BGM-045',duchamp:'BGM-052',carolLand:'BGM-119',
+     sessrumnir:'PKPK-008',sanFimon:'BGM-196',eclipse:'BGM-171',
+     carolSummit:'BGM-069',wastelandSummit:'BGM-121'
+    };
+    const ready=async (player,scene)=>{
+     for(let n=0;n<150&&player&&!player.error&&(player.readyState<3||player.seeking);n++)await wait(20);
+     check(player&&player.readyState>=3&&!player.paused&&!player.error&&player.loop,'playable '+scene);
+    };
+    for(const [scene,id] of Object.entries(musicByScene)){
+     sound.scene(scene);
+     const player=bgm()[0];
+     check(bgm().length===1&&player.src.endsWith('MusMus-'+id+'.oga'),'track '+scene);
+     await ready(player,scene);
+     sound.scene(scene);
+     check(bgm()[0]===player&&player.plays===1,'no restart on redraw '+scene);
+     if(scene==='shop'){
+      player.currentTime=12;
+      await ready(player,scene);
+     }
+    }
+    sound.scene('shop');
+    await ready(bgm()[0],'shop return');
+    check(bgm()[0].currentTime>=11.9,'shop continues across visits');
+    sound.scene('quiet');
+    check(!bgm().length,'stop before victory cue');
+    if(!web){
+     mode='rogue';
+     for(const terrain of Object.keys(battleMaps)){
+      run={stage:{terrain},level:battleMaps[terrain].bosses?10:1,phase:'prep'};
+      check(battleMusic()===terrain&&musicByScene[terrain],'map '+terrain);
+     }
+     for(const phase of ['shop','prep','starter','route','clear','lost']){
+      run.phase=phase;
+      check(menuMusic('run')===(['starter','route'].includes(phase)?'prep':phase),'phase '+phase);
+     }
+     run.phase='event';
+     const scenes=new Set();
+     for(const {id} of journeyEvents){
+      run.event={id};
+      scenes.add(menuMusic('run'));
+     }
+     check(scenes.size===3&&[...scenes].every(key=>musicByScene[key]),'event themes');
+     mode='training';$('terrain').value='city';
+     for(const [id,key] of bossTerrainById){
+      roster=[templates[id]];
+      check(battleMusic()===key,'boss on city '+key);
+     }
+    }
    },web);
    assert.deepEqual(errors,[]);
    await p.close();
-   console.log((web?'Web Audio':'Local audio')+' mute, zero BGM, pause, scene changes and tab restoration OK');
+   console.log((web?'Web Audio':'Local audio')+' all 17 themes, scene changes, mute, pause and tab restoration OK');
   }
  }finally{await browser.close()}
 }

@@ -85,7 +85,7 @@ function lusterSheet(u,live,section,addAction){
  section('パッシブ能力');
  addAction('体は闘争を求める','士気基準値＋'+moraleSkillBonus.luster+'％。1秒ごとにPPを1回復。');
  addAction('最強の盾','9点以下のダメージをすべて無効にする。貫通攻撃の防御無視を無効にする。');
- addAction('カオス・マテリアル','PP5 ／ 物理攻撃の被弾時、その攻撃に対して防御＋10。');
+ addAction(upkeepSkills.luster.name,upkeepText(u)+'物理攻撃の被弾時、その攻撃に対して防御＋10。');
  addAction('騎士連盟 DARK リーダー','（このスキルは失われている）');
  section('SPE／カルマ');
  addAction('防衛本能','状態異常の付与を防ぐ。残り'+(live?u.guards:2)+'回。');
@@ -96,11 +96,8 @@ function lusterSheet(u,live,section,addAction){
  addAction('カバーリング','PP1 ／ 距離3以内の味方への物理攻撃・オープン・セサミを命中時に80％で肩代わりする。');
 }
 function lusterMaterial(u){
- if(!activationReady(u,5))return 0;
- spendPP(u,5);
- if(u.hp<=0)return 0;
+ if(u.upkeepFailed||u.hp<=0)return 0;
  u.shieldUntil=time+.26;
- log(team(u)+' カオス・マテリアル（PP5消費）：防御＋10');
  return 10;
 }
 function lusterReward(u){

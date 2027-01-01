@@ -88,6 +88,7 @@ function groundRoute(a,b){
  return [...via.filter(p=>distance(a,p)>floorEpsilon),b];
 }
 function clampPosition(u){
+ if(isDragon(u)){Object.assign(u,dragonAnchor(u));return}
  const floor=movementFloor();
  if(!floor){
   u.x=Math.max(movementBounds.left,Math.min(movementBounds.right,u.x));
@@ -105,6 +106,7 @@ function clampPosition(u){
 // Walking, pushing and dashing stop at the first edge, even for a large step.
 // A teleport may choose another deck, so it uses clampPosition instead.
 function groundStep(u,dx,dy){
+ if(isDragon(u))return;
  const floor=movementFloor();
  if(floor&&(dx||dy)){
   const f=floorTravel(floor.parts,u,{x:u.x+dx,y:u.y+dy});
@@ -136,16 +138,21 @@ function homeDeck(side){
 }
 function inDeployment(p,side){
  if(!inField(p))return false;
+ if(currentTerrain()==='eclipse')return true;
  if(activeFloor())return containsPoint(homeDeck(side),p);
  return side?p.x>=7.5:p.x<3.5;
 }
 function fitDeployment(){
+ for(const u of roster)if(isDragon(u))Object.assign(u,dragonAnchor(u));
  // Previously saved teams and move orders may have been set on an open field.
- if(!activeFloor())return;
- const placed=roster.filter(u=>inDeployment(u,u.side));
+ if(currentTerrain()==='eclipse')return;
+ const placed=roster.filter(u=>isDragon(u)||inDeployment(u,u.side));
  for(const u of roster){
   if(u.order?.kind==='move')clampPosition(u.order);
-  if(inDeployment(u,u.side))continue;
+  if(isDragon(u)||inDeployment(u,u.side))continue;
+  if(!activeFloor()){
+   Object.assign(u,openPosition(u.side,placed));placed.push(u);continue;
+  }
   const p=boxPoint(homeDeck(u.side),u);
   Object.assign(u,placed.every(v=>distance(v,p)>.6)?p:positionOnDeck(u.side,placed));
   placed.push(u);

@@ -80,7 +80,7 @@ async function main(){
    mode='rogue';beginRun();run.sharedFactor=25;
    document.querySelector('.unitChoice').click();
    unitCondition(0).givenName='DO_NOT_COLLECT';
-   chooseRoute(0);openDeployment();start();
+   run.routes[0].terrain='duchamp';chooseRoute(0);openDeployment();start();
    Object.assign(units[0],{dealt:42,friendlyDamage:7,selfDamage:3});
    for(const u of units)if(u.side===1)u.hp=0;
    for(let i=0;i<200&&state==='running';i++)tick(.05);
@@ -111,6 +111,15 @@ async function main(){
   const battle=stored.find(r=>r.kind==='battle'),actor=battle.members[0];
   assert.deepEqual([actor.damage,actor.friendlyDamage,actor.selfDamage],[42,7,3]);
   for(const u of [...battle.members,...battle.reinforcements])assert(u.friendlyDamage>=0&&u.selfDamage>=0);
+  const statue=battle.reinforcements.find(m=>m.side===2);
+  assert.equal(statue?.key,'goldHam/');
+  for(const patch of [{key:actor.key},{side:3}]){
+   const bad=structuredClone(battle);
+   Object.assign(bad.reinforcements.find(m=>m.side===2),patch);
+   assert.equal((await send([bad])).status,400);
+  }
+  assert.equal((await send([{...battle,terrain:'roof'}])).status,400);
+  assert.equal((await send([{...battle,members:[...battle.members,statue]}])).status,400);
   const malformed=structuredClone(battle);malformed.members[0].selfDamage=-1;
   assert.equal((await send([malformed])).status,400);
   const old=structuredClone(battle);old.id='a'.repeat(32);

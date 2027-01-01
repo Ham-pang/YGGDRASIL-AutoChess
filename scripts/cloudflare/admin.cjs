@@ -16,14 +16,14 @@ function query(sql){
  if(!response?.success)throw Error('D1 query failed');
  return response.results;
 }
-function deploy(){
+function deploy(updateSchema=true){
  const info=wrangler(['d1','info',db.database_name],true);
  if(!info.uuid||info.name!==db.database_name)throw Error('Unexpected D1 database');
  db.database_id=info.uuid;
  const conf=path.join(__dirname,'wrangler.remote.json');
  fs.writeFileSync(conf,JSON.stringify(config),{flag:'wx'});
  try{
-  wrangler(['d1','execute',db.database_name,'--remote','--file','schema.sql','--yes','--config',conf]);
+  if(updateSchema)wrangler(['d1','execute',db.database_name,'--remote','--file','schema.sql','--yes','--config',conf]);
   wrangler(['deploy','--config',conf]);
  }finally{fs.unlinkSync(conf)}
 }
@@ -49,12 +49,13 @@ function download(dest){
 }
 const [cmd,arg]=process.argv.slice(2);
 if(cmd==='deploy')deploy();
+else if(cmd==='deploy-worker')deploy(false);
 else if(cmd==='export')download(arg);
 else if(cmd==='stats'){
  const view={stage:'stage_stats',unit:'unit_stats',relic:'relic_stats'}[arg||'stage'];
  if(typeof view!=='string')throw Error('stage, unit, relic のいずれかを指定してください。');
  console.table(query('SELECT * FROM '+view+' ORDER BY 1,2,3'));
 }else{
- console.log('node scripts/cloudflare/admin.cjs  deploy | stats [stage|unit|relic] | export <new.json>');
+ console.log('node scripts/cloudflare/admin.cjs  deploy | deploy-worker | stats [stage|unit|relic] | export <new.json>');
  process.exitCode=1;
 }

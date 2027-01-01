@@ -35,9 +35,7 @@ function paintSpirit(owner,cfg,again=false){
  }
  const memberLook=pick(memberVariants.hyaku);
  const v=battleUnit({...templates[byKey.hyaku],memberLook,painterId:owner.id,side:owner.side,id:nextId++,...openPosition(owner.side,units)},cfg);
- v.servantBonus=5;
- for(const key of ['hp','pp','hit','evade','agi'])v.s[key]+=5;
- v.hp+=5;v.pp+=5;
+ applyServantBonus(v,cfg);
  units.push(v);
  if(mode==='rogue'&&!v.side)discover('units',unitKey(v));
  log(team(owner)+' 百物語：'+spiritNames[memberVariants.hyaku.indexOf(memberLook)]+'を'+(again?'再召喚':'召喚'));

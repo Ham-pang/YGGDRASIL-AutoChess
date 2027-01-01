@@ -17,14 +17,14 @@ const catSheets=['','Run','Down'].map(suffix=>{
  image.src='assets/images/sprites/beckoningCat'+suffix+'.png';
  return image;
 });
-function summonFoodCat(cfg){
+function summonFoodCat(cfg,side=0){
  const kuro=rng()<.1;
  const cat=kuro?templates[byKey.kuro]:{...templates[byKey.beckoningCat],memberLook:pick(memberVariants.beckoningCat)};
- const pos=activeFloor()?positionOnDeck(0,units,0,2):openPosition(0,units,true);
- const member=battleUnit({...cat,...pos,id:nextId++,side:0},cfg);
+ const pos=activeFloor()?positionOnDeck(side,units,0,2):openPosition(side,units,true);
+ const member=summonedUnit({...cat,...pos,id:nextId++,side},cfg);
  units.push(member);
  if(mode==='rogue')discover('units',unitKey(member));
- log('猫の餌：'+member.name+(kuro?'':'（'+catCoats[foodCatCoat(cat)]+'）')+'が自軍後方に出現');
+ log(team(member)+' 猫の餌：'+member.name+(kuro?'':'（'+catCoats[foodCatCoat(cat)]+'）')+'が自軍後方に出現');
 }
 function foodCatSheet(section,add){
  add('なし','攻撃しない');

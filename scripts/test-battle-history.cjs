@@ -84,7 +84,7 @@ async function main(){
    for(const v of [enemy,ally])attack(src,v,true,'train',0,false,[],src.y);
    const train={added:[src.dealt-dot[0],src.friendlyDamage-dot[1]],lost:[prev[0]-enemy.hp,prev[1]-ally.hp]};
    const doe=make('doe',1);doe.x=ally.x;
-   units=[doe,ally,enemy];tickPainVeils(2);
+   units=[doe,ally,enemy];tickPainVeils(2.5);
    const giant=make('snowGiant',1);
    units=[giant,ally,enemy];time=dotInterval;tickSnowWorld();
    const kuro=make('kuro',0);
@@ -97,7 +97,7 @@ async function main(){
   assert.deepEqual(checked.dot,[22,18,14]);
   assert(checked.train.lost.every(d=>d>0));
   assert.deepEqual(checked.train.added,checked.train.lost);
-  assert.deepEqual(checked.veil,[3,3,0]);
+  assert.deepEqual(checked.veil,[5,2,0]);
   assert.deepEqual(checked.snow,[4,4,2]);
   assert.equal(checked.before,6);assert.equal(checked.post,12);
   const rules=await dev.evaluate(()=>{
@@ -137,7 +137,7 @@ async function main(){
   });
   assert.deepEqual(rules.rates,[50,50,15,30]);
   assert.deepEqual(rules.fallback,[0,2]);
-  assert.deepEqual(rules.agi,[13,10]);
+  assert.deepEqual(rules.agi,[14,10]);
   assert.deepEqual(rules.rewards,[6,10,9,4]);
   assert.equal(rules.balance,9);assert.equal(rules.cap,8);
   assert.deepEqual(rules.invalid,[false,false,false]);
@@ -152,6 +152,7 @@ async function main(){
    showRun();document.querySelector('.unitChoice').click();
    run.beautyRescued=true;recruitGirl('SecretPlayerName');
    gainUnit(byKey.mohawk);gainUnit(byKey.mohawk);
+   run.routes[0].terrain='duchamp';
    const routes=run.routes.map(r=>r.ids.map(i=>unitKey(templates[i])));
    for(const turn of [0,1]){
     chooseRoute(turn);openDeployment();
@@ -227,6 +228,7 @@ async function main(){
   const fights=of('battle');
   assert.deepEqual(fights.map(r=>r.result),['loss','win','win']);
   assert.deepEqual(fights.map(r=>r.attempt),[1,2,1]);
+  assert(fights[0].reinforcements.some(m=>m.key==='goldHam/'&&m.side===2));
   assert.equal(fights[0].reward,null);
   assert.equal(fights[2].level,2);
   const stage=of('choice')[2].stage;

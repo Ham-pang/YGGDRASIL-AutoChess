@@ -135,7 +135,7 @@ function summonWinter(u,tyrant){
  const label=tyrant?'暴君':'冬将軍',count=tyrant?2:1,names=[];
  for(let j=0;j<count;j++){
   const template=templates[pick(pool)];
-  const ally=battleUnit({...template,...winterPosition(u,j),side:u.side,id:nextId++,winterOwner:u.id},settings());
+  const ally=summonedUnit({...template,...winterPosition(u,j),side:u.side,id:nextId++,winterOwner:u.id},settings());
   const looks=memberVariants[ally.type];
   if(looks)ally.memberLook=chooseLook(units.filter(v=>v.side===u.side&&v.hp>0).map(v=>v.memberLook),looks);
   ally.emergeAt=time;

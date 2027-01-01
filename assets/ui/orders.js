@@ -3,7 +3,7 @@
 const manualPlan={label:'めいれいさせろ',icon:'flag'};
 function orderUnits(){return state==='setup'?roster:units}
 function canIssueOrders(){return state==='setup'||state==='running'||state==='paused'}
-function canCommand(u){return canIssueOrders()&&u?.type!=='taroman'&&u?.type!=='beckoningCat'&&u?.side===0&&(state==='setup'||u.hp>0)}
+function canCommand(u){return canIssueOrders()&&!isDragon(u)&&u?.type!=='taroman'&&u?.type!=='beckoningCat'&&u?.side===0&&(state==='setup'||u.hp>0)}
 function orderPlan(u){return u.order?'manual':tacticOf(u)}
 function updateFieldHint(u){
  const hint=$('fieldHint');
@@ -127,6 +127,10 @@ function fieldPointer({x,y}){
  let hit,best=Infinity;
  for(const u of orderUnits()){
   if(state!=='setup'&&(u.hp<=0||u.ambush))continue;
+  if(isDragon(u)&&overDragonFace(u,x,y)){
+   if(!hit)hit=u;
+   continue
+  }
   const p=projectUnit(u),height=u.transformed?146:(spriteTop[u.type]??75)*(unitScale[u.type]??1);
   const dx=(x-p.x)/p.scale,dy=(p.y-y)/p.scale;
   if(Math.abs(dx)>=(u.winterCast?.kind==='sleigh'?78:u.type==='nikolaus'?44:u.transformed?74:30)||dy>=height||dy<=-12)continue;
@@ -163,7 +167,7 @@ function fieldClick(e){
   if(goal)issueOrder(u,goal);
   return;
  }
- if(state==='setup'&&u&&(mode!=='rogue'||u.side===0)&&inDeployment(pos,u.side)&&
+ if(state==='setup'&&u&&!isDragon(u)&&(mode!=='rogue'||u.side===0)&&inDeployment(pos,u.side)&&
    !roster.some(v=>v.id!==u.id&&distance(v,pos)<.6)){
   u.x=pos.x;u.y=pos.y;refresh();
  }

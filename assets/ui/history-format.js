@@ -11,7 +11,7 @@ globalThis.yggHistoryFormat=(()=>{
  const campOk=v=>tokens(v?.relics)&&Array.isArray(v.roster)&&v.roster.every(profileOk);
  // v2 records written before the split have a single, unclassified damage total.
  const hasDamageBreakdown=u=>[u.friendlyDamage,u.selfDamage].every(n=>Number.isFinite(n)&&n>=0);
- const combatantOk=u=>token(u?.key)&&[0,1].includes(u.side)&&[u.damage,u.healing,u.hpEnd].every(Number.isFinite)&&
+ const combatantOk=u=>token(u?.key)&&[u.damage,u.healing,u.hpEnd].every(Number.isFinite)&&
   (hasDamageBreakdown(u)||u.friendlyDamage===undefined&&u.selfDamage===undefined);
  function valid(r){
   if(r?.schema!==schema||!isId(r.id)||!token(r.version)||!Number.isSafeInteger(r.at)||r.at<0||r.at>8640000000000000)return false;
@@ -19,12 +19,15 @@ globalThis.yggHistoryFormat=(()=>{
    if(!Number.isInteger(r.level)||r.level<1||r.level>10||!isId(r.runId))return false;
   }else if(r.mode!=='training'||r.level!==0||r.kind!=='battle')return false;
   if(r.unit&&!profileOk(r.unit))return false;
+  // 黄金像は開戦後に追加される中立オブジェクト。初期編成の2陣営には含めない。
+  const teamMember=u=>combatantOk(u)&&(u.side===0||u.side===1);
+  const reinforcement=u=>teamMember(u)||(r.terrain==='duchamp'&&u?.key==='goldHam/'&&u.side===2&&combatantOk(u));
   switch(r.kind){
    case 'battle':
     return ['win','loss','draw'].includes(r.result)&&Number.isFinite(r.seconds)&&r.seconds>=0&&
      token(r.stage)&&token(r.terrain)&&tokens(r.relics)&&Array.isArray(r.members)&&r.members.length<=50&&
-     [0,1].every(s=>r.members.some(u=>u?.side===s))&&r.members.every(combatantOk)&&
-     (r.reinforcements==null||Array.isArray(r.reinforcements)&&r.reinforcements.every(combatantOk))&&
+     [0,1].every(s=>r.members.some(u=>u?.side===s))&&r.members.every(teamMember)&&
+     (r.reinforcements==null||Array.isArray(r.reinforcements)&&r.reinforcements.every(reinforcement))&&
      r.members.concat(r.reinforcements||[]).every(m=>hasDamageBreakdown(m)===hasDamageBreakdown(r.members[0]))&&
      (!r.before||campOk(r.before))&&(!r.after||campOk(r.after))&&(!r.options||Array.isArray(r.options)&&r.options.every(routeOk));
    case 'starter':return tokens(r.options);

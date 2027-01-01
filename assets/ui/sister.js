@@ -124,7 +124,7 @@ function summonDiarySister(u,dt){
   if(selected===fallen.id)selected=u.id;
  }
  const cfg=settings(),pos=openPosition(u.side,units.filter(v=>v.hp>0));
- const member=battleUnit({...sisterTemplate,...pos,side:u.side,id:nextId++,diaryOwner:u.id},cfg);
+ const member=summonedUnit({...sisterTemplate,...pos,side:u.side,id:nextId++,diaryOwner:u.id},cfg);
  applyServantBonus(member,cfg);
  units.push(member);
  u.readAt=time;

@@ -54,6 +54,7 @@ pnpm --dir scripts/cloudflare exec wrangler login --scopes account:read user:rea
 
 - 受信先は `https://ygg-autochess-stats.ygg-autochess.workers.dev/v1/plays`。送信元は `https://ham-pang.github.io`。公開APIはPOSTとブラウザの事前確認だけを受け付ける。管理用の読み取りはWranglerが行う。
 - [受信処理](worker.mjs)と[共通の記録形式](../../assets/ui/history-format.js)を変更したら、プレイヤーの端末にある旧バージョンとの互換性を確認する。Playwrightを利用できる環境で `node scripts/cloudflare/test.cjs` を実行し、ローカルで送信許可、再送、重複、読み込み、集計を検証できる。
-- 更新には `node scripts/cloudflare/admin.cjs deploy` を使う。既存の同名D1を参照し、[SQL](schema.sql)で未作成の表とビューを作ってWorkerを更新する。ダメージ内訳を反映するため、集計用ビュー `unit_stats` だけを再作成する。保存済みの戦績は書き換えない。ゲーム本体の公開は別手順。
+- 受信処理だけを更新するときは `node scripts/cloudflare/admin.cjs deploy-worker` を使う。D1のテーブルやビューは変更しない。
+- スキーマも更新するときは `node scripts/cloudflare/admin.cjs deploy` を使う。既存の同名D1を参照し、[SQL](schema.sql)で未作成の表とビューを作ってWorkerを更新する。ダメージ内訳を反映するため、集計用ビュー `unit_stats` だけを再作成する。保存済みの戦績は書き換えない。ゲーム本体の公開は別手順。
 - 通信は1回24件・192 KiBまで。同じIDの再送は無視する。送信元の制限と送信頻度の制限は悪用を抑えるためのもの。プレイヤー本人や記録の正しさを保証する仕組みはない。極端な記録は検証してから分析する。
 - 集計や出力は保存数に応じて読み取りを消費する。無料枠の上限は [Workers](https://developers.cloudflare.com/workers/platform/pricing/)、[D1の料金](https://developers.cloudflare.com/d1/platform/pricing/)、[D1の制限](https://developers.cloudflare.com/d1/platform/limits/)を参照。

@@ -26,7 +26,7 @@ const duoMoves={
  eggFire:{name:'しゃくねつ',range:3,area:'fan',arc:Math.PI/2,power:[10,0],pierce:true,duration:1.02,impact:.60,info:'中距離・扇状90° ／ 灼熱の炎で10D6。防御無視。'},
  eggIce:{name:'かがやくいき',range:3,area:'fan',arc:Math.PI/2,power:[10,0],pierce:true,duration:1.02,impact:.60,info:'中距離・扇状90° ／ 凍える息で10D6。防御無視。'},
  eggArmor:{name:'スクルト',range:0,duration:1.16,impact:.66,info:'全域 ／ 3Rの間、二人の防御力＋5。'},
- eggDance:{name:'メダパニダンス',range:3,duration:1.16,impact:.66,info:'中距離・範囲 ／ 自身から半径3以内の敵に混乱を付与。'},
+ eggDance:{name:'メダパニダンス',range:3,duration:1.16,impact:.66,info:'自身から半径3以内の敵と個別にSS対抗。命中した敵に混乱を付与する。ダメージなし。'},
  eggRevive:{name:'ザオラル',range:0,duration:1.16,impact:.66,info:'全域 ／ 50％の確率で戦闘不能のチキーラを最大HPの半分で蘇生。'},
  eggHeal:{name:'ベホマラー',range:0,duration:1.16,impact:.66,info:'全域 ／ 自身とチキーラのHPを5D6回復。'},
  birdChop:{name:'通常攻撃',range:1,contact:true,duration:.56,impact:.31,info:'近距離・接触 ／ チョップで6D6。ときどき破壊者を発動。'},
@@ -240,8 +240,8 @@ function resolveDuoMove(u,cast){
  const t=opponents.find(v=>v.id===cast.target||v.ownerId===cast.target);
  if(key==='eggDance'){
   for(const v of opponents){
-   if(v.ownerId!=null||distance(u,v)>move.range||attackWall(u,v)||guardStatus(v,'混乱'))continue;
-   v.confused=true;popup(v,'混乱','#edacff');battleFlash(v,'mind',95,.52,38);
+   if(v.ownerId!=null||distance(u,v)>move.range||attackWall(u,v))continue;
+   attack(u,v,false,key);
   }
   return;
  }
@@ -296,7 +296,7 @@ function releaseCheck(u,attribute,target,baseDice,opponent){
  const dice=baseDice+(u.releaseDice?.[attribute]||0)+frontReleaseYell(u)+sisterDice(u,opponent)+charismaDice(u);
  // Summons without parameters (Our Family) still get their escape die.
  const base=attribute==='str'?(u.p[0]??0)+opposedModifier(u):u.p[attribute==='mind'?3:1]+checkModifier(u);
- const value=base+brotherBonus(u,opponent)+rollCheck(u,dice);
+ const value=base+doeCorrosion(u)+brotherBonus(u,opponent)+rollCheck(u,dice);
  if(isDuo(u)&&value<target){
   const gains=u.releaseDice??={};
   gains[attribute]=(gains[attribute]||0)+2;

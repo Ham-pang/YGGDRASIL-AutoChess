@@ -1,5 +1,5 @@
 // カイルが所有・編成の1枠を使う。戦闘中は3人が別々に手番を持つ。
-const trioLightInterval=15;
+const trioLightInterval=15,trioBattleStars=3;
 const christmasTrio=[
  ['kyle','カイル'],
  ['tony','トニー'],
@@ -35,6 +35,7 @@ function startChristmasTrio(cfg){
    const ally=battleUnit({...template,...trioPosition(kyle,j),side:kyle.side,tactic:kyle.tactic,id:nextId++},cfg);
    units.push(ally);
    members.push(ally);
+   registerMoraleCost(ally);
   }
   for(const member of members){
    member.trio=teamState;
@@ -67,7 +68,7 @@ function tickChristmasLight(){
   const source=units.find(v=>v.trio===group&&v.hp>0);
   if(!source||units.filter(v=>v.lightOwner===group.id&&v.hp>0).length>=2)continue;
   const memberLook=chooseLook(units.filter(v=>v.side===source.side&&v.hp>0).map(v=>v.memberLook),memberVariants.apostle);
-  const ally=battleUnit({...templates[byKey.apostle],...lightPosition(source),side:source.side,
+  const ally=summonedUnit({...templates[byKey.apostle],...lightPosition(source),side:source.side,
    id:nextId++,lightOwner:group.id,memberLook},settings());
   units.push(ally);
   effects.push({x:ally.x,y:ally.y,winter:'snow',ttl:.65});
@@ -125,7 +126,7 @@ function trioSheet(u,section,addAction){
  addAction('武器攻撃','射程'+u.range+' ／ 拳銃で敵1体を攻撃する。威力4D6＋0。');
  addAction('手榴弾','射程6・半径2 ／ 消費なし。威力5D6、通常命中時は半減。敵を2体以上巻き込めるときに優先する。3人で残り'+(u.trio?.grenadesLeft??2)+'回。');
  section('パッシブ能力');
- addAction('我らが望むはただ一つ','カイルの出撃時にトニーとレインが参戦。3人でスキルと使用回数を共有し、1人でも生存していれば効果が続く。');
+ addAction('我らが望むはただ一つ','カイルの出撃時にトニーとレインが参戦。バトル中、この3人は★'+trioBattleStars+'ユニットとして扱う。3人でスキルと使用回数を共有し、1人でも生存していれば効果が続く。');
  addAction('聖夜への灯火',trioLightInterval+'秒ごとに戦場のどこかに【クリスマスの使徒・少数派】を1体召喚する。この効果で同時に生存できるのは2体まで。');
  section('SPE／カルマ');
  addAction('絆','加入時に因子＋3Rd、持ち越し上限＋3Rd。3人で因子を共有し、エールの補正量が＋1D6される。');

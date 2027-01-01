@@ -610,7 +610,7 @@ function eventCombatStats(unit,skill,slot,replay,ev=replay?null:run.event){
    certain=true;use='foresight';cost=11;names.push(type==='marina'?'奇跡の御業':'未来視');
   }else if(hidden){use='hidden';names.push('潜伏上手／SS')}
   else if(type==='courier'){dice+=2;names.push('オキニのローラーシューズ')}
-  else if(type==='omerta'&&pp>=4){value+=5;cost=4;names.push('投足回避')}
+  else if(type==='omerta'){value+=5;names.push('投足回避')} // イベント判定ではラウンドが経過しない。
   else if(type==='soboro'&&pp>=6){dice++;cost=6;names.push('とんずら')}
  }
  if(cost)names.push('PP'+cost);

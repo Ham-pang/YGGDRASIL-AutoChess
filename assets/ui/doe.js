@@ -5,9 +5,16 @@ function doeEncounterIds(){
  const candidates=pcs.filter(i=>hasAffiliation(templates[i],'テセウス'));
  return [byKey.doe,...sample(candidates,2)];
 }
+const bossSummonInterval=5;
+function doeCorrosion(u){
+ return u?.type==='doe'&&u.hp>0&&u.hp*2<=u.s?.hp?5:0;
+}
+function activeCharisma(v){
+ return v.type==='doe'&&!v.leftBattle&&!v.faint&&!v.venomPending&&(v.hp==null||v.hp>0);
+}
 function charismaDice(u,lineup=units){
  // Look up the living source at the roll, including for units that just joined or changed sides.
- return Number(!!u&&lineup.some(v=>v.type==='doe'&&v.side===u.side&&(v.hp==null||v.hp>0)));
+ return Number(!!u&&lineup.some(v=>v.side===u.side&&activeCharisma(v)));
 }
 
 let doeClouds=[];
@@ -20,7 +27,7 @@ function doeAction(u,t,enemies){
  const d=distance(u,t);
  if(d<=1&&clearFooting(u,t)&&!attackWall(u,t)){
   const venom=u.hp<=u.s.hp*.30&&rng()<.30;
-  u.intent=venom?'ペインベノム':'通常攻撃';
+  u.intent=venom?'ペイン・ベノム':'通常攻撃';
   attack(u,t,venom,venom?'painVenom':'doePunch');
  }else if(d<=eruptionRange&&rng()<.5){
   u.intent='イラプション';
@@ -43,22 +50,50 @@ function beginPainVenom(actor,target,score){
  const dx=gap?(target.x-actor.x)/gap:face,dy=gap?(target.y-actor.y)/gap:0;
  venomGrabs.push({actor,target,face,dx,dy,start:time,hp:target.hp,cue:0});
  actor.venomCasting=true;
- actor.intent='ペインベノム';
+ actor.intent='ペイン・ベノム';
  actor.facing=face;
  actor.kx=actor.ky=target.kx=target.ky=0;
  target.venomPending=true;
  target.hp=0;
- target.intent='ペインベノム';
- releaseHold(target,'ペインベノム');
+ target.intent='ペイン・ベノム';
+ releaseHold(target,'ペイン・ベノム');
  droppedFromBattle(target);
  cancelAmbushTarget(target);
  target.haloCast=target.diaryCast=target.duoCast=target.superCast=target.flurryCast=target.chargeTarget=target.grenadeAt=null;
  target.swingUntil=target.walkUntil=target.throwUntil=time;
- log(team(actor)+' ペインベノム → '+target.name+' 命中（'+score+'）');
+ log(team(actor)+' ペイン・ベノム → '+target.name+' 命中（'+score+'）');
+}
+function endPainVenom(grab,interrupted){
+ const index=venomGrabs.indexOf(grab);
+ if(index<0)return;
+ venomGrabs.splice(index,1);
+ const {actor,target,hp}=grab;
+ delete actor.venomCasting;
+ if(actor.intent==='ペイン・ベノム')actor.intent='';
+ delete target.venomPending;
+ if(!units.includes(target))return;
+ // 拘束中のHP0は一時退場用。中断なら被ダメージ・戦闘不能・復活の処理を通さない。
+ target.hp=hp;
+ target.intent='';
+ if(interrupted){
+  target.hitUntil=0;
+  target.flash=0;
+  log(team(actor)+' ペイン・ベノム中断 → '+target.name+' が戦闘に復帰');
+  return;
+ }
+ log(team(actor)+' ペイン・ベノム炸裂 → '+target.name+' HP0');
+ hurt(target,hp,{source:actor,attackKind:'painVenom',showHit:false});
 }
 function advancePainVenom(){
- for(let i=venomGrabs.length-1;i>=0;i--){
-  const grab=venomGrabs[i],{actor,target,start,hp,dx,dy}=grab,age=time-start;
+ if(!venomGrabs.length)return;
+ // 炸裂への反撃で、同時進行中の別の拘束が中断されることもある。
+ for(const grab of venomGrabs.slice()){
+  const {actor,target,start,dx,dy}=grab,age=time-start;
+  if(!target.venomPending)continue;
+  if(actor.hp<=0||actor.faint||actor.leftBattle||!units.includes(actor)){
+   endPainVenom(grab,true);
+   continue;
+  }
   while(grab.cue<venomCues.length&&age+1e-8>=venomCues[grab.cue][0]){
    sound.play(venomCues[grab.cue++][1],{priority:true});
   }
@@ -67,18 +102,7 @@ function advancePainVenom(){
    // Follow the same floor boundaries as other knockbacks, including the plant stairs.
    groundStep(target,dx*2.3,dy*2.3);
   }
-  if(age+1e-8<venomDuration)continue;
-  venomGrabs.splice(i,1);
-  delete actor.venomCasting;
-  if(actor.intent==='ペインベノム')actor.intent='';
-  delete target.venomPending;
-  if(!units.includes(target))continue;
-  // The poison is committed even if John fell during the animation. Re-enter
-  // the normal fatal-hit path once, including revival and team rescues.
-  target.hp=hp;
-  target.intent='';
-  log(team(actor)+' ペインベノム炸裂 → '+target.name+' HP0');
-  hurt(target,hp,{source:actor,attackKind:'painVenom',showHit:false});
+  if(age+1e-8>=venomDuration)endPainVenom(grab,false);
  }
 }
 
@@ -233,9 +257,9 @@ function tickPainVeils(dt){
     contacts.delete(v.id);continue;
    }
    const elapsed=(contacts.get(v.id)||0)+dt;
-   if(elapsed+1e-8<2){contacts.set(v.id,elapsed);continue}
-   contacts.set(v.id,elapsed-2);
-   const n=hurt(v,3,{source:boss,attackKind:'painVeil',showHit:false});
+   if(elapsed+1e-8<dotInterval){contacts.set(v.id,elapsed);continue}
+   contacts.set(v.id,elapsed-dotInterval);
+   const n=hurt(v,v.side===boss.side?2:5,{source:boss,attackKind:'painVeil',showHit:false});
    if(n)log(team(boss)+' ペイン・ヴェール → '+v.name+' に'+n+'ダメージ');
    if(boss.hp<=0)break;
   }
