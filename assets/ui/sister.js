@@ -61,13 +61,13 @@ function siblingInfo(u,el,lineup){
 }
 function sisterSheet(u,section,addAction){
  const diary=u.type==='sisterDiary';
- addAction('通常攻撃','消費なし ／ 射程1・接触 ／ 包丁で切りつける。'+(diary?'PP不足時に使用。':''));
+ addAction('通常攻撃','包丁で切りつける。'+(diary?'PP不足時に使用。':''),{pp:0,range:1});
  if(diary){
-  addAction('妹弾','PP1 ／ 射程6 ／ 妹を発射して攻撃する。着弾した妹はミンチになる。');
-  addAction('妹メテオ','PP4 ／ 射程6・前方90° ／ 斜め上から降ってきた大量の妹が、顔から突っ込む範囲攻撃。扇内に敵が2体以上いるときに優先。着弾した妹はミンチになる。');
+  addAction('妹弾','妹を発射して攻撃する。着弾した妹はミンチになる。',{pp:1,range:6});
+  addAction('妹メテオ','斜め上から降ってきた大量の妹が、顔から突っ込む範囲攻撃。扇内に敵が2体以上いるときに優先。着弾した妹はミンチになる。',{pp:4,range:6,shape:'扇状90°'});
  }
  section('パッシブ能力');
- if(diary)addAction('質量を持った妹','PP4 ／ あなたには生き別れた血の繋がっていない妹がいた！　戦闘開始から1R（'+roundSeconds+'秒）ごとに★１ユニット【妹】を1体召喚。同時に2体まで。');
+ if(diary)addAction('質量を持った妹','あなたには生き別れた血の繋がっていない妹がいた！　戦闘開始から1R（'+roundSeconds+'秒）ごとに★１ユニット【妹】を1体召喚。同時に2体まで。',{pp:4});
  addAction(sisterLinkName(u),'参戦時、敵味方を問わず【妹】以外から1体を抽選し、【兄】を付与。妹が戦闘不能の間は無効。復帰すると同じ相手に戻る。');
  addAction('お兄ちゃん？','兄がこの妹以外の相手に行う判定は＋1。妹が自分の兄に行う判定は＋1D6。ダメージ判定も含む。同じ兄に妹が複数いる場合は妹ごとに加算。');
  section('SPE／カルマ');
@@ -141,7 +141,7 @@ function diaryAction(u,t,enemies){
  const meteor=fan.length>=2&&(u.pp>=4||creationAvailable(u,4));
  const cost=meteor?4:1;
  if(!ensurePP(u,cost)){
-  if(distance(u,t)<=1&&clearFooting(u,t)){attack(u,t,false,'normal');resonate(u,t)}
+  if(distance(u,t)<=normalAttackRange(u)&&clearFooting(u,t)){attack(u,t,false,'normal');resonate(u,t)}
   burnAfterAction(u);return;
  }
  spendPP(u,cost);
@@ -179,10 +179,11 @@ function advanceDiaryCast(u){
   igniteDrums(from,inside,u);
   const targets=areaTargets(u,enemies.filter(inside),false,'sisterMeteor',0,[],from);
   const mods=Array(areaBoost(u,targets,'sisterMeteor',null,from)).fill('areaAim');
+  const strike=prepareAreaAttack(u,false,'sisterMeteor',{mods,origin:from});
   sound.play('grenade');
   for(const v of targets){
    if(u.hp<=0||u.stun>0)break;
-   if(v.hp>0||v.ownerId!=null)attack(u,v,false,'sisterMeteor',0,false,mods,null,new Set(),from);
+   if(v.hp>0||v.ownerId!=null)strike(v);
   }
   if(u.hp>0)resonate(u,targets[0]);
  }else if(victim){

@@ -12,14 +12,14 @@ function winterUnit(u){return u.type==='nikolaus'||snowBody(u)}
 function winterSheet(u,section,add){
  if(u.type==='snowGiant')return snowGiantSheet(section,add);
  if(u.type==='snowGolem'){
-  add('雪投げ','消費なし ／ 射程4。雪玉を投げる。命中＋1D6、威力3D6＋8。');
+  add('雪投げ','雪玉を投げる。命中＋1D6、威力3D6＋8。',{pp:0,range:4});
   section('パッシブ能力');
   add('雪の身体','低温による状態異常を無効化し、低温ダメージを半減。高温ダメージは1.2倍。');
   return;
  }
- add('冬将軍','スノーゴーレムを1体召喚。自陣営が災いの箱を取った個数分、次の召喚から1回ずつスノージャイアントに変わる。');
- add('悪夢の贈り物','射程6 ／ 象撃ち銃でプレゼントを発射。武器攻撃6D6＋0。この攻撃への回避−16。');
- add(sleighLabel,'機械仕掛けのソリで戦場を横断する。走行中、自身を中心に半径'+sleighMistRadius+'以内の敵に命中−'+sleighMistBase+'を5秒間付与。ニコラウスのHPが半分以下の間は、付与済みの霧も含めて命中−'+sleighMistBoosted+'。1回の走行につき各敵1回。再付与で時間を更新。');
+ add('冬将軍','スノーゴーレムを1体召喚。自陣営が災いの箱を取った個数分、次の召喚から1回ずつスノージャイアントに変わる。',{pp:0});
+ add('悪夢の贈り物','象撃ち銃でプレゼントを発射。武器攻撃6D6＋0。この攻撃への回避−16。',{pp:0,range:6});
+ add(sleighLabel,'機械仕掛けのソリで戦場を横断する。走行中、周囲の敵に命中−'+sleighMistBase+'を5秒間付与。ニコラウスのHPが半分以下の間は、付与済みの霧も含めて命中−'+sleighMistBoosted+'。1回の走行につき各敵1回。再付与で時間を更新。',{pp:0,range:'自身',radius:sleighMistRadius});
  section('パッシブ能力');
  add('状態異常無効','瞬間免疫・異常耐性。状態異常を受けない。');
  section('SPE／カルマ');

@@ -3,17 +3,16 @@ const puddleRadius=1;
 meikaArt.src='assets/images/sprites/meika.png';
 puddleArt.src='assets/images/sprites/meikaPuddle.png';
 function meikaSheet(u,section,addAction){
- addAction('炎劇上映','PP4 ／ 炎属性・中距離・貫通攻撃 4D6＋1');
- addAction('＋炎上包囲','PP3 ／ 炎劇上映の命中時に炎上。炎属性の3ダメージ×1D6回');
- addAction('炎泳','PP1 ／ 炎劇上映のPP不足時、炎属性・中距離攻撃 4D6＋1');
+ addAction('炎劇上映','敵1体に4D6＋1の貫通攻撃。',{pp:4,range:3});
+ addAction('＋炎上包囲','炎劇上映の命中時に炎上を付与。3ダメージを1D6回与える。',{pp:3,range:'併用'});
+ addAction('炎泳','炎劇上映を使うPPが足りないとき、敵1体に4D6＋1。',{pp:1,range:3});
  section('パッシブ能力');
- addAction('炎幕','PP2 ／ 炎属性。開戦時に半径'+puddleRadius+'の水たまりを2か所設置。踏んだ敵にSS対抗で4D6＋1。以後1R、炎に入った敵味方に3ダメージ。');
+ addAction('炎幕','開戦時に水たまりを2か所設置。踏んだ敵に4D6＋1。以後1R、炎に入った敵味方に3ダメージ。',{pp:2,range:'設置',radius:puddleRadius});
  addAction('メイド奥義','激励を自身を含む味方全体に拡大');
  section('SPE／カルマ');
  addAction('激励','味方のHPかPPが半分以下なら、残り割合の低い項目を全員2D6回復。残り'+(u.cheers??3)+'回');
  addAction('演技派','自身を含む味方のHPかPPが半分以下なら全員のHP・PPを2D6回復。残り'+(u.actingUsed?0:1)+'回');
  section('汎用AE');
- for(const k of ['命中','回避'])addAction(k+'ブーストLv1・Lv2','PP3で＋1D6、PP6で＋2D6。各50％で独立に発動。同時発動でLv3。');
 }
 function meikaSupport(u){
  if(u.hp<=0)return;
@@ -67,7 +66,7 @@ function tickPuddle(trap){
  trap.inside=new Set(inside.map(v=>v.id));
 }
 function meikaTurn(u,t,enemies,dt){
- if(!actionReady(u)||distance(u,t)>3){steer(u,t,3,enemies,dt);return}
+ if(!actionReady(u)||distance(u,t)>u.range){steer(u,t,u.range,enemies,dt);return}
  beginAction(u);
  if(!loseMainAction(u)){
   tryRecoveryB(u);
@@ -110,7 +109,7 @@ function drawPuddle(c,trap,p){
 }
 function drawWaterJet(c,a,b,age){
  if(age<.1||age>.65)return;
- const x=a.x+Math.sign(b.x-a.x)*39*a.scale,y=a.y-67*a.scale;
+ const x=a.x+Math.sign(b.x-a.x)*26*a.scale,y=a.y-77*a.scale;
  const dx=b.x-x,dy=b.y-36*b.scale-y;
  c.save();
  if(age<.34){
@@ -126,6 +125,11 @@ function drawWaterJet(c,a,b,age){
  if(age>.24)battleSprites.paint(c,'fire',(age-.24)/.41,b.x,b.y,80*b.scale,false);
  c.restore();
 }
+// 靴底から顎までの位置。水鉄砲を構える動作と倒れる動作はコマごとに合わせる。
+const meikaLayout=[
+ [61,9],[61,8],[61,9],[61,8],[65,-1],[63,0],[61,1],[63,0],
+ [63,0],[61,-9],[38,5],[15,-4]
+].map(([neck,x],i)=>[neck,x,.79,i===11?1.12:1.17,1,i===11?1:0]);
 function drawMeika(c,i){
  if(!meikaArt.naturalWidth)return;
  const row=F(i/4),col=i%4;
@@ -133,5 +137,5 @@ function drawMeika(c,i){
  const left=edges[col],top=[0,356,720][row],bottom=[356,720,1086][row];
  const center=[180,535,896,1262,178,520,876,1234,179,504,857,1254][i];
  const scale=.26;
- c.drawImage(meikaArt,left,top,edges[col+1]-left,bottom-top,(left-center)*scale,(top-[346,712,1068][row])*scale,(edges[col+1]-left)*scale,(bottom-top)*scale);
+ drawFittedPose(c,meikaArt,i,left,top,edges[col+1]-left,bottom-top,(left-center)*scale,(top-[346,712,1068][row])*scale,scale,meikaLayout[i]);
 }

@@ -3,22 +3,27 @@
 // ギドラビシュナ竜。戦場の当たり判定と顔の描画位置は独立。
 const dragonEncounter='愛と憎しみの果て';
 const dragonMoves={
- vishnul:['未完模倣：垂裳凛然の夜','射程全域／敵単体に光の杭を放つ。威力10D6、貫通。'],
- brahmal:['未完模倣：Delattante','敵全員に命中一括・回避個別。命中した相手の行動値を1R半減する。ダメージなし。'],
- vishival:['未完模倣：電車でＧＯ！','全域／高さと進行方向をランダムに決め、列車で敵を攻撃して押し出す。初回は2両で威力5D6。以降は発動ごとに1両、威力5D6ずつ増加。各敵に1編成につき1回判定。']
+ vishnul:['未完模倣：垂裳凛然の夜','敵単体に光の杭を放つ。威力10D6、貫通。'],
+ brahmal:['未完模倣：Delattante','敵全員を狙い、命中した相手の行動値を1R半減する。ダメージなし。'],
+ vishival:['未完模倣：電車でＧＯ！','高さと進行方向をランダムに決め、列車で敵を攻撃して押し出す。初回は2両で威力5D6。以降は発動ごとに1両、威力5D6ずつ増加。各敵に1編成につき1回判定。']
 };
 const dragonExtras={
- vishnul:['未完模倣：スーパーカリフラジリスティックエクスピアリドーシャス','射程全域／狙った敵を中心に半径4の敵から重複ありで10回抽選。マグタフを降らせ、1発ごとに命中・回避を判定する。物理1D6。命中ごとにHPが減っている戦闘可能な味方（自身を含む）からランダムに1体のHPを1D6回復。'],
- brahmal:['未完模倣：第三者視点','全域／精神。敵全員とSS対抗（攻撃一括・防御個別）。命中した敵に混乱を付与する。ダメージなし。']
+ vishnul:['未完模倣：スーパーカリフラジリスティックエクスピアリドーシャス','狙った敵とその周囲の敵から重複ありで10回抽選。マグタフを降らせ、1発ごとに命中・回避を判定する。1発につき1D6。命中ごとにHPが減っている戦闘可能な味方（自身を含む）からランダムに1体のHPを1D6回復。'],
+ brahmal:['未完模倣：第三者視点','敵全員を狙い、命中した相手に混乱を付与する。ダメージなし。']
 };
 const dragonRevival='未完模倣：本当に全く以て役に立たない銃';
 function dragonSheet(u,section,addAction){
- addAction('ミサイル','射程全域／物理・範囲。着弾点から半径3の敵を爆撃する。命中一括・回避個別。通常命中で威力半減、倍差命中で等倍。');
- addAction(...dragonMoves[u.type]);
- if(dragonExtras[u.type])addAction(...dragonExtras[u.type]);
+ addAction('ミサイル','着弾地点の周囲の敵に10D6。',{pp:0,range:'全域',radius:dragonRadius});
+ addAction(...dragonMoves[u.type],{pp:0,range:'全域'});
+ if(dragonExtras[u.type])addAction(...dragonExtras[u.type],{pp:0,range:'全域',radius:u.type==='vishnul'?4:null});
  section('パッシブ能力');
- addAction('巨体','回避成功時も通常命中としてダメージ判定の結果をさらに半減し、追加効果を無効化する。');
+ addAction('巨体','通常回避時は通常命中のダメージをさらに半減し、追加効果を無効化。倍差回避時は完全回避する。');
  addAction(dragonRevival,'戦闘不能から2R後、HPを6D6回復して復活する。味方が全滅すると復活できない。');
+ addAction('でたらめをやってごらん','各ラウンド開始時に各首がランダムな1地点を選ぶ。その時点で範囲内の敵はラウンド終了まで命中・回避（SS対抗を含む）が補正なしの5D6＋0／ギャンブルになる。',{range:'全域',radius:3});
+ addAction('未完模倣：カオスのジャージ式','各ラウンド最初の物理攻撃被弾時、防御＋15。');
+ addAction('未完模倣：悪意の感知','自身を狙う命中判定に常時−4。自身のHPが最大値の半分以下なら−8。');
+ section('汎用AE');
+ addAction('カウンター','倍差回避時、攻撃してきた相手に【'+dragonMoves.vishnul[0]+'】で反撃。10D6の貫通攻撃。',{pp:1,range:'全域'});
 }
 const dragonHeads=[
  {type:'vishnul',name:'左藤ビシュヌル',agi:8,x:0,y:2.5,dir:1,row:0,pivot:55,launch:[87,75]},
@@ -33,6 +38,33 @@ function dragonPoses(u){
 }
 const dragonRadius=3,dragonRelease=.32;
 function isDragon(u){return !!dragonByType[u?.type]}
+function dragonRound(at=time){return F((at+1e-8)/roundSeconds)}
+function dragonGamble(u){return u.dragonGambleRound!=null&&u.dragonGambleRound===dragonRound()}
+function dragonMalice(u){return isDragon(u)?(u.hp*2<=u.s.hp?8:4):0}
+function dragonJersey(u){
+ if(!isDragon(u)||u.jerseyRound===dragonRound())return 0;
+ u.jerseyRound=dragonRound();
+ popup(u,'防御＋15','#acdafe');
+ log(team(u)+' 未完模倣：カオスのジャージ式　防御＋15');
+ return 15;
+}
+function startDragonRound(){
+ const round=dragonRound();
+ for(const head of units){
+  if(!isDragon(head)||!onBattlefield(head)||head.leftBattle)continue;
+  const p=taroPoint();
+  effects.push({...p,myth:true,radius:dragonRadius,ttl:1.1});
+  const names=[];
+  for(const v of units){
+   if(v.side===head.side||!onBattlefield(v)||v.leftBattle||distance(v,p)>dragonRadius)continue;
+   names.push(v.name);
+   if(v.dragonGambleRound===round)continue;
+   v.dragonGambleRound=round;
+   popup(v,'5D6 ギャンブル','#ffc650');
+  }
+  log(team(head)+' でたらめをやってごらん → '+(names.join('・')||'対象なし'));
+ }
+}
 function dragonAnchor(u){
  const h=dragonByType[u.type];
  return {x:h.x,y:activeFloor()&&h.y===0? .8:h.y};
@@ -45,11 +77,11 @@ function placeDragon(u){
 }
 function dragonTurn(u,t,replyTo){
  if(!actionReady(u))return;
- beginAction(u,replyTo);
+ const chain=beginAction(u,replyTo);
  if(!loseMainAction(u)){
   u.missileAt=time;
   const start=time+dragonRelease,from={x:u.x,y:u.y},mouth=dragonFrame(u,start).mouth;
-  const choice=F(rng()*(dragonExtras[u.type]?3:2)),missile=choice===0;
+  const choice=replyTo?1:F(rng()*(dragonExtras[u.type]?3:2)),missile=choice===0;
   u.dragonExtraAt=choice===2?time:null;
   if(choice===2){
    if(u.type==='vishnul'){
@@ -64,7 +96,7 @@ function dragonTurn(u,t,replyTo){
     sound.play('mental');
    }
    log(team(u)+' '+dragonExtras[u.type][0]+' → '+(u.type==='vishnul'?t.name+'の周囲':'敵全員'));
-  }else if(!missile&&u.type==='vishival'){
+  }else if(!replyTo&&!missile&&u.type==='vishival'){
    const dir=rng()<.5?1:-1,y=rng()*5,cars=(u.trainCars??1)+1;
    u.trainCars=cars;
    trains.push({u,dir,from,y,trackY:activeFloor()?project(5.5,y).y:null,start,x:dir>0?-4:15,
@@ -72,10 +104,10 @@ function dragonTurn(u,t,replyTo){
    sound.play('train');
    log(team(u)+' '+dragonMoves[u.type][0]+'（'+cars+'両、威力'+5*(cars-1)+'D6）');
   }else{
-   const kind=missile?'dragonMissile':u.type==='vishnul'?'dragonSpike':'delattante';
-   grenades.push({owner:u,kind,from,mouth,x:t.x,y:t.y,targetId:t.id,start});
+   const kind=missile?'dragonMissile':(replyTo||u.type==='vishnul')?'dragonSpike':'delattante';
+   grenades.push({owner:u,kind,from,mouth,x:t.x,y:t.y,targetId:t.id,start,chain});
    sound.play(missile?'rocket':kind==='dragonSpike'?'lightBeam':'mental');
-   log(team(u)+' '+(missile?'ミサイル':dragonMoves[u.type][0])+' → '+(kind==='delattante'?'敵全員':t.name));
+   log(team(u)+' '+(missile?'ミサイル':kind==='dragonSpike'?dragonMoves.vishnul[0]:dragonMoves[u.type][0])+' → '+(kind==='delattante'?'敵全員':t.name));
   }
  }
  burnAfterAction(u);
@@ -104,7 +136,7 @@ function landDragonSkill(g){
  if(g.kind==='dragonSpike'){
   const t=units.find(v=>v.id===g.targetId);
   effects.push({stakeImpact:true,x:t?.x??g.x,y:t?.y??g.y,ttl:stakeImpactLife});
-  if(t&&onBattlefield(t)&&t.side!==u.side)attack(u,decoyFor(t),true,g.kind,0,false,[],null,new Set(),g.from,g.from);
+  if(t&&onBattlefield(t)&&t.side!==u.side)attack(u,decoyFor(t),true,g.kind,0,false,[],null,g.chain,g.from,g.from);
   return;
  }
  const hit={falloff:0};

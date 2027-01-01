@@ -25,11 +25,11 @@ const toxicAttacks=new Set(['drugGun','mistPain','coldSleep','venomTicks','painV
 function doeImmune(u,kind){return u.type==='doe'&&toxicAttacks.has(kind)}
 function doeAction(u,t,enemies){
  const d=distance(u,t);
- if(d<=1&&clearFooting(u,t)&&!attackWall(u,t)){
+ if(d<=normalAttackRange(u)&&clearFooting(u,t)&&!attackWall(u,t)){
   const venom=u.hp<=u.s.hp*.30&&rng()<.30;
   u.intent=venom?'ペイン・ベノム':'通常攻撃';
   attack(u,t,venom,venom?'painVenom':'doePunch');
- }else if(d<=eruptionRange&&rng()<.5){
+ }else if(d<=attackRange(u,eruptionRange)&&rng()<.5){
   u.intent='イラプション';
   doeEruption(u,t,enemies);
  }else castDoeGas(u,t,d<=2.5||rng()<.5?'mistPain':'coldSleep');
@@ -139,15 +139,17 @@ function advanceEruptionFlight(u,dt){
  }
 }
 function doeEruption(u,t,enemies){
- const near=enemies.filter(v=>v.side!==u.side&&!v.ambush&&distance(u,v)<=eruptionRange);
+ const range=attackRange(u,eruptionRange);
+ const near=enemies.filter(v=>v.side!==u.side&&!v.ambush&&distance(u,v)<=range);
  const fan=fanTargets(u,near,eruptionArc,t),angle=fanCenter(u,fan,t);
  beginDoeMotion(u,'eruption',Math.cos(angle));
  sound.play('grenade');
- effects.push({eruption:true,x:u.x,y:u.y,angle,at:time,ttl:eruptionDuration+doeRelease.eruption});
- igniteSector(u,eruptionRange,eruptionArc,angle);
+ effects.push({eruption:true,range,x:u.x,y:u.y,angle,at:time,ttl:eruptionDuration+doeRelease.eruption});
+ igniteSector(u,range,eruptionArc,angle);
+ const strike=prepareAreaAttack(u,true,'eruption',{center:t});
  for(const v of areaTargets(u,fan,true,'eruption')){
   if(u.hp<=0)break;
-  if(v.hp>0||v.ownerId!=null)attack(u,v,true,'eruption');
+  if(v.hp>0||v.ownerId!=null)strike(v);
  }
  // One recoil roll for the cast, even when every attack misses.
  if(u.hp>0){
@@ -163,7 +165,7 @@ function drawEruption(c,e,screen=project){
  function burst(r,side,height,lag=0){
   const phase=(age-r*.36-lag)/.55;
   if(phase<0||phase>=1)return;
-  const a=e.angle+side*eruptionArc/2,d=r*eruptionRange;
+  const a=e.angle+side*eruptionArc/2,d=r*(e.range??eruptionRange);
   const x=e.x+d*Math.cos(a),y=e.y+d*Math.sin(a);
   if(screen===project&&(x<-.45||x>11.45||y<-.45||y>5.45))return;
   const p=screen(x,y);
@@ -200,7 +202,7 @@ function castDoeGas(u,t,kind){
  for(let lane=-1;lane<=1;lane++){
   const a=heading+lane*gasSpread;
   doeClouds.push({kind,owner:u,side:u.side,origin,...origin,dx:Math.cos(a),dy:Math.sin(a),
-   remaining:doeGasRange,start:time+doeRelease[kind],lane,checks,accuracy});
+   remaining:attackRange(u,doeGasRange),start:time+doeRelease[kind],lane,checks,accuracy});
  }
 }
 
@@ -215,7 +217,7 @@ function advanceDoeClouds(dt){
   g.x=next.x;g.y=next.y;g.remaining-=step;
   if(g.x<-.5||g.x>11.5||g.y<-.5||g.y>5.5)return false;
   const contacts=units.filter(v=>v.side!==g.side&&v.hp>0&&!v.ambush&&distance(g,v)<=gasContact
-   &&distance(g.origin,v)<=doeGasRange+1e-8&&!attackWall(g.owner,v,g));
+   &&distance(g.origin,v)<=attackRange(g.owner,doeGasRange)+1e-8&&!attackWall(g.owner,v,g));
   contacts.sort((a,b)=>distance(g.origin,a)-distance(g.origin,b));
   for(const v of contacts){
    if(!g.checks.has(v.id)){

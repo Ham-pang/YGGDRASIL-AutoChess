@@ -13,6 +13,7 @@ const attackCatalog = [
  ["omerta","shot","通常攻撃","武器 遠隔","物理命中 物理"],
  ["omerta","support","共鳴","武器 遠隔","物理命中 物理"],
  ["omerta","grenade","違法グレネード","武器 遠隔","物理命中 物理 範囲"],
+ ["meta","metalFist","メタルフィスト","格闘 異能 接触","物理命中 物理"],
  ["meta","blade","メタルブレード","異能 遠隔","物理命中 物理"],
  ["meta","metalBurst","メタルストーム","異能 遠隔","物理命中 物理 範囲"],
  ["yagi","normal","通常攻撃","格闘 接触","物理命中 物理"],
@@ -212,6 +213,7 @@ const forcedMelee={tags:['接触'],ss:false,mental:false};
 const forcedRanged={tags:['遠隔'],ss:false,mental:false};
 function attackProfile(u,kind,mods){
  if(kind==='strike')return misfireProfile;
+ if(kind==='dragonSpike'&&isDragon(u))return attackByUnit.get('vishnul').get(kind);
  if(kind==='counterRod')kind='rod';
  if(kind==='normal'&&u.type==='roland'&&mods?.[0]?.gorillaAim!=null)kind='gorilla';
  const move=attackByUnit.get(attackUnitKey(u))?.get(kind);
@@ -229,11 +231,12 @@ function attackRelics(u,kind,mods){
  return count*battleStars(u);
 }
 function appendAttackTags(item,u,title){
- const profiles=attackByHeading.get(attackUnitKey(u))?.get(title);
+ const profiles=title==='カウンター'&&isDragon(u)
+  ?[attackProfile(u,'dragonSpike')]:attackByHeading.get(attackUnitKey(u))?.get(title);
  if(!profiles)return;
  for(const {label,tags,checks} of profiles){
   const line=node('span',undefined,'attackTags');
-  if(label)line.append(node('span',label,'attackHint'));
+  if(label&&!tags.includes(label)&&!checks.includes(label))line.append(node('span',label,'attackHint'));
   for(const tag of tags)line.append(node('span',tag,'attackType'));
   for(const check of checks)line.append(node('span',check,'attackCheck'));
   item.append(line);

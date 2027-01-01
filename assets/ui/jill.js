@@ -31,9 +31,9 @@ function adaptationStatus(u){
  return 'Lv'+adaptationLevel(u)+'（回避＋'+adaptationEvade(u)+'、命中＋'+gain+'、行動値＋'+gain+'）';
 }
 function jillSheet(u,live,section,addAction){
- addAction('選択圧の支配者','PP4 ／ 近距離・接触 ／ 鋭い爪で敵を引き裂く。命中時、50％で出血を付与（1D6回）。');
- addAction('弱肉淘汰','PP3 ／ 遠距離・接触（射程6） ／ 地中か天井裏に姿を消し、1秒後に敵の足元か頭上から奇襲。隠密で命中、察知で回避を判定する。姿を消している間は範囲攻撃も受けない。標的が倒れた場合はその地点に現れて攻撃を終了。');
- addAction('怒りの時代','PP4 ／ 次の回避判定に＋2D6。効果中は再使用しない。敵の射程内なら後方宙返りで3点離れ、射程外ならその場で一服する。'+(live&&u.smokeReady?'（発動中）':''));
+ addAction('選択圧の支配者','鋭い爪で敵を引き裂く。命中時、50％で出血を付与（1D6回）。',{pp:4,range:1});
+ addAction('弱肉淘汰','地中か天井裏に姿を消し、1秒後に敵の足元か頭上から奇襲。隠密で命中、察知で回避を判定する。姿を消している間は範囲攻撃も受けない。標的が倒れた場合はその地点に現れて攻撃を終了。',{pp:3,range:6});
+ addAction('怒りの時代','次の回避判定に＋2D6。効果中は再使用しない。敵の射程内なら後方宙返りで3点離れ、射程外ならその場で一服する。'+(live&&u.smokeReady?'（発動中）':''),{pp:4,range:'自身'});
  section('パッシブ能力');
  addAction('適応の極限点','開戦時は回避判定＋18。1R（'+roundSeconds+'秒）ごとにLvが1上がり、回避補正が3減り、命中判定と行動値がそれぞれ3増える。最大Lv3。'+(live?'現在'+adaptationStatus(u)+'。':'開戦時の補正は回避の表示値に反映済み。'));
  addAction('状態異常／出血',dotInterval+'秒ごとに3ダメージ。');
@@ -117,7 +117,7 @@ const jillSmokeDuration=1.65;
 function threatensJill(enemy,u){
  if(enemy.side===u.side||enemy.hp<=0||enemy.faint||enemy.ambush)return false;
  const reach=attackReach(enemy,u);
- return distance(enemy,u)<=reach&&(reach>1||clearFooting(enemy,u)&&!attackWall(enemy,u));
+ return distance(enemy,u)<=reach&&(!meleeReach(enemy,reach)||clearFooting(enemy,u)&&!attackWall(enemy,u));
 }
 function chooseJillAction(u,t,chain){
  const choices=[],gap=distance(u,t);

@@ -63,7 +63,7 @@ function strikeFlash(u,t,kind,flame,mental){
  else if(flame)battleFlash(t,'fire',88,.46,0,flip,kind==='blaze'?.23:.06);
  else if(mental||kind==='revenge')battleFlash(t,'mind',91,.44,40,flip);
  else if(['blaster','lightRush','lightBeam','metalBurst'].includes(kind))battleFlash(t,'charge',89,.36,36,flip,.06);
- else if(['blade','nightstick','baton','strike','train'].includes(kind)||kind==='normal'&&u.range<=1)
+ else if(['metalFist','blade','nightstick','baton','strike','train'].includes(kind)||kind==='normal'&&meleeReach(u,normalAttackRange(u)))
   battleFlash(t,'slash',103,.31,39,flip);
  else battleFlash(t,'hit',kind==='forcePunch'?108:74,.29,36,flip,.06);
 }
@@ -104,8 +104,9 @@ function drawMirrorShot(c,e){
   return;
  }
  const dir=Math.sign(e.to.x-e.from.x)||1;
- const sx=a.x+dir*Math.min(24*a.scale,Math.abs(b.x-a.x)*.3);
- const sy=a.y-(kind==='blaster'?55:['pistol','shot','drugGun','support'].includes(kind)?65:42)*a.scale;
+ const shooterScale=isBeautyUnit(e.shooter)?unitScale[e.shooter.type]:1;
+ const sx=a.x+dir*Math.min(24*a.scale*shooterScale,Math.abs(b.x-a.x)*.3);
+ const sy=a.y-(kind==='blaster'?55:['pistol','shot','drugGun','support'].includes(kind)?65:42)*a.scale*shooterScale;
  const mx=b.x-dir*Math.min(24*b.scale,Math.abs(b.x-a.x)*.24),my=b.y-(kind==='sisterShot'?16:40)*b.scale;
  const flash=(age-e.meet+.055)/.26;
  // 罠と同じ菱形を接点で一瞬だけ開く。
@@ -227,9 +228,9 @@ function drawShot(c,e){
   if(forceArm.naturalWidth)c.drawImage(forceArm,-83,-18,90,90*forceArm.naturalHeight/forceArm.naturalWidth);
   return;
  }
- const muzzle=e.muzzle||e.burst;
- const sx=a.x+((muzzle||0)*(e.robotShot?29*(unitScale.clap??1):26))*a.scale;
- const sy=a.y-(e.muzzleHeight??(e.blaster?55:e.burst||e.robotShot?41:e.muzzle?68:36))*a.scale;
+ const muzzle=e.muzzle||e.burst,muzzleScale=e.muzzleScale??1;
+ const sx=a.x+((muzzle||0)*(e.robotShot?29*(unitScale.clap??1):26))*a.scale*muzzleScale;
+ const sy=a.y-(e.muzzleHeight??(e.blaster?55:e.burst||e.robotShot?41:e.muzzle?68:36))*a.scale*muzzleScale;
  const dx=b.x-sx,dy=y-sy,angle=Math.atan2(dy,dx);
  if(e.icicle||e.bolt){
   const f=Math.min(1,t*1.23),x=sx+dx*f,py=sy+dy*f;

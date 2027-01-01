@@ -122,7 +122,8 @@ function drawEggBreath(c,e){
  const mouth={x:p.x+32*s*e.facing,y:p.y-39*s,scale:s};
  drawBreathStream(c,e.breath,breathLifetime-e.ttl,mouth,offset=>{
   const a=e.angle+offset;
-  const q=project(e.x+move.range*Math.cos(a),e.y+move.range*Math.sin(a));
+  const range=e.range??move.range;
+  const q=project(e.x+range*Math.cos(a),e.y+range*Math.sin(a));
   return {x:q.x,y:q.y-32*q.scale,scale:q.scale};
  });
 }

@@ -32,7 +32,7 @@ function createBenchmark() {
   const tanks = new Set(['ham','hamcel','zeed','aaron','jill','workBot','luster','roland','kuro']);
   const front = u => tanks.has(u.type) || u.range <= 1;
   // Keep placement constant between the two item trials, including AI Navigation.
-  const middle = u => u.range <= 3 && !(run.benchmarkCampaign && owns('nav'));
+  const middle = u => u.range <= 3;
   const distanceRank = u => front(u) ? 0 : middle(u) ? 1 : 2;
   const tests = {
     nav: ['kyle','flamer','officer','enforcer','courier','marina','meta','saki','hakurato','girl'],
@@ -72,15 +72,15 @@ function createBenchmark() {
     battles++;
     return outcome === 0;
   }
-  const fresh = () => ({phase:'prep',level:1,losses:0,sharedFactor:0,owned:[],party:[],positions:{},conditions:{},relics:[],relicPurchases:0,teamTactic:'auto',benchmarkCampaign:true});
+  const fresh = () => ({phase:'prep',level:1,losses:0,sharedFactor:initialSharedFactor,owned:[],party:[],positions:{},conditions:{},relics:[],relicPurchases:0,teamTactic:'auto',benchmarkCampaign:true});
   // Rank offered items by the party actually in the field. There is only one trigger per battle for Magtough.
   function priority(k) {
     const team = run.party.map(i => templates[run.owned[i]]);
     const count = fn => team.filter(fn).length;
-    const guns = count(u => u.range >= 6 || (owns('nav') && u.range === 3));
+    const guns = count(u => u.range >= 6);
     const melee = count(u=>u.range===1);
     const skills = count(u=>testKey(byKey[u.weapon || u.type])==='ability');
-    const nav = count(u=>u.range===3);
+    const nav = count(u=>u.range>0 && Number.isFinite(u.range));
     const score = {speed:9,hitDie:10,evadeDie:10,hit:8,evade:8,hp:7,max:8,pp:5,revive:6,
       rage:2,scout:5,free:6,ydf:6,raider:6,melee:1+melee*2,ranged:1+guns*2,
       ability:1+skills*2,nav:1+nav*3,drug:count(u=>u.type==='ham')?4:0,box:3,luck:1};
@@ -94,17 +94,10 @@ function createBenchmark() {
     };
     run.party = fitParty(run.owned.map((_,i)=>i).sort((a,b)=>value(b)-value(a)));
   }
-  function bank() {
-    run.owned.forEach((id,i)=>{
-      const amount=unitCondition(i).factor;
-      if(amount>0)transferFactor(i,-amount);
-    });
-  }
   function shop(anchor, reserve) {
     run.phase='shop';
     delete run.shop;
     prepareRunEconomy();
-    bank();
     const hire=()=>run.sharedFactor>=hireRules.price+reserve && hireAtShop(true);
     while (partyStars()<partyStarLimit() && hire()) {}
     chooseTeam(anchor);
@@ -121,9 +114,8 @@ function createBenchmark() {
         while (run.sharedFactor>reserve && d.c[key]>need) recoverBeforeStage(slot,key);
       }
     }
-    for(let j=0; j<2; j++)for(const slot of run.party){
-      if(run.sharedFactor>reserve && holdsFactors(ownedUnit(slot)))transferFactor(slot,1);
-    }
+    const amount=Math.min(run.sharedFactor-reserve,2*run.party.length);
+    if(amount>0)allocateFunds(amount);
     delete run.shop;
   }
   function threat(stage) {

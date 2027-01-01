@@ -81,8 +81,8 @@ async function main(){
     check(!bgm().length,'no belated jingle');
     // Verify all stage and menu selections against the real files, with no network.
     const musicByScene={
-     prep:'BGM-172',shop:'BGM-113',inquiry:'BGM-091',chase:'BGM-125',comedy:'BGM-149',
-     roof:'BGM-184',city:'BGM-042',factory:'BGM-168',abandoned:'CT-NV-23',
+     prep:'BGM-172',shop:'BGM-042',clinic:'BGM-164',inquiry:'BGM-091',reunion:'BGM-144',chase:'BGM-125',comedy:'BGM-149',
+     roof:'BGM-184',city:'BGM-113',factory:'BGM-168',abandoned:'CT-NV-23',
      plant:'BGM-045',duchamp:'BGM-052',carolLand:'BGM-119',
      sessrumnir:'PKPK-008',sanFimon:'BGM-196',eclipse:'BGM-171',
      carolSummit:'BGM-069',wastelandSummit:'BGM-121'
@@ -98,14 +98,17 @@ async function main(){
      await ready(player,scene);
      sound.scene(scene);
      check(bgm()[0]===player&&player.plays===1,'no restart on redraw '+scene);
-     if(scene==='shop'){
-      player.currentTime=12;
+     if(scene==='shop'||scene==='clinic'){
+      player.currentTime=scene==='clinic'?7:12;
       await ready(player,scene);
      }
     }
     sound.scene('shop');
     await ready(bgm()[0],'shop return');
     check(bgm()[0].currentTime>=11.9,'shop continues across visits');
+    sound.scene('clinic');
+    await ready(bgm()[0],'clinic return');
+    check(bgm().length===1&&bgm()[0].src.endsWith('164.oga')&&bgm()[0].currentTime>=6.9&&bgm()[0].currentTime<10,'separate clinic playback position');
     sound.scene('quiet');
     check(!bgm().length,'stop before victory cue');
     if(!web){
@@ -118,13 +121,56 @@ async function main(){
       run.phase=phase;
       check(menuMusic('run')===(['starter','route'].includes(phase)?'prep':phase),'phase '+phase);
      }
+     for(const phase of ['shop','joined']){
+      run.phase=phase;
+      run.stage.shopKind='clinic';
+      check(menuMusic('run')==='clinic','clinic '+phase);
+      run.stage.shopKind='regular';
+      check(menuMusic('run')==='shop','regular '+phase);
+     }
      run.phase='event';
      const scenes=new Set();
      for(const {id} of journeyEvents){
       run.event={id};
+      if(id.startsWith('beauty'))check(menuMusic('run')==='inquiry','opening '+id);
       scenes.add(menuMusic('run'));
      }
-     check(scenes.size===3&&[...scenes].every(key=>musicByScene[key]),'event themes');
+     for(const [id,part,line,key] of [
+      ['beauty2','give',0,'reunion'],['beauty2','flee',5,'inquiry'],['beauty2','flee',6,'reunion'],
+      ['beauty3','truth',10,'inquiry'],['beauty3','truth',11,'reunion'],['beauty3','alias',1,'inquiry'],
+      ['beauty3','found',2,'reunion'],['beauty3','lost',0,'reunion']
+     ]){
+      run.event={id,part,line};
+      check(menuMusic('run')===key,'resume '+id+' '+part+' '+line);
+      scenes.add(menuMusic('run'));
+     }
+     check(scenes.size===4&&[...scenes].every(key=>musicByScene[key]),'event themes');
+     sound.scene('title');
+     openEventGuide();
+     for(const id of ['beauty2','beauty3']){
+      document.querySelector('.eventList [data-event='+id+']').click();
+      check(sound.currentScene==='inquiry','preview opening '+id);
+      const dialog=$('guideBody');
+      dialog.querySelector('.skipEvent').click();
+      dialog.querySelector('.alleyPanel button').click();
+      if(id==='beauty3'){
+       dialog.querySelector('.skipEvent').click();
+       dialog.querySelectorAll('.alleyPanel button')[1].click();
+       for(let i=0;i<11;i++){
+        check(sound.currentScene==='inquiry','wait until revelation');
+        dialog.querySelector('.alleyLine').click();
+       }
+       check(dialog.querySelector('.alleyLine').textContent.includes('ロボットを動かしてるのは'),'revelation');
+      }
+      check(sound.currentScene==='reunion'&&bgm()[0].src.endsWith('144.oga'),'preview '+id);
+      if(id==='beauty2')$('guideBack').click();
+      else{
+       const closed=new Promise(resolve=>$('guide').addEventListener('close',resolve,{once:true}));
+       $('guide').close();
+       await closed;
+      }
+      check(sound.currentScene==='title','leave preview '+id);
+     }
      mode='training';$('terrain').value='city';
      for(const [id,key] of bossTerrainById){
       roster=[templates[id]];
@@ -134,7 +180,7 @@ async function main(){
    },web);
    assert.deepEqual(errors,[]);
    await p.close();
-   console.log((web?'Web Audio':'Local audio')+' all 17 themes, scene changes, mute, pause and tab restoration OK');
+   console.log((web?'Web Audio':'Local audio')+' all 19 themes, scene changes, mute, pause and tab restoration OK');
   }
  }finally{await browser.close()}
 }

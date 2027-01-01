@@ -18,23 +18,104 @@ async function main(){
    sound.play=sound.scene=()=>{};
    window.setupParty=(...keys)=>{
     run={phase:'prep',level:2,losses:0,sharedFactor:0,owned:[],party:[],relics:[],positions:{},
-     stage:{ids:[byKey.zeed],name:'Test',terrain:'city',shape:0}};
+     stage:{ids:[byKey.zeed],name:'Test',terrain:'city',shape:0,enemyRelics:[]}};
     for(const key of keys)gainUnit(byKey[key]);
    };
    window.check=(pass,description)=>{if(!pass)throw Error(description)};
+   beginRun();
+   check(run.sharedFactor===5&&readRun().sharedFactor===5,'new run starts with 5 shared Rd');
+   document.querySelector('#journey .unitChoice').click();
+   const initial=5+recruitBudget(runMember(0));
+   check(run.phase==='route'&&run.sharedFactor===initial&&$('sharedBalance').textContent===initial+'Rd','opening balance after starter selection');
+   run.sharedFactor=0;storeRun();run=readRun();showRun();
+   check(run.sharedFactor===0,'resume preserves spent balance');
+   for(const u of templates){
+    for(const baseOnly of [true,false]){
+     const tags=categoryTags(u,[],baseOnly);
+     check(['男性','女性','性別不詳'].filter(k=>tags.has(k)).length===1&&tags.has(genderTag(u)),'gender tag '+u.name);
+     check(tags.has('女性？')===['salt','meika'].includes(u.type),'additional gender '+u.name);
+     if(['salt','meika','viznar','jill','luster','vishnul','brahmal','vishival'].includes(u.type))check(tags.has('男性'),'male tag '+u.name);
+     check(genderTags(u).every(k=>!hasAffiliation(u,k)),'gender is not an affiliation '+u.name);
+    }
+   }
+   const partyMember=templates[byKey.frontMember];
+   discover('units',unitKey(partyMember));
+   const expectedGender=look=>['frontWolf','frontGoat','frontLizard','frontMoth'].includes(look)?'男性':'女性';
+   for(const grigoriLook of grigoriLooks)check(genderTag({...templates[byKey.grigori],grigoriLook})==='女性','grigori '+grigoriLook);
+   const doubleTagged=templates.filter(u=>['salt','meika'].includes(u.type));
+   doubleTagged.forEach(u=>discover('units',unitKey(u)));
+   openTagBook();
+   for(const k of ['男性','女性','性別不詳','女性？']){
+    document.querySelector('.tagIndex button[data-id="3:'+k+'"]').click();
+    const includesParty=k==='男性'||k==='女性';
+    const expected=templates.filter(u=>u!==partyMember&&genderTags(u).includes(k)).length+Number(includesParty);
+    check(document.querySelectorAll('.tagResults .unitGrid tbody tr').length===expected,'gender roster '+k);
+    const matches=[...document.querySelectorAll('.tagResults button')].filter(b=>b.textContent.includes(partyMember.name));
+    check(matches.length===Number(includesParty),'one matching entry '+k);
+    for(const u of doubleTagged){
+     const entry=[...document.querySelectorAll('.tagResults button')].find(b=>b.textContent.includes(u.name));
+     check(!!entry===(k==='男性'||k==='女性？'),'tag search '+k+u.name);
+     if(entry){
+      entry.click();
+      const badges=[...document.querySelectorAll('.guideDetail .identity .tags [data-group="3"]')];
+      check(badges.map(b=>b.textContent).join()==='男性,女性？','both badges '+u.name);
+      $('guideBack').click();
+     }
+    }
+    if(!matches.length)continue;
+    [...document.querySelectorAll('.tagResults button')].find(b=>b.textContent.includes(partyMember.name)).click();
+    const badge=()=>document.querySelector('.guideDetail .identity .tags [data-group="3"]').textContent;
+    check(badge()===k&&genderTag(guidePreview.unit)===k,'detail starts on matching look');
+    const buttons=[...document.querySelectorAll('.grigoriLooks button')];
+    check(buttons.length===8&&buttons[k==='男性'?0:4].getAttribute('aria-pressed')==='true','selected look '+k);
+    for(const [i,b] of buttons.entries()){
+     b.click();
+     check(badge()===expectedGender(memberLooks[i])&&categoryTags(guidePreview.unit).has(badge()),'gender switch '+memberLooks[i]);
+    }
+    $('guideBack').click();
+   }
+   $('guide').close();
+   setupParty();
+   for(const look of memberLooks)gainUnit(byKey.frontMember,look);
+   run.stage.ids=memberLooks.map(()=>byKey.frontMember);
+   run.stage.frontMemberLooks=memberLooks.slice().reverse();
+   showRun();run=readRun();
+   check(memberLooks.every((look,i)=>genderTag(ownedUnit(i))===expectedGender(look)),'individual gender after save');
+   check(['男性','女性'].every(k=>document.querySelector('.enemySummary').textContent.includes('（'+k+'） ×4')),'mixed enemy summary');
+   prepareRoster();
+   const mixedUnits=startingUnits(settings()).filter(u=>u.type==='frontMember');
+   check(mixedUnits.length===16&&mixedUnits.every(u=>categoryTags(u).has(expectedGender(u.memberLook))),'both teams use individual looks');
+   check(!partyMember.memberLook,'template not mutated');
+   setupParty('mohawk','mina');run.party=[0,1];run.level=8;run.sharedFactor=7;
+   nextLevel('factoryCart');
+   run.losses=1;
+   const choicesBefore=JSON.stringify(run.routes);
+   chooseRoute(0);
+   allocateFunds(3);
+   document.querySelector('.enemySummary .routeBack').click();
+   check(run.phase==='route'&&!run.stage&&run.losses===1&&JSON.stringify(run.routes)===choicesBefore,'return without rerolling encounters or relics');
+   run=readRun();showRun();
+   document.querySelectorAll('.routeCard .cardAction')[1].click();
+   check(run.stage===run.routes[1]&&run.funds===3&&run.sharedFactor===4&&run.party.join()==='0,1','resume and change route without resetting party or funds');
+   openDeployment();
+   const firstPos=roster[0].x,selectedPositions=deploymentPositions();
+   $('runBrief').querySelector('.routeBack').click();
+   check(run.phase==='route'&&selectedPositions[0]?.x===firstPos&&JSON.stringify(run.routes)===choicesBefore,'return from placement and remember positions');
+   chooseRoute(2);openDeployment();start();
+   check(state==='running'&&!$('runBrief').querySelector('.routeBack')&&run.stage===run.routes[2],'lock final enemy choice at start');
    window.deployTest=()=>{
     run.phase='prep';prepareRoster();
-    return units=roster.map(u=>battleUnit(u,settings()));
+    return units=startingUnits(settings());
    };
    window.rollsFor=(...values)=>{
     rng=()=>{check(values.length,'extra die');return (values.shift()-.5)/6};
     return ()=>{check(values.length===0,'unused dice: '+values);rng=()=>.49};
    };
    const keysAt=cost=>trainingPool('star'+cost).map(i=>templates[i].weapon||templates[i].type).sort().join();
-   check(keysAt(2)==='blaster,ydf','cost 2');
+   check(keysAt(2)==='blaster,clap,ydf','cost 2');
    check(keysAt(3)==='badassElectroRat,carol,girl,workBot,zeed','cost 3');
-   check(keysAt(5)==='ham,kyle,luster'&&pcs.every(i=>unitStars(templates[i])===([byKey.ham,byKey.kyle,byKey.luster].includes(i)?5:[byKey.zeed,byKey.badassElectroRat].includes(i)?3:4)),'cost 4 and 5');
-   check(basics.every(i=>unitStars(templates[i])===(templates[i].type==='ydf'?2:1)),'repeatable costs');
+   check(keysAt(5)==='aaron,ham,kyle,luster,shunya'&&pcs.every(i=>unitStars(templates[i])===([byKey.aaron,byKey.ham,byKey.kyle,byKey.luster,byKey.shunya].includes(i)?5:[byKey.zeed,byKey.badassElectroRat].includes(i)?3:4)),'cost 4 and 5');
+   check(basics.every(i=>unitStars(templates[i])===([byKey.ydf,byKey.blaster,byKey.clap].includes(i)?2:1)),'repeatable costs');
    setupParty('kyle','hamcel','luster','soboro','apostle');
    run.party=[0,1,2,3,4]; // Old save, including a fourth full-price PC.
    run.positions[0]={x:1,y:2};
@@ -84,30 +165,70 @@ async function main(){
    const [repeat,once]=shopCandidates().pickup;
    check(partyStars()===8&&run.party.length===4,'two stars each, duplicates deploy');
    check(repeat.length===2&&repeat.includes(byKey.ydf)&&repeat.includes(byKey.blaster)&&!once.length,'guards still in repeat pool');
-   check(stageClearReward(run.stage)===3,'repeatable and summon-only units worth 1Rd');
+   check(stageClearReward(run.stage)===5,'two two-star guards and one summon');
+   check(stageClearReward({ids:['mohawk','clap','zeed','mina','kyle'].map(k=>byKey[k])})===15,'pre-battle stars only, no Kyle companions');
+   check(stageClearReward({ids:[byKey.vishnul,byKey.brahmal,byKey.vishival]})===15,'three bosses at five stars each');
    const team=deployTest().filter(u=>u.side===0);
-   check(team.map(u=>u.hp).join()==='36,28,36,28'&&team.every(u=>!holdsFactors(u)),'guard HP and no personal factors');
+   check(team.map(u=>u.hp).join()==='36,28,36,28'&&team.every(hasBurstAccess)&&battleFunds[0]===0,'guard HP and no star grants');
    for(const u of team)u.hp=0;
    check(resolveRescues(team).size===4,'both guards get rescue checks');
    check(unitGroup(templates[byKey.snowGolem])==='summon'&&!basics.includes(byKey.snowGolem)&&!pcs.includes(byKey.snowGolem),'snow golem summons only');
    run.stage.ids=[byKey.nikolaus];const boss=deployTest().at(-1);
    resetWinter();summonWinter(boss,false);
    const snow=units.at(-1);
-   check(snow.type==='snowGolem'&&!holdsFactors(snow)&&snow.winterOwner===boss.id,'Winter General can still summon snow golems');
+   check(snow.type==='snowGolem'&&!hasBurstAccess(snow)&&snow.winterOwner===boss.id,'Winter General can still summon snow golems');
   });
   console.log('YDF repeatability, HP, rewards and rescues, summon-only snow golem OK');
+  await p.evaluate(()=>{
+   setupParty('mohawk','ydf','kyle');
+   run.party=[0,1];run.relics=['collector'];
+   check(run.sharedFactor===5,'Kyle join bonus once');
+   unitCondition(0).factor=5;unitCondition(1).factor=3;unitCondition(1).haloSize=2;
+   prepareRunEconomy();prepareRunEconomy();
+   check(run.sharedFactor===13&&!('factor' in unitCondition(0))&&!('haloSize' in unitCondition(1)),'old factors migrated once');
+   check(allocateFunds(4)&&run.sharedFactor===9&&run.funds===4,'allocate before first battle');
+   const [one,two]=deployTest();
+   const base=stageClearReward(run.stage);
+   check(collectorReward(run.party)===2&&collectorReward([0,1,2])===5,'highest deployed, excludes bench, Kyle at five');
+   check(battleFunds.join()==='4,2'&&!('factorD' in one),'no opening grant, stage level for enemy');
+   one.dealt=99;two.dealt=1;
+   afterBattle(0);
+   check(run.clearPay.collector===2&&run.clearPay.base===base+2&&run.sharedFactor===base+11&&run.funds===4,'collector, budget and carry');
+   run.phase='shop';
+   check(!allocateFunds(-5)&&!allocateFunds(0)&&!allocateFunds(.5)&&!allocateFunds(run.sharedFactor+1),'reject invalid allocations');
+   check(allocateFunds(-4)&&run.funds===0&&run.sharedFactor===base+15,'withdraw all in shop');
+   run.phase='prep';
+   check(allocateFunds(6)&&allocateFunds(-1)&&run.funds===5&&run.sharedFactor===base+10,'reallocate before battle');
+   run.phase='prep';run.party=[2];run.stage.ids=[byKey.doe,byKey.snowGolem];
+   const [kyle,boss,snow]=deployTest();
+   startChristmasTrio(settings());
+   const helper=summonedUnit({...templates[byKey.ham],side:0},settings());
+   check(battleFunds.join()==='5,2'&&units.filter(isTrio).length===3,'no companion or boss grants');
+   check(canSpendBurst(helper,5)&&!canSpendBurst(helper,6),'summon cannot borrow');
+   afterBattle(0);
+   check(run.clearPay.collector===5,'collector uses deployed Kyle, not trio battle cost');
+   mode='training';
+   roster=['mohawk','ydf','zeed','mina','kyle'].map((key,i)=>({...templates[byKey[key]],id:nextId++,side:i%2,x:i+1,y:1}));
+   $('trainingFundsL').value=8;$('trainingFundsR').value=4;
+   startingUnits(settings());
+   check(battleFunds.join()==='8,4','training funds on both sides');
+   $('trainingFundsL').value=$('trainingFundsR').value=0;
+   mode='rogue';
+  });
+  console.log('Budget migration, collector, carry, allocation and exclusions OK');
   await p.evaluate(()=>{
    setupParty(...Array(10).fill('mohawk'));
    run.phase='shop';showRun();
    run.sharedFactor=4;
    document.querySelector('.shopTabs [data-page=hire]').click();
    for(const key of ['hire','randomHire'])document.querySelector('[data-shop-key='+key+']').click();
-   check(!document.querySelector('.dismissDialog')&&run.sharedFactor===0&&run.owned.length===12&&run.party.length===10,'immediate hires');
+   const bonus=run.owned.slice(10).reduce((sum,i)=>sum+recruitBudget(templates[i]),0);
+   check(!document.querySelector('.dismissDialog')&&run.sharedFactor===bonus&&run.owned.length===12&&run.party.length===10,'immediate hires');
    check(document.querySelector('.rosterManager strong').textContent==='所持 12人','roster heading');
    run.shop.pendingHire={i:byKey.apostle,cost:2,pickup:false};
    storeRun();run=readRun();showRun();
    run=readRun();showRun();
-   check(run.owned.length===13&&run.owned[12]===byKey.apostle&&!run.shop.pendingHire&&run.sharedFactor===0,'resume paid hire once');
+   check(run.owned.length===13&&run.owned[12]===byKey.apostle&&!run.shop.pendingHire&&run.sharedFactor===bonus,'resume paid hire once');
    document.querySelector('.rosterManager button').click();
    document.querySelector('.dismissList button:last-child').click();
    document.querySelector('.dismissActions button:last-child').click();
@@ -122,6 +243,14 @@ async function main(){
   });
   console.log('Unlimited shop and event hires, pending saves and voluntary dismissal OK');
   await p.evaluate(()=>{
+   setupParty('ham','mohawk','mohawk');
+   run.phase='event';run.event={id:'lostCat',line:0};showRun();
+   document.querySelector('.skipEvent').click();
+   const catList=document.querySelector('.alleyPanel select');
+   check([...catList.options].map(o=>o.value).join()==='1,2,0'&&catList.value==='1','lost cat sorts lowest intimidation first and keeps ties stable');
+   const normalList=node('select');
+   addSkillOptions(normalList,run.owned,'威圧',false);
+   check(normalList.value==='0','ordinary intimidation checks still put highest first');
    for(const [support,face] of [['girl',2],['carol',3],['ushiro',2]]){
     setupParty('mohawk',support);
     if(support==='ushiro')run.researchSupport=1;
@@ -151,6 +280,7 @@ async function main(){
   });
   console.log('Hakurato at 8 and 9, magic support, Kagami skills and initiative OK');
   await p.evaluate(()=>{
+   rng=()=>.49; // Keep the trap contest reproducible.
    function duel(type,kind,guard=false){
     setupParty('kagami');run.stage.ids=[byKey[type]];
     const [k,u]=deployTest();
@@ -162,6 +292,7 @@ async function main(){
    }
    const {k,u,shot}=duel('officer','pistol');
    check(!k.mirrorTrap&&k.hp===k.s.hp&&u.stunKind==='mirror'&&shot?.meet>0,'ranged trap');
+   check(u.stunEffect.attribute==='end'&&u.stunEffect.sourceId===k.id,'physical stun despite SS opposed roll');
    check(!(u.hitUntil>time)&&u.mirrorHitAt===shot.impact&&shot.impact>shot.meet,'deferred hit');
    const hp=u.hp;
    for(let i=0;i<12;i++)tick(.05);
@@ -173,48 +304,61 @@ async function main(){
   console.log('Kagami shot return, hit timing, resisted stop, melee and thrown attacks OK');
   await p.evaluate(()=>{
    setupParty('kyle','hamcel','apostle');
-   prepareRoster();
-   units=roster.map(u=>battleUnit(u,settings()));
+   allocateFunds(3);prepareRoster();
+   units=startingUnits(settings());
    startChristmasTrio(settings());
    const [kyle,hamcel,generic,enemy]=units,tony=units.find(u=>u.type==='tony');
    rng=()=>0;
-   check(kyle.factorD===5&&tony.factorD===5,'initial factors');
+   check(battleFunds.join()==='3,2'&&hamcel.haloFunds===3,'team funds and private reserve');
    const startRage=kyle.rageNow;
    spendPP(kyle,5);
-   check(kyle.factorD===5&&kyle.rageNow===startRage+5,'ordinary PP use');
-   kyle.factorD=0;tony.pp=0;
-   check(!activationReady(tony,4)&&tony.pp===2&&kyle.factorD===-2,'PPB on failure');
+   check(battleFunds[0]===3&&kyle.rageNow===startRage+5,'ordinary PP use');
+   tony.pp=0;
+   check(!activationReady(tony,4)&&tony.pp===10&&battleFunds[0]===1,'companion uses shared PPB');
    tryRecoveryB(tony);
-   check(kyle.factorD===-4&&tony.pp===4,'PPB with negative balance');
+   check(battleFunds[0]===1&&tony.pp===10&&!canSpendBurst(tony,2),'no borrowing on additional entry');
+   hamcel.hp=5;tryRecoveryB(hamcel);
+   check(hamcel.hp===15&&hamcel.haloFunds===2&&battleFunds[0]===0&&!hamcel.burstDebt,'common 1 then private 1');
+   generic.hp=1;generic.pp=generic.s.pp;tryRecoveryB(generic);
+   check(generic.hp===6&&battleFunds[0]===-1&&generic.burstDebt===1&&hamcel.haloFunds===2,'one-star cannot take private funds');
+   hurt(generic,generic.hp);
+   check(generic.hp===Math.ceil(generic.s.hp/2)&&battleFunds[0]===-4&&generic.burstDebt===4&&generic.reviveUsed,'one-star revival');
+   tryRecoveryB(hamcel);
+   check(battleFunds[0]===-4&&hamcel.haloFunds===0&&!hamcel.burstDebt,'private funds before borrowing');
    critical(kyle,100);
-   check(kyle.factorD===-3,'threshold reward still applies');
-   hamcel.hp=5;hamcel.factorD=0;tryRecoveryB(hamcel);
-   check(hamcel.hp===7&&hamcel.factorD===-2,'HPB');
-   generic.hp=generic.pp=1;tryRecoveryB(generic);recoverOnPPFailure(generic);
-   check(generic.hp===1&&generic.pp===1&&generic.factorD===0,'generic');
-   enemy.factorD=0;hurt(enemy,enemy.hp);
-   check(enemy.hp===2&&enemy.factorD===-3,'enemy revival');
+   check(battleFunds[0]===-3&&generic.burstDebt===4,'income does not erase penalty');
+   kyle.pp=0;applyRecoveryB(kyle,'pp');
+   check(kyle.burstDebt===2&&battleFunds[0]===-5&&!canSpendBurst(hamcel,1),'floor shared by team');
    hurt(enemy,enemy.hp);
-   check(enemy.hp===0&&enemy.factorD===-3,'revival limit');
+   check(enemy.hp===Math.ceil(enemy.s.hp/2)&&battleFunds[1]===-1&&enemy.burstDebt===1,'enemy revival');
+   hurt(enemy,enemy.hp);
+   check(enemy.hp===0&&battleFunds[1]===-1,'revival limit');
    hurt(tony,tony.hp);
-   check(tony.hp===0&&kyle.factorD===-3&&!kyle.reviveUsed,'shared revival cannot cross -5');
-   kyle.factorD=-2;tony.hp=tony.s.hp;
+   check(tony.hp===0&&!kyle.reviveUsed,'no companion overdraft');
+   gainBattleFunds(kyle,8,'test');tony.hp=tony.s.hp;
    hurt(tony,tony.hp);
-   check(tony.hp===2&&kyle.factorD===-5&&kyle.reviveUsed,'shared revival at -5');
-   unitCondition(0).hpMissing=5;
-   check(!recoverBeforeStage(0,'hpMissing')&&run.sharedFactor===0,'no overdraft in prep');
+   check(tony.hp===10&&battleFunds[0]===0&&kyle.reviveUsed,'shared trio revival once');
+   unitCondition(0).hpMissing=5;run.sharedFactor=0;
+   check(!recoverBeforeStage(0,'hpMissing'),'no overdraft in prep');
+   run.sharedFactor=2;unitCondition(0).hpMissing=9;unitCondition(0).ppMissing=3;
+   const end=rollsFor();
+   check(recoverBeforeStage(0,'hpMissing')===5&&unitCondition(0).hpMissing===4,'fixed HPB in prep');
+   run.phase='shop';
+   check(recoverBeforeStage(0,'ppMissing')===3&&run.sharedFactor===0,'shop PPB capped to missing PP');
+   end();
   });
   console.log('PP spending, HPB, PPB, revival and shared factor balance OK');
   await p.evaluate(()=>{
    setupParty('hamcel','zeed','kyle','girl','soboro');
    run.starUpgrades=5;run.party=fitParty([0,1,2,3,4]);
    prepareRoster();
-   units=roster.map(u=>battleUnit(u,settings()));
+   units=startingUnits(settings());
    const [hero,zeed,kyle,girl]=units;
-   Object.assign(hero,{hp:3,pp:4,factorD:-2,rageNow:87,dealt:11});
-   Object.assign(zeed,{hp:0,pp:1,factorD:-1,rageNow:98});
-   Object.assign(kyle,{hp:0,faint:{hp:3},pp:2,factorD:0,rageNow:60});
-   Object.assign(girl,{factorD:0,rageNow:59});
+   Object.assign(hero,{hp:3,pp:4,burstDebt:2,rageNow:87,dealt:11});
+   Object.assign(zeed,{hp:0,pp:1,burstDebt:1,rageNow:98});
+   Object.assign(kyle,{hp:0,faint:{hp:3},pp:2,rageNow:60});
+   girl.rageNow=59;
+   battleFunds[0]=-3;
    Object.assign(unitCondition(4),{hpMissing:20,ppMissing:20});
    // One shared 4, then 1+2+3+4 for the hero, 1+1 for Zeed, four reserve dice.
    const rolls=[4,1,2,3,4,1,1,1,1,1,1];
@@ -224,18 +368,24 @@ async function main(){
    const [a,b,c,d,e]=run.owned.map((_,i)=>nextDeployment(i));
    check(!rolls.length&&a.hp===7&&a.pp===8&&b.hp===5&&b.pp===5&&c.hp===7&&c.pp===6,'shared recovery');
    check(d.hp===d.maxHP&&d.pp===d.maxPP&&e.c.hpMissing===20-F(templates[byKey.soboro].p[1]/3)-2,'caps and reserves');
-   check(a.c.bonus===20&&a.c.factor===3&&a.c.depth===0&&hero.factorD===-2,'debt before MVP, raw record');
-   check(b.c.depth===1&&b.c.bonus===0&&b.c.factor===1,'debt reaches 100%');
-   check(c.c.bonus===5&&d.c.bonus===0&&a.c.haloSize===4,'no rage reduction, headcount for halo');
+   check(a.c.bonus===20&&a.c.depth===0&&hero.burstDebt===2&&run.funds===0,'debt, raw record and negative reset');
+   check(b.c.depth===1&&b.c.bonus===0,'debt reaches 100%');
+   check(c.c.bonus===5&&d.c.bonus===0&&hero.haloFunds===4&&run.clearPay.base===stageClearReward(run.stage),'no extra halo payout');
    check(run.restReport.some(s=>s.includes('4D6')&&s.includes('＋10％')),'penalty report');
    setupParty('aaron');
-   prepareRoster();units=roster.map(u=>battleUnit(u,settings()));
-   const u=units[0];u.factorD=0;
-   hurt(u,u.hp);
-   check(u.factorD===-3&&u.hp===2,'no spending negative remainder');
+   run.funds=10;prepareRoster();units=startingUnits(settings());
+   const u=units[0];hurt(u,u.hp);
+   check(battleFunds[0]===7&&u.hp===Math.ceil(u.s.hp/2),'Aaron leaves balance after revive');
    const before=JSON.stringify(run.conditions);
    afterBattle(1);
-   check(before===JSON.stringify(run.conditions),'loss restores previous state');
+   check(before===JSON.stringify(run.conditions)&&run.funds===10,'loss restores previous state');
+   setupParty('zeed','mohawk');
+   const [spender,ally]=deployTest();
+   spender.rageNow=ally.rageNow=59;spender.pp=0;
+   applyRecoveryB(spender,'pp');
+   gainBattleFunds(ally,5,'test');
+   afterBattle(0);
+   check(run.funds===3&&unitCondition(0).bonus===5&&unitCondition(1).bonus===0,'only borrower pays even after full repayment');
   });
   assert.deepEqual(errors,[]);
   console.log('Scene recovery, debt dice, carry, depth, rewards and retry OK');
@@ -244,31 +394,44 @@ async function main(){
    for(const [n,cost] of [[0,3],[19,3],[20,4],[40,4],[-1,2]]){
     const [ally,enemy]=deployTest();
     for(const u of [ally,enemy]){
-     u.factorD=0;
-     const finish=rollsFor(...(n<0?[3,3]:[]),2,3);
+     battleFunds[u.side]=0;
+     const finish=rollsFor(...(n<0?[3,3]:[]));
      hurt(u,u.hp+n);
      finish();
-     check(u.hp===(n<0?6:5)&&!u.faint&&u.factorD===-cost,'revival threshold '+n);
+     check(u.hp===Math.ceil(u.s.hp/2)+(n<0?1:0)&&!u.faint&&battleFunds[u.side]===-cost&&u.burstDebt===cost,'revival threshold '+n);
     }
    }
    const [ally]=deployTest();
-   ally.factorD=0;ally.armor=2;
-   const finish=rollsFor(2,3);
+   ally.armor=2;
+   const finish=rollsFor();
    hurt(ally,ally.hp+21,{physicalAttack:true});
    finish();
-   check(ally.factorD===-3,'use damage after armor');
+   check(ally.burstDebt===3,'use damage after armor');
+   setupParty('hakurato','taroman','zeed');run.party=[0,1,2];run.starUpgrades=2;run.funds=12;
+   const [fire,taro,oddHP]=deployTest();
+   hurt(fire,fire.hp);
+   check(fire.hp===fire.s.hp&&fire.hakuratoRevives===1,'Hakurato full revival');
+   oddHP.s.hp=oddHP.hp=21;
+   hurt(oddHP,21);check(oddHP.hp===11,'revival rounds up');
+   taro.s.pp=40;taro.pp=21;
+   spendPP(taro,1);
+   check(taro.taroRecovery&&taro.pp===35,'free PP recovery B3 restores 15');
   });
   console.log('Both teams: revival at 0, -19, -20, below -20, faint, armor OK');
   await p.evaluate(()=>{
+   // Test end-of-battle rescues after the one-use revival burst has been spent.
+   const fallenParty=()=>deployTest().map(u=>{if(unitCategory(u)==='generic')u.reviveUsed=true;return u});
    setupParty('apostle','apostle','totori');
    run.positions[2]={x:2,y:3};
    const first=unitCondition(0),second=unitCondition(1);
-   let [a,b]=deployTest();
+   let [a,b]=fallenParty();
+   battleFunds[0]=6;
    hurt(a,a.hp+20);hurt(b,b.hp+19);
    check(a.fatalHP===-20&&b.fatalHP===-19,'raw HP');
    // One die for the second patient only, then 15+2 fails, 15+2 fails, 15+3 succeeds.
    let finish=rollsFor(2,2,2,3,4);
    afterBattle(0);finish();
+   check(run.funds===6&&run.sharedFactor===stageClearReward(run.stage),'no refund or loss of funds on failed rescue');
    check(run.owned.length===2&&unitCondition(0)===second&&!first.rescues&&second.rescues===1,'same-name patients');
    check(run.party.join()==='0,1'&&run.positions[1].y===3&&nextDeployment(0).hp===5,'slot migration');
    check(run.rescueReport.includes('蘇生成功')&&run.rescueReport.includes('ロスト'),'result');
@@ -276,35 +439,47 @@ async function main(){
    check(document.querySelector('#journey .rescueSummary').textContent===run.rescueReport,'shop result');
    run=readRun();
    check(unitCondition(0).rescues===1,'rescue count saved');
-   [a]=deployTest();hurt(a,a.hp);
+   [a]=fallenParty();hurt(a,a.hp);
    finish=rollsFor(1,4,3); // 19 would have saved this unit last time.
    afterBattle(0);finish();
    check(run.owned.length===1&&run.owned[0]===byKey.totori,'target 20, HP exactly zero');
    setupParty('mohawk','kagami');
    run.party=[0];run.relics=['socrates'];
-   [a]=deployTest();hurt(a,a.hp);
-   finish=rollsFor(1,6,2,4,4,3,2,2,2,2);
+   [a]=fallenParty();hurt(a,a.hp);
+   finish=rollsFor(1,3,2,2,2,2); // Attempts, scene recovery and bench rest only.
    afterBattle(0);finish();
-   check(unitCondition(0).rescues===1&&unitCondition(1).factor===1,'bench rescuer, 20+3D6, double success');
+   check(run.owned.length===1&&run.owned[0]===byKey.kagami&&run.rescueReport.includes('ロスト'),'no rescue from the bench');
+   setupParty('mohawk','kagami');
+   run.party=[0,1];run.relics=['socrates'];
+   [a]=fallenParty();hurt(a,a.hp);
+   finish=rollsFor(1,6,2,4,4,3);
+   afterBattle(0);finish();
+   check(unitCondition(0).rescues===1&&run.sharedFactor===stageClearReward(run.stage)+1,'deployed rescuer, 20+3D6, double success adds budget');
+   setupParty('mohawk','totori','girl');
+   run.party=[0,1];
+   [a]=fallenParty();hurt(a,a.hp+20);
+   finish=rollsFor(2); // 15+2, no extra dice from Girl on the bench.
+   check(resolveRescues(units.filter(u=>u.side===0)).get(0)===false,'no support from reserves');
+   finish();
    setupParty('mohawk','tomi','saki');
    run.party=[0,1];
-   [a,b]=deployTest();b.pp=5;hurt(a,a.hp+20);
+   [a,b]=fallenParty();b.pp=5;hurt(a,a.hp+20);
    finish=rollsFor(2,3,3,3,3,3);
    afterBattle(0);finish();
    check(unitCondition(0).rescues===1&&nextDeployment(1).pp===3,'spend boost PP before recovery');
    setupParty('mohawk','girl','tomi');
-   [a,,b]=deployTest();b.pp=4;hurt(a,a.hp+20);
+   [a,,b]=fallenParty();b.pp=4;hurt(a,a.hp+20);
    finish=rollsFor(2,2,2,4);
    afterBattle(0);finish();
    check(unitCondition(0).rescues===1&&nextDeployment(2).pp===8,'support dice, PP not yet recovered');
    setupParty('mohawk','kyle');
-   [a,b]=deployTest();startChristmasTrio(settings());
+   [a,b]=fallenParty();startChristmasTrio(settings());
    hurt(a,a.hp+20);b.hp=0;
    finish=rollsFor(3);
    afterBattle(0);finish();
    check(run.owned.length===1&&run.rescueReport.includes('ロスト'),'no rescuer, companions excluded');
    setupParty('mohawk');
-   [a]=deployTest();hurt(a,a.hp+20);
+   [a]=fallenParty();hurt(a,a.hp+20);
    finish=rollsFor(3);afterBattle(0);finish();
    check(runEnding()==='lost'&&!run.owned.length,'no surviving owned unit');
    enterRewards();
@@ -341,52 +516,124 @@ async function main(){
    run.phase='prep';showRun();
    check(partyStars()===12&&run.party.length===5,'deployment capacity retained');
    setupParty('kyle');check(partyStarLimit()===10,'new run');
+   setupParty('mohawk','ydf','zeed');run.phase='shop';run.party=[0,1];run.sharedFactor=12;run.clearPay={level:run.level,base:0};
+   showRun();
+   document.querySelector('.shopTabs [data-page=give]').click();
+   const fundButton=key=>document.querySelector('.shopList [data-shop-key="'+key+'"]');
+   const setAmount=value=>{
+    const input=document.querySelector('.shopCustom input');
+    input.value=value;input.dispatchEvent(new Event('input'));
+   };
+   check(fundButton('return-all').disabled&&fundButton('give-custom').disabled,'empty withdrawal and custom amount');
+   for(const value of [-1,0,1.5,13]){
+    setAmount(value);
+    check(fundButton('return-custom').disabled&&fundButton('give-custom').disabled,'invalid allocation '+value);
+   }
+   setAmount(3);
+   fundButton('give-custom').click();
+   check(run.funds===3&&run.sharedFactor===9&&readRun().funds===3&&run.party.join()==='0,1','shop allocation and save');
+   check(fundButton('return-5').disabled&&!fundButton('give-5').disabled,'separate balances');
+   fundButton('return-all').click();
+   check(run.funds===0&&run.sharedFactor===12&&readRun().funds===0,'shop withdrawal and save');
+   fundButton('give-5').click();
+   check(run.funds===5&&run.sharedFactor===7,'quick allocation');
+   fundButton('give-all').click();
+   check(run.sharedFactor===0&&fundButton('give-all').disabled&&!fundButton('return-1').disabled,'withdraw even with no budget');
+   fundButton('return-1').click();
+   check(run.funds===11&&run.sharedFactor===1,'withdraw partial amount');
+   for(const [count,price,left] of [[0,5,5],[4,5,1],[5,6,6],[10,6,1],[11,7,7],[17,7,1],[18,8,8]]){
+    run.relicPurchases=count;
+    check(relicPrice()===price&&relicPricing().remaining===left,'relic price at '+count);
+   }
   });
   console.log('Shop formation, purchases, insufficient funds, save and new run OK');
   await p.evaluate(()=>{
    let seed=77;
    rng=()=>((seed=1664525*seed+1013904223>>>0)/4294967296);
-   for(const level of [4,5,6,7,8]){
-    const draws=Array.from({length:50},()=>encounterOptions(level));
-    const stages=draws.flat().filter(s=>s.name==='螻蛄連合');
-    check(draws.every(options=>options.length===3&&options.filter(s=>s.name==='螻蛄連合').length<=1),'route count');
-    check(!!stages.length===(level>=5&&level<=7),'level '+level);
-    if(!stages.length)continue;
-    for(const s of stages){
-     const ids=s.ids.slice();
-     tuneEncounter(s,level);tuneEncounter(s,level);
-     check(s.ids.join()===ids.join()&&ids[0]===byKey.aaron&&ids[1]===byKey.zeed,'fixed pair and save');
-     check(ids.slice(2).every(i=>basics.includes(i)&&hasAffiliation(templates[i],'世紀末覇者')),'faction');
-     check(ids.reduce((n,i)=>n+unitStars(templates[i]),0)==={5:7,6:10,7:15}[level],'stage stars');
+   mode='rogue';setupParty('zeed');run.phase='prep';
+   const seen=new Set(),starTotals=new Set();
+   for(const level of [5,6,7,8,9]){
+    run.level=level;
+    const examples=new Map();
+    for(let n=0;n<120;n++){
+     const routes=encounterOptions(level);
+     check(routes.length===3,'three routes');
+     if(level>=6&&level<=8)check(new Set(routes.map(s=>s.name)).size===3,'different encounters');
+     for(const stage of routes){
+      const {ids,name}=stage,stars=stageClearReward(stage);
+      const key=level+' '+name;
+      seen.add(key);examples.set(name,stage);
+      const tag=t=>ids.every(i=>categoryTags(templates[i],[]).has(t));
+      check(ids.every((i,j)=>unitStars(templates[i])<3||ids.indexOf(i)===j),'same high-star member twice');
+      const snapshot=JSON.stringify(stage);
+      tuneEncounter(stage,level);
+      check(snapshot===JSON.stringify(stage),'stable encounter '+key);
+      if(level===5)check(name!==allianceEncounter,'no alliance on 5');
+      if(level===6)check(name!==mohawkEncounter&&!ids.includes(byKey.aaron),'removed stage 6 enemies');
+      if(level===7)check(![ratEncounter,sisterEncounter,'妹たち'].includes(name),'moved stage 7 encounters');
+      if(name===dollEncounter){
+       const count=ids.filter(i=>i===byKey.grigori).length;
+       check(ids[0]===byKey.pj&&count>=({5:3,6:4,7:6})[level]&&count<=({5:4,6:5,7:8})[level],'extra dolls '+key);
+      }
+      if(name===allianceEncounter){
+       check(tag('世紀末覇者')&&ids.includes(byKey.zeed),'alliance leaders');
+       check(level===6?stars>=11&&stars<=13:level===7&&ids.includes(byKey.aaron)&&stars===15,'alliance rewards');
+      }
+      if(name===mohawkEncounter)check(level===5&&tag('世紀末覇者')&&stars>=8&&stars<=12,'raiders');
+      if(name==='YDF軍団')check(tag('YDF')&&ids.includes(byKey.blaster)&&ids.includes(byKey.ydf)&&stars>=10&&stars<=12,'YDF');
+      if(name==='ロボット軍団')check(tag('ロボット')&&stars>=10&&stars<=12,'robots');
+      if([mohawkEncounter,'YDF軍団','ロボット軍団'].includes(name))check(ids.every(i=>basics.includes(i)&&!templates[i].eventOnly),'repeatable pool');
+      if(name===ratEncounter){run.stage=stage;check(level===6&&dischargeTerritory(),'rat territory follows stage');}
+      if(taggedFive[name]){
+       check(ids.length===5&&ids.every(i=>(pcs.includes(i)||basics.includes(i))&&!templates[i].eventOnly),'five regular units');
+       if(name==='女子会'){
+        prepareLooks(stage);
+        const looks=enemyLooks(stage,'frontMember').slice();
+        check(ids.every(i=>genderTag({...templates[i],memberLook:i===byKey.frontMember?looks.shift():undefined})==='女性'),'female appearance');
+       }else check(tag(taggedFive[name]),'actual tag '+key);
+      }
+      if(level===9){
+       check(stars>=20&&stars<=25&&ids.every(i=>pcs.includes(i)&&uniqueMember(i)),'elite star budget');
+       starTotals.add(stars);
+      }
+     }
     }
-    if(level===5)check(stages.every(s=>s.ids.length===2),'fixed pair costs seven stars');
-    else check(new Set(stages.map(s=>s.ids.join())).size>1,'random escorts');
-    run.stage=stages[0];run.level=level;
-    const current=run.stage.ids.slice();
-    const old=current.concat(Array({5:3,6:2,7:0}[level]).fill(byKey.mohawk));
-    run.stage.ids=old;
-    run.routes=[run.stage];
-    run.phase='prep';storeRun();
-    const resumed=readRun();
-    check([resumed.stage,...resumed.routes].every(s=>s.ids.join()===current.join()),'adjust existing escorts without reroll');
-    run.phase='shop';storeRun();
-    check(readRun().stage.ids.join()===old.join(),'keep completed battles intact');
-    run=resumed;
-    for(const terrain of ['city','plant']){
-     run.stage.terrain=terrain;prepareRoster();
-     const enemies=roster.filter(u=>u.side===1);
-     check(enemies.length===run.stage.ids.length&&enemies.every(u=>enemies.every(v=>v===u||distance(v,u)>.6)),'enemy placement');
+    for(const stage of examples.values()){
+     run.routes=[stage];run.stage=stage;storeRun();
+     const saved=readRun();
+     check([saved.stage,saved.routes[0]].every(s=>s.ids.join()===stage.ids.join()),'no redraw on resume');
+     for(const terrain of ['city','plant']){
+      run.stage.terrain=terrain;prepareRoster();
+      const enemies=roster.filter(u=>u.side===1);
+      check(enemies.length===stage.ids.length&&enemies.every(u=>enemies.every(v=>v===u||distance(v,u)>.6)),'enemy placement '+stage.name);
+     }
     }
    }
+   check(starTotals.size===6&&seen.has('5 '+mohawkEncounter)&&seen.has('6 '+sisterEncounter)&&seen.has('6 '+ratEncounter),'new pools and totals');
+   for(const [level,name] of [[5,allianceEncounter],[6,mohawkEncounter],[7,'妹たち'],[7,ratEncounter]]){
+    run.level=level;run.stage={name,ids:[byKey.mohawk],shape:1,balanceRevision:220};run.routes=[run.stage];storeRun();
+    const migrated=readRun();
+    check(migrated.stage.name!==name&&migrated.stage.ids.length>1&&migrated.stage.ids.join()===migrated.routes[0].ids.join(),'migrate both views of '+name);
+    run.phase='shop';storeRun();check(readRun().stage.ids.length===1,'completed lineup preserved');run.phase='prep';
+   }
+   const prior={name:dollEncounter,ids:[byKey.pj,...Array(5).fill(byKey.grigori)],extraGrigori:true};
+   tuneEncounter(prior,7);tuneEncounter(prior,7);
+   check(prior.ids.length===7,'old dolls receive one extra only once');
+   const repeated={ids:[byKey.viznar],reinforcement:'unagi'};
+   check(!reinforcementCount(repeated)&&stageClearReward(repeated)===4,'one Viznar');
+   setupParty('aaron');run.stage.ids=[byKey.aaron];
+   check([false,true].every(random=>!shopCandidates(random).all[1].includes(byKey.aaron))&&!shopCandidates().pickup[1].length,'owned unique excluded');
+   const money=run.sharedFactor;
+   gainUnit(byKey.aaron);check(run.owned.length===1&&run.sharedFactor===money,'unique recruitment');
   });
-  console.log('Alliance routes, faction, star totals and placement OK');
+  console.log('Stage 5–9 routes, tags, star budgets, placement, migration and uniqueness OK');
   await p.evaluate(()=>{
    setupParty('zeed');
    run.level=9;run.stage={...run.stage,name:'固有PC部隊',ids:pcs.slice(0,5)};
    run.routes=[run.stage];storeRun();
    const old=readRun();
    check(old.stage.name==='★３以上の部隊'&&encounterName('★２以上の部隊')===old.stage.name&&old.routes[0].name===old.stage.name,'legacy encounter name');
-   check(tuneEncounter(old.stage,9).ids.length===6,'retain legacy encounter upgrade');
+   check(stageClearReward(tuneEncounter(old.stage,9))>=20&&stageClearReward(old.stage)<=25,'retain legacy encounter upgrade');
 
    const original=templates.map(unitKey).join();
    discoveries.units=templates.map(unitKey);
@@ -465,17 +712,24 @@ async function main(){
    check(tony&&blue.size===3&&blue.points===150&&red.size===1&&red.points===50,'opening forces');
    const {pp,rageNow}=zeed;
    const margin=value=>(dice=0,con=0)=>value+dice*3.5+con;
-   check(boost(zeed,'命中',margin(0))===1&&blue.points===147&&zeed.pp===pp&&zeed.rageNow===rageNow,'AE paid in morale');
+   check(boost(zeed,'命中',margin(0))===1&&blue.points===147&&zeed.pp===pp&&zeed.rageNow===rageNow+3,'AE paid in morale raises rage without PP use');
+   hurt(guard,guard.hp+50);settleMoraleDowns();
+   check(guard.hp>0&&guard.burstDebt===4&&blue.points===147,'two-star immediate revival costs four, no morale loss');
    hurt(guard,guard.hp+50);settleMoraleDowns();updateMoraleBars();
-   const checkLoss=cost=>Math.abs(moralePercent(blue)-(49-50*cost/14))<1e-8&&Math.abs(moralePercent(red)-(50+50*cost/14))<1e-8;
-   check(blue.totalCost===14&&blue.costs.size===5&&checkLoss(2)&&$('blueMorale').getAttribute('aria-valuenow')==='41.9','weighted loss and kill');
+   const checkLoss=cost=>Math.abs(moralePercent(blue)-(49-20*cost/14))<1e-8&&Math.abs(moralePercent(red)-(50+20*cost/14))<1e-8;
+   check(blue.totalCost===14&&blue.costs.size===5&&checkLoss(2)&&$('blueMorale').getAttribute('aria-valuenow')==='46.1','weighted loss and kill');
    tony.reviveUsed=true;hurt(tony,tony.hp+50);settleMoraleDowns();
    check(checkLoss(5),'companion counts for three stars');
    const extra=summonedUnit({...templates[byKey.officer],side:0,id:nextId++,x:2,y:4},settings());
    hurt(extra,extra.hp+50);settleMoraleDowns();
    check(checkLoss(5),'summon excluded');
+   const testSide=startingMorale(0,[zeed,{...templates[byKey.aaron],summoned:true,side:0},{...templates[byKey.pom],side:0}],true);
+   check(testSide.size===1&&testSide.base===50,'summons excluded from opening morale');
    hurt(enemy,enemy.hp);settleMoraleDowns();
    check(enemy.hp>0&&checkLoss(5),'immediate revival excluded');
+   const oldHP=enemy.hp;
+   enemy.hp=0;pendingMoraleDowns.add(enemy);settleMoraleDowns();enemy.hp=oldHP;
+   check(Math.abs(moralePercent(blue)-(49-20*5/14+20))<1e-8&&Math.abs(moralePercent(red)-(30+20*5/14))<1e-8,'defeating entire enemy lineup grants 20 and costs them 20');
    blue.points=80*blue.size;red.points=55*red.size;
    time=.99;updateMoraleTime();check(moralePercent(blue)===80,'wait for whole second');
    time=1;updateMoraleTime();check(moralePercent(blue)===77,'10% of gap');
@@ -498,13 +752,15 @@ async function main(){
    zeed.symptoms.push('記憶異常');
    check(predict().aim(1)-predict().aim()===1.75,'memory penalty affects benefit');
    zeed.symptoms.pop();
-   check(rollBoostLevel(zeed,1,1,margin(-15.5))===3&&rollBoostLevel(zeed,1,1,margin(-16))===0,'combined boost cutoff');
+   rng=()=>.30;
+   check(rollBoostLevel(zeed,[1,2,3],margin(-15.5))===3&&rollBoostLevel(zeed,[1,2,3],margin(-16))===0,'combined boost cutoff');
+   rng=()=>.45;
    changeMorale(0,200);
    check(blue.points===300&&aeChance(zeed,.5,0)===.75&&aeChance(zeed,.9,-6)===1,'high morale and cap');
    check(!boost(zeed,'命中',margin(-9))&&blue.points===300,'unwinnable boost');
    check(!allyYell(kyle,'命中',{},margin(-13))&&blue.points===300,'unwinnable support');
    check(allyYell(kyle,'命中',{},margin(-12))===2&&blue.points===297,'support paid once');
-   zeed.pp=0;zeed.factorD=-5;
+   zeed.pp=0;battleFunds[0]=-5;
    check(!activationReady(zeed,3)&&blue.points===297,'skills never spend morale');
    check(boost(zeed,'回避',margin(0))===1&&blue.points===294&&zeed.pp===0,'morale without PP');
    changeMorale(0,-200);
@@ -513,14 +769,14 @@ async function main(){
    check(declareAE(zeed,'test',3)&&blue.points===2&&zeed.pp===4,'full PP fallback');
    zeed.hp=1;zeed.pp=1;
    const done=rollsFor(5);passForPP(zeed);done();
-   check(zeed.hp===6&&zeed.pp===6&&zeed.factorD===-5,'single die for HP and PP');
-   zeed.factorD=-4;recoverOnPPFailure(zeed);
-   check(zeed.pp===6&&zeed.factorD===-4,'PPB floor');
-   zeed.factorD=-3;applyRecoveryB(zeed,'pp');
-   check(zeed.factorD===-5,'PPB exactly at floor');
-   zeed.factorD=-4;zeed.hp=1;applyRecoveryB(zeed,'hp');
+   check(zeed.hp===6&&zeed.pp===6&&battleFunds[0]===-5,'single die for HP and PP');
+   battleFunds[0]=-4;recoverOnPPFailure(zeed);
+   check(zeed.pp===6&&battleFunds[0]===-4,'PPB floor');
+   battleFunds[0]=-3;applyRecoveryB(zeed,'pp');
+   check(battleFunds[0]===-5,'PPB exactly at floor');
+   battleFunds[0]=-4;zeed.hp=1;applyRecoveryB(zeed,'hp');
    const cappedHP=zeed.hp;applyRecoveryB(zeed,'hp');
-   check(zeed.factorD===-5&&zeed.hp===cappedHP&&cappedHP>1,'HPB floor');
+   check(battleFunds[0]===-5&&zeed.hp===cappedHP&&cappedHP>1,'HPB floor');
   });
   await p.evaluate(()=>{
    setupParty('zeed','apostle');run.level=1;run.party=[0];rng=()=>.45;
@@ -532,10 +788,10 @@ async function main(){
    check(battleMorale[0].base===25,'fatigue matches preview');
    const enemy=units.find(u=>u.side===1);
    enemy.reviveUsed=true;hurt(enemy,enemy.hp+50);tick(.05);
-   check(state==='done'&&run.won&&run.morale===100&&readRun().morale===100,'victory after final kill and save');
+   check(state==='done'&&run.won&&run.morale===45&&readRun().morale===45,'only final kill gain carries into save');
    unitCondition(0).hpMissing=0;unitCondition(0).ppMissing=0;
    deployTest();startMorale();
-   check(battleMorale[0].base===100&&battleMorale[1].base===50,'blue carry only');
+   check(battleMorale[0].base===45&&battleMorale[1].base===50,'blue carry only');
    mode='training';startMorale();
    check(battleMorale[0].base===50,'training reset');
   });
@@ -547,9 +803,15 @@ async function main(){
    check(links('jiro','meika').affiliation===0&&links('jiro','luster').affiliation===2.5,'all affiliations respects excluded tags');
    check(links('seer','tomi').affiliation===2&&links('soboro','luster').affiliation===2.5,'squad and secondary affiliation');
    check(links('apostle','kyle').affiliation===1.6,'multiple tags count once per ally');
-   check(links('aaron','zeed').affiliation===1.5,'four and three stars');
+   check(links('aaron','zeed').affiliation===2,'five and three stars');
    const officer=templates.find(u=>u.type==='officer'),squad=templates.find(u=>u.type==='ydf');
    check(moraleLinks([officer,squad]).affiliation===.35,'one and two stars');
+   const largest=links('officer','officer','officer','aaron','zeed');
+   check(largest.affiliationName==='YDF'&&largest.affiliationSize===3&&largest.affiliation===.6&&largest.relationships===3,'headcount first, relationships still apply');
+   for(const tied of [links('officer','ydf','cherry','mina'),links('mina','cherry','ydf','officer')]){
+    check(tied.affiliationName==='チェリー家'&&tied.affiliation===2,'strongest tied affiliation only, independent of order');
+   }
+   check(moraleLinks([{...officer,squad:'YDF'},squad]).affiliation===.35,'same tag counts once per member');
    const team=Array.from({length:10},()=>({...officer,side:1}));
    const officers=startingMorale(1,team,true);
    check(officers.size===10&&officers.points===509&&officers.base===50.9,'low-star bonus only changes affiliation');
@@ -559,7 +821,7 @@ async function main(){
    mode='rogue';setupParty('cherry','hakurato','mina','ia');run.starUpgrades=2;run.party=[0,1,2];
    showRun();
    const preview=document.querySelector('.partyMorale');
-   check(preview.textContent.includes('57.3')&&preview.title.includes('所属関係 ＋2％'),'preview excludes reserve');
+   check(preview.textContent.includes('57.3')&&preview.title.includes('所属関係 ＋2％（チェリー家・3体）'),'preview excludes reserve');
    prepareRoster();start();
    const m=battleMorale[0];
    check(m.size===3&&m.affiliation===6&&m.relationships===16&&m.points===172&&m.base===172/3,'raw morale before display rounding');
@@ -638,8 +900,9 @@ async function main(){
    units=[h,a,b,friend,outside];
    const sheet=node('div');showUnitSheet(h,sheet,h.s,true,true);
    check(sheet.textContent.includes('通常攻撃5D6+0能力攻撃1D6+3')&&sheet.textContent.includes('粉砕の一撃')&&sheet.textContent.includes('殲滅の一撃'),'Cage sheet');
+   check(['命中ブーストLv1','命中ブーストLv2'].every(label=>sheet.textContent.includes(label)),'Cage aim boosts in sheet');
    for(const v of units){v.cd=10;v.hp=v.s.hp=200;v.s.def=v.s.res=0;v.s.evade=9}
-   h.cd=0;h.s.hit=18;startMorale();
+   h.cd=0;h.s.hit=18;h.rageNow=0;startMorale(); // isolate defense from activation at 50%
    const blue=battleMorale[0],points=blue.points,pp=h.pp;
    const rolls=[],originalRoll=rollCheck;
    try{
@@ -649,7 +912,7 @@ async function main(){
     time+=hamImpactSeconds+grenadeFlight+.01;landGrenades();
    }finally{rollCheck=originalRoll}
    check(rolls.join()==='0,1,2','one aim and two evades, radius inclusive');
-   check(a.hp===185&&b.hp===185&&outside.hp===200&&friend.hp===200,'5D6 once per enemy only');
+   check(a.hp===191&&b.hp===191&&outside.hp===200&&friend.hp===200,'halve 5D6 plus strength once per enemy only');
    check(h.hp===200&&h.pp===pp&&blue.points===points&&h.hammerBreakAt==null,'no drugs, break or attack concentrate on debris');
    a.x=8;b.x=9;units=[h,a,b];
    check(hamDebrisTarget(h,a,[a,b])===a,'debris reach includes distance six');
@@ -657,16 +920,19 @@ async function main(){
    check(hamDebrisTarget(h,a,[a,b])===null,'no debris beyond six');
    a.x=6;b.s.evade=21;
    launchHamDebris(h,a);time+=hamImpactSeconds+grenadeFlight+.01;landGrenades();
-   check(a.hp===170&&b.hp===185,'individual evasion against shared aim');
+   check(a.hp===182&&b.hp===191,'individual evasion against shared aim');
    a.hp=185;
+   rng=()=>.34; // succeeds at 35% and still rolls a 3
    units=[h,a];a.x=2.8;h.s.hit=40;h.cd=0;tick(.01);
    check(h.chargeTarget===a.id,'rush against a lone enemy');
    for(let i=0;i<20;i++)tick(.01);
-   check(a.hp===138&&h.hp===198&&blue.points===points-10,'smash gets 5D6 + drugs + concentrate + 2D6+10 and recoil');
+   check(a.hp===135&&h.hp===198&&blue.points===points-10,'smash gets 5D6 + strength + drugs + concentrate + 2D6+10 and recoil');
    a.s.hit=a.s.ss=20;h.s.evade=h.s.ss=12;a.atk=a.power=[5,0];
    attack(a,h,false,'normal');attack(a,h,true,'mental');
    check(blue.points===points-20&&h.pp===pp&&h.hp===178,'DEF and RES concentrate each spend 5 morale and mitigate 5');
-   blue.points=0;attack(a,h,false,'normal');
+   blue.points=0;
+   const realDie=die;
+   try{die=()=>3;rng=()=>.1;attack(a,h,false,'normal')}finally{die=realDie;rng=()=>.49}
    check(h.pp===pp-5&&h.hp===168,'DEF concentrate falls back to PP');
    check(normalAttackRange(h)===2,'hammer reach');
    h.hammerBreakAt=0;
@@ -700,7 +966,7 @@ async function main(){
    const keys=['melee','ranged','ability','hit','evade','speed','speedStar','max'];
    run.relics=keys;
    const cfg=settings();
-   for(const [type,stars] of [['officer',1],['ydf',2],['zeed',3],['hamcel',4],['ham',5],
+   for(const [type,stars] of [['officer',1],['ydf',2],['clap',2],['zeed',3],['hamcel',4],['ham',5],
       ['kyle',3],['tony',3],['rain',3],['luster',5],['nikolaus',5],['vishival',5],['snowGolem',1]]){
     const u={...templates[byKey[type]],side:0};
     check(u.type===type&&battleStars(u)===stars,'relic stars '+type);
@@ -747,7 +1013,23 @@ async function main(){
    check(stats.hit===before.hit&&stats.evade===before.evade&&stats.agi===before.agi&&!attackRelics(red,'strike'),'enemy gets no blue relics');
    run.relics=[...keys,'nav'];
    const u=battleUnit(officer,cfg);
-   check(u.range===6&&attackRelics(u,'pistol')===1,'navigation does not change scope bonus');
+   check(u.range===4&&attackRelics(u,'pistol')===1,'navigation does not change scope bonus');
+   const navUnit=key=>battleUnit({...templates[byKey[key]],side:0},cfg);
+   const ham=navUnit('ham'),knife=navUnit('soboro');
+   const skillInfo=(unit,title)=>{
+    const sheet=node('div');
+    showUnitSheet(unit,sheet,unit.s,true);
+    const item=[...sheet.querySelectorAll('.actionItem')].find(row=>row.querySelector('strong').textContent===title);
+    return [...item.querySelectorAll('.skillMeta span')].map(tag=>tag.textContent);
+   };
+   check(skillInfo(ham,'粉砕の一撃').includes('射程 3')&&skillInfo({...ham,hammerBreakAt:-1},'粉砕の一撃').includes('射程 2'),'skill reach follows hammer and navigation');
+   const debrisInfo=skillInfo(ham,'殲滅の一撃');
+   check(debrisInfo.includes('消費なし')&&debrisInfo.includes('射程 7')&&debrisInfo.includes('半径 3'),'navigation changes reach only');
+   check(skillInfo(navUnit('hamcel'),upkeepSkills.hamcel.name).includes('3PP／1R'),'discounted upkeep cost');
+   check(skillInfo(navUnit('mina'),'神経質（ナーバス）').includes('8PP'),'discounted action cost');
+   check(weaponRange(ham)===3&&meleeReach(ham,3)&&ham.srange===7,'navigation stacks with hammer and extends debris');
+   check(normalAttackRange(knife)===2&&knife.range===4&&knife.srange===7,'navigation on mixed weapons');
+   check(battleUnit(red,cfg).range===6&&attackRange(ham,0)===0&&attackRange(ham,Infinity)===Infinity,'no change to opposing, self or global ranges');
    const kuro={...templates[byKey.kuro],side:0};
    const cat=summonedUnit(kuro,cfg),regular=battleUnit(kuro,cfg);
    check(battleStars(cat)===1&&battleStars(regular)===4&&cat.s.agi===regular.s.agi-3,'summoning changes only the summoned copy');
@@ -772,30 +1054,82 @@ async function main(){
    const copy=make('ushiro',0);
    units=[copy,make('gaston',1)];startMorale();startUshiro(copy);
    check(emperor(copy)&&battleMorale[0].base===55&&battleMorale[1].base===55,'copied Emperor raises own team morale');
-   const gaston=trio[2],target=make('ydf',1);
-   units=[gaston,target];startMorale();
-   const margin=(d=0)=>d*3.5;
-   for(const [a,b,level] of [[.149,.15,1],[.15,.149,2],[.149,.149,3],[.15,.15,0]]){
-    const rolls=[a,b];rng=()=>rolls.shift()??.49;
-    battleMorale[0].points=50;
-    const pp=gaston.pp;
-    check(boost(gaston,'回避',margin)===0&&boost(gaston,'命中',margin)===level,'independent 15% aim rolls '+level);
-    check(gaston.pp===pp&&battleMorale[0].points===50-3*level,'Gaston pays morale first');
+   const taro=make('taroman',0),opponent=make('ydf',1);
+   units=[taro,opponent];let calls=0;rng=()=>{calls++;return .49};
+   const preview=startingMorale(0,units,true);
+   check(preview.taroPending&&moraleBreakdown(preview).includes('10D6')&&!calls,'Taro preview never rolls');
+   startMorale();
+   const tm=battleMorale[0];
+   check(calls===10&&tm.base===80&&tm.points===80&&battleMorale[1].base===50,'Taro adds 10D6 to own team');
+   setOpeningSkillBonus(tm,5);
+   check(calls===10&&tm.base===85,'copied skill keeps Taro roll');
+   changeMorale(0,-10);time=1;updateMoraleTime();
+   check(tm.points===76&&tm.base===85,'Taro changes baseline without locking morale');
+   rng=()=>.99;units=[make('ydf',0),make('taroman',1)];startMorale();
+   check(battleMorale[1].taroBonus===60&&battleMorale[1].base===100&&battleMorale[0].base===50,'red Taro and upper cap');
+   rng=()=>.49;
+   const cage=trio[1],gaston=trio[2],target=make('ydf',1);
+   const margin=gap=>(d=0,c=0)=>gap+d*3.5+c;
+   const both=['meta','viznar','salt','taroman','yagi','cherry','waku','saki','richter','seer','jiro','aaron'];
+   for(const key of both){
+    const u=make(key,0);
+    units=[u,target];startMorale();
+    const sheet=node('div');showUnitSheet(u,sheet,u.s,true,true);
+    const names=[...sheet.querySelectorAll('strong')].map(el=>el.textContent);
+    for(const stat of ['命中','回避']){
+     for(const lv of [1,2])check(names.filter(n=>n===stat+'ブーストLv'+lv).length===1,key+' '+stat+' Lv'+lv+' listed once');
+     for(const [gap,want] of [[-2,1],[-5,2],[-9,3],[-16,0]]){
+      battleMorale[0].points=50;rng=()=>.3;
+      check(boost(u,stat,margin(gap))===want&&battleMorale[0].points===50-3*want,key+' '+stat+' preferred level '+want);
+     }
+    }
    }
+   check(!boostLevels(make('mom',0),'命中').length&&!boostLevels(make('tomi',0),'回避').length,'no spillover to MoM or Tomi');
+   for(const u of [cage,gaston]){
+    units=[u,target];startMorale();
+    for(const [roll,level] of [[.1,1],[.4,2],[.49,3],[.5,0]]){
+     rng=()=>roll;
+     battleMorale[0].points=50;
+     const pp=u.pp;
+     check(!boost(u,'回避',margin(0))&&boost(u,'命中',margin(0))===level,'shared aim-only odds '+level);
+     check(u.pp===pp&&battleMorale[0].points===50-3*level,'pay once for level '+level);
+    }
+   }
+   const levels=[1,2,3];
+   rng=()=>.3;
+   check(rollBoostLevel(cage,levels,margin(-3.5))===2&&rollBoostLevel(gaston,levels,margin(-3.5))===1,'prefer a win, tie suffices for Emperor');
+   for(const [gap,best,count] of [[-2,1,560],[-5,2,509],[-9,3,622]]){
+    const counts=[0,0,0,0];
+    for(let i=0;i<1000;i++){
+     rng=()=>(i+.5)/1000;
+     counts[rollBoostLevel(gaston,levels,margin(gap))]++;
+    }
+    check(counts[0]===200&&Math.abs(counts[best]-count)<=1,'preferred level distribution '+counts);
+   }
+   rng=()=>.2;
+   battleMorale[0].points=6;gaston.pp=0;gaston.creationUsed=true;
+   check(rollBoostLevel(gaston,levels,margin(-10))===0,'low morale reduces rescue odds');
+   rng=()=>.1;
+   check(rollBoostLevel(gaston,levels,margin(-10))===2&&rollBoostLevel(gaston,levels,margin(-13))===0,'affordable level and cutoff');
+   check(!rollBoostLevel(gaston,levels,()=>0),'ineffective dice ignored');
+   check(contestRate(-2,1)===.8&&contestRate(-8,-5)===.35&&!contestRate(-9,-6)&&contestRate(6,9)<contestRate(0,3),'concentration rate');
+   check(damageConRate(15,12,17,false)===.9&&damageConRate(15,17,12,true)===.9&&
+    damageConRate(12,12,17,false)===.08&&damageConRate(30,17,12,true)===.35&&!damageConRate(10,1,1,true),'lethal and survival thresholds');
+   rng=()=>.49;
    // Equal dice on both sides. An extra D6 rolls a 3 against a fixed deficit of 6.
-   const punch=(lv1,lv2,gap=6)=>{
+   const punch=(roll,gap=6)=>{
     rng=()=>.49;
     const u=make('gaston',0),t=make('ydf',1);
     units=[u,t];startMorale();battleMorale[0].points=50;
     t.s.evade=u.s.hit+gap;t.s.dice=1;
-    const rolls=[lv1,lv2];rng=()=>rolls.shift()??.49;
+    const rolls=[roll];rng=()=>rolls.shift()??.49;
     attack(u,t,false,'normal');
     return [50-battleMorale[0].points,u.s.hp-u.hp,!!u.emperorUsed,t.hp<t.s.hp].join();
    };
-   check(punch(.1,.49)==='3,3,true,true','Emperor pays only the final deficit');
-   check(punch(.49,.1)==='6,0,false,true','tie after AE saves Emperor');
-   check(punch(.49,.49)==='0,6,true,true','Emperor after no AE');
-   check(punch(.1,.1,22)==='0,0,false,false','neither AE nor Emperor when out of reach');
+   check(punch(.1)==='3,3,true,true','Emperor pays only the final deficit');
+   check(punch(.49)==='6,0,false,true','tie after AE saves Emperor');
+   check(punch(.9)==='0,6,true,true','Emperor after no AE');
+   check(punch(.1,22)==='0,0,false,false','neither AE nor Emperor when out of reach');
    gaston.hp=20;
    check(!emperorPay(gaston,target,20)&&!emperorPay(gaston,gaston,1)&&!gaston.emperorUsed,'no lethal or uncertain tie payment');
    gaston.hp=21;
@@ -812,7 +1146,47 @@ async function main(){
     check(deal(outlaw)===deal(guard)+6,'two just cause damage dice '+kind);
    }
   });
-  console.log('Gaston boosts, Emperor limits and priority, morale stacking and Aiou criminal bonuses OK');
+  console.log('Shared boost levels, Emperor limits and priority, morale stacking and Aiou criminal bonuses OK');
+  await p.evaluate(()=>{
+   trainingMode();trainingRelics=[];trainingBattleRelics=[];time=1;
+   const make=(key,id)=>battleUnit({...templates[byKey[key]],side:Number(!!id),id,x:id?5:4,y:3},settings());
+   for(const key of ['viznar','richter','cherry','saki','seer','yagi','salt']){
+    rng=()=>.3;
+    const u=make(key,0),a=make('ydf',1),b=make('ydf',2);
+    units=[u,a,b];grenades=[];drums=[];iceWalls=[];trains=[];startMorale();
+    for(const v of units){v.hp=v.s.hp=300;v.pp=v.s.pp=50;v.rageNow=0;v.s.hit=v.s.ss=15;v.s.evade=16;v.s.dice=1}
+    b.x=5.3;
+    const original=boost,levels=[];
+    try{
+     boost=(actor,stat,estimate)=>{
+      const lv=original(actor,stat,estimate);
+      if(actor===u&&stat==='命中')levels.push(lv);
+      return lv;
+     };
+     if(key==='viznar')launchMissile(u,a);
+     if(key==='richter')throwRichterBomb(u,a);
+     if(key==='cherry')castCherry(u,a,[a,b]);
+     if(key==='saki')castIce(u,a,[a,b]);
+     if(key==='seer')seerAttack(u,a,[a,b]);
+     if(key==='yagi')throwGrenade(u,a,castBoostMods(u,a,'grenade'));
+     if(key==='salt')summonTrain(u,a);
+     if(grenades.length){time+=grenadeFlight+.1;landGrenades()}
+     if(trains.length)for(let j=0;j<40;j++){time+=.05;advanceTrains()}
+    }finally{boost=original}
+    check(levels.length===1&&battleMorale[0].points===50-3*levels[0],key+' one boost cost for area '+levels);
+   }
+   const h=make('ham',0),t=make('ydf',1);
+   units=[h,t];startMorale();h.rageNow=0;t.rageNow=0;t.s.def=0;
+   rng=()=>{throw Error('preview must not roll dice')};
+   const avg=attackPower(h,t,false,'normal',0,[],true);
+   rng=()=>.6;
+   t.hp=Math.ceil(avg+5);
+   check(attackCon(h,t,'normal',false,0,[],10,10),'use attack concentrate to finish');
+   t.hp=1;
+   check(!attackCon(h,t,'normal',false,0,[],10,10),'skip overkill at same roll');
+   rng=()=>.49;
+  });
+  console.log('Area boost is paid once and damage previews do not roll dice OK');
   await p.evaluate(()=>{
    trainingMode();
    let seed=472;
@@ -827,7 +1201,7 @@ async function main(){
    }
    const set=(id,n)=>{$(id).value=String(n);$(id).dispatchEvent(new Event('change'))};
    set('autoStar2',15);$('autoAlly').click();
-   check(roster.filter(u=>u.side===0&&u.type==='ydf').length===15,'repeatable training guards');
+   check(roster.filter(u=>u.side===0&&unitStars(u)===2).length===15,'repeatable training two-star units');
    set('autoGeneric',15);set('autoStar2',2);set('autoStar3',3);set('autoStar4',3);set('autoStar5',1);
    check(trainingTotal()===15&&Number($('autoGeneric').value)===6,'limit auto selection');
    for(const terrain of ['city','plant']){
@@ -869,8 +1243,8 @@ async function main(){
   await p.evaluate(()=>{
    trainingMode();trainingRelics=[];roster=[];$('terrain').value='city';rng=()=>.49;
    for(const key of ['luster','hamcel','omerta','totori'])add(0,byKey[key]);
-   add(1,byKey.officer);start();
-   for(const u of units){u.cd=999;u.favorUsed=true;u.hp=u.s.hp=999;u.factorD=-5}
+   add(1,byKey.ydf);start(); // isolate upkeep from enemy aim boosts
+   for(const u of units){u.cd=999;u.favorUsed=true;u.hp=u.s.hp=999;battleFunds[u.side]=-5;u.haloFunds=0}
    const party=units.slice(0,4),enemy=units[4],initial=party.map(v=>v.pp),cost=[4,3,4,5];
    const stepTo=t=>{time=t-.05;tick(.05)};
    for(const end of [4.9,5,5.1,10,15]){
@@ -885,9 +1259,9 @@ async function main(){
    check(party.every(v=>v.upkeepFailed),'restoring PP waits for next boundary');
    stepTo(25);
    check(party.every((v,i)=>!v.upkeepFailed&&v.pp===10-cost[i]),'retry payment');
-   party[1].pp=0;party[1].factorD=0;
+   party[1].pp=0;battleFunds[0]=0;
    stepTo(30);
-   check(party[1].upkeepFailed&&party[1].factorD<0&&party[1].pp>0,'normal PP burst on failure');
+   check(party[1].upkeepFailed&&battleFunds[0]<0&&party[1].pp>0,'normal PP burst on failure');
    Object.assign(enemy,{x:5,y:2,atk:[10,0]});enemy.s.hit=25;
    for(const v of party){
     units=[v,enemy];v.s.evade=18;
@@ -906,13 +1280,52 @@ async function main(){
   console.log('Round upkeep, activation, PP burst and reactivation OK');
   await p.evaluate(()=>{
    mode='rogue';setupParty('officer');run.party=[0];
-   check(shopRelics.includes('omikuji')&&enemyRelicPool.length===22&&!enemyRelicPool.includes('omikuji'),'shop and enemy relic pools');
-   for(const level of [7,8,10,9]){
+   for(let level=1;level<=10;level++){
     run.level=level;nextLevel();
-    const n=level===8?3:level===9?5:0;
+    const clinics=level===10?0:1;
+    check(run.routes.filter(isClinic).length===clinics&&document.querySelectorAll('.routeCard .routeShop.clinic').length===clinics,'clinic placement '+level);
+    check(document.querySelectorAll('.routeCard .routeShop').length===3*clinics,'shop labels '+level);
+   }
+   run.level=6;nextLevel('wall');
+   const clinicIndex=run.routes.findIndex(isClinic);
+   check(clinicIndex>=0&&run.routes.filter(isClinic).length===1,'event clinic');
+   chooseRoute(clinicIndex);run=readRun();showRun();
+   document.querySelector('.enemySummary .routeBack').click();
+   check(run.routes.findIndex(isClinic)===clinicIndex,'fixed clinic after resume and reselection');
+   chooseRoute(clinicIndex);
+   run.won=true;run.clearPay={level:6,base:0};run.sharedFactor=2;
+   Object.assign(unitCondition(0),{hpMissing:9,ppMissing:7,depth:2});
+   enterRewards();
+   check(document.querySelector('.clinicShop .shopDialog b').textContent==='トキ'&&document.querySelector('.shopTitle h1').textContent==='死神の宿','clinic merchant');
+   check(!run.shop.stock.length&&run.shop.page==='care'&&[...document.querySelectorAll('.shopTabs button')].map(b=>b.dataset.page).join()==='hire,care,give,party','clinic tabs');
+   run.shop.stock.push('speed');run.sharedFactor=12;
+   check(!buyRelic('speed')&&run.sharedFactor===12,'clinic cannot sell even with stale stock');
+   const clinicSays=key=>clinicLines[key].includes(document.querySelector('.clinicShop .shopDialog p').textContent);
+   check(clinicSays('welcome'),'clinic greeting');
+   for(const [stat,key] of [['hp','HPB'],['pp','PPB']]){
+    document.querySelector('[data-shop-key="'+stat+'Missing0"]').click();
+    check(clinicSays(key),'clinic dialogue for '+key);
+   }
+   run.shop.stock=[];run.sharedFactor=2;storeRun();run=readRun();showRun();
+   const treatButton=()=>document.querySelector('[data-shop-key="treat0"]');
+   check(treatButton().textContent.includes('2Rd')&&!treatButton().disabled,'clinic price');
+   treatButton().click();
+   check(clinicSays('treat'),'clinic treatment dialogue');
+   const healed=unitCondition(0);
+   check(run.sharedFactor===0&&readRun().sharedFactor===0&&!healed.hpMissing&&!healed.ppMissing&&healed.depth===1&&treatButton().disabled&&!treatAtShop(0),'clinic service and insufficient funds');
+   setupParty('officer');run.party=[0];run.phase='shop';run.clearPay={level:2,base:0};run.sharedFactor=10;
+   unitCondition(0).hpMissing=1;showRun();
+   check(run.shop.stock.length===3&&document.querySelector('.shopTabs [data-page=goods]'),'normal shop stock');
+   document.querySelector('.shopTabs [data-page=care]').click();
+   check(treatButton().textContent.includes('10Rd')&&treatAtShop(0)&&run.sharedFactor===0,'regular treatment unchanged');
+   setupParty('officer');run.party=[0];
+   check(shopRelics.includes('omikuji')&&enemyRelicPool.length===22&&!enemyRelicPool.includes('omikuji'),'shop and enemy relic pools');
+   for(const level of [1,2,3,4,5,6,7,8,10,9]){
+    run.level=level;nextLevel();
+    const n=level===8?3:level===9?5:null;
     for(const route of run.routes){
-     const keys=route.enemyRelics??[];
-     check(keys.length===n&&new Set(keys).size===n&&keys.every(k=>enemyRelicPool.includes(k)),'enemy relics at stage '+level);
+     const keys=route.enemyRelics;
+     check((n==null?keys.length<=1:keys.length===n)&&new Set(keys).size===keys.length&&keys.every(k=>enemyRelicPool.includes(k)),'enemy relics at stage '+level);
     }
    }
    const keys=run.routes[0].enemyRelics.join();
@@ -931,7 +1344,7 @@ async function main(){
    const fight=keys=>{run.stage.enemyRelics=keys;prepareRoster();start()};
    fight(['hit','speed','max','nav','scout']);
    const [a,b]=units,base=derive(a);
-   check(b.s.hit===base.hit+1&&a.s.hit===base.hit-3&&b.s.agi===base.agi+1&&b.range===6&&b.s.hp===base.hp+10,'red bonuses and reversed scouting');
+   check(b.s.hit===base.hit+1&&a.s.hit===base.hit-3&&b.s.agi===base.agi+1&&b.range===4&&b.s.hp===base.hp+10,'red bonuses and reversed scouting');
    run.relics=['hp'];
    fight(['hp','ydf','catFood','free','raider']);
    check(units.filter(v=>v.side===1).length===5&&units.length===6,'red opening summons');
@@ -996,14 +1409,14 @@ async function main(){
    const count=units.length;
    for(const v of [starter,cage,cage]){
     const {id,x,y,summoned}=v;
-    Object.assign(v,{pp:7,rageNow:51,reviveUsed:true,factorD:2,dealt:13});
+    Object.assign(v,{pp:7,rageNow:51,reviveUsed:true,burstDebt:0,dealt:13});
     hurt(v,500);
     check(v.hp===0&&mohawkPose(v)==='down','fallen before draw');
     const next=nextId;
     summon();
     check(units.length===count&&nextId===next&&units.find(w=>w.id===id)===v&&v.summoned===summoned,'revive original instance');
     check(v.hp===Math.floor(v.s.hp/2)&&v.x===x&&v.y===y&&!v.faint&&v.cd>0&&mohawkPose(v)!=='down','stand up in place at half HP');
-    check(v.pp===7&&v.rageNow===51&&v.reviveUsed&&v.factorD===2&&v.dealt===13,'retained resources, uses and damage');
+    check(v.pp===7&&v.rageNow===51&&v.reviveUsed&&v.burstDebt===0&&v.dealt===13,'retained resources, uses and damage');
    }
    check(opponent.hp===opponent.s.hp,'opposing namesake unaffected');
    hurt(guard,500);summon();
@@ -1043,19 +1456,30 @@ async function main(){
    check(!venomGrabs.length&&!victim.hp&&actor.dealt===9,'completed execution');
    const [target,boss,ally]=setup();
    applyDoeGas(boss,target,'coldSleep',90);
-   check(target.stun===5,'sleep lasts one round');
-   for(let i=0;i<59;i++)tickStun(target,1/60);
-   check(target.stunAccuracy===90,'no early contest');
-   tickStun(target,1/60);
-   check(target.stunAccuracy==null&&sleepingFromGas(target),'one-second failed contest');
-   for(let i=0;i<239;i++)tickStun(target,1/60);
-   check(sleepingFromGas(target),'sleep still active before five seconds');
-   tickStun(target,1/60);
-   check(!sleepingFromGas(target),'sleep expires at five seconds');
-   applyDoeGas(boss,target,'coldSleep',0);tickStun(target,1);
-   check(!target.stun,'early release on successful contest');
-   applyStun(target,boss,'lightning');
-   check(target.stun===2,'other stun durations unchanged');
+   const original=statusContest,checks=[];
+   try{
+    statusContest=(...args)=>{checks.push(args.slice(1,4));return original(...args)};
+    for(let i=0;i<59;i++)tickStun(target,1/60);
+    check(!checks.length,'no early contest');
+    tickStun(target,1/60);
+    check(checks.length===1&&sleepingFromGas(target),'one-second failed contest');
+    for(let i=0;i<360;i++)tickStun(target,1/60);
+    check(sleepingFromGas(target)&&checks.length===7&&checks.every(([id,acc,stat])=>id===boss.id&&acc===90&&stat==='end'),'sleep keeps rolling after five seconds');
+    target.p[1]=100;tickStun(target,1);
+    check(!target.stun&&!target.stunEffect&&checks.length===8,'later successful contest');
+    target.p[1]=1;target.p[3]=100;
+    for(const kind of ['lightning','discharge','thunderShock','baton','tripWire','mirror','inkOctopus','blizzard','stun']){
+     applyStun(target,boss,kind);
+     const n=checks.length;
+     tickStun(target,3.25);
+     check(checks.length===n+3&&target.stun>0&&checks.at(-1)[2]==='end',kind+' repeats physical release');
+     releaseStunOnHit(target);
+     check(!target.stun&&!target.stunEffect,'hit clears '+kind);
+    }
+    applyStun(target,boss,'mental');
+    tickStun(target,1);
+    check(!target.stun&&checks.at(-1)[2]==='mind','mental stun uses mind');
+   }finally{statusContest=original}
    ally.x=7;const hp=target.hp,friendHP=ally.hp;
    tickPainVeils(2.49);
    check(target.hp===hp&&ally.hp===friendHP,'no early veil damage');
@@ -1064,7 +1488,45 @@ async function main(){
    tickPainVeils(2);target.x=1;tickPainVeils(.25);target.x=5;tickPainVeils(.25);
    check(target.hp===hp-5&&ally.hp===friendHP-4,'leaving veil resets only that target');
   });
-  console.log('Doe interruption, normal execution, sleep duration and veil exposure OK');
+  console.log('Doe interruption, normal execution, recurring stun checks and veil exposure OK');
+  await p.evaluate(()=>{
+   trainingMode();trainingRelics=[];roster=[];$('terrain').value='city';rng=()=>.49;
+   add(0,byKey.officer);add(1,byKey.officer);add(0,byKey.officer);
+   const original=statusContest,hit=attack,checks=[],shots=[];
+   try{
+    statusContest=(...args)=>{checks.push(args.slice(1,4));return original(...args)};
+    attack=(a,t)=>{shots.push(t)};
+    for(const kind of ['controlled','confused','quakeConfusion']){
+     start();
+     const [a,b,c]=units;
+     for(const v of units){v.y=2;v.cd=999}
+     a.x=4;b.x=5;c.x=3;a.cd=.25;
+     a.p[3]=b.accuracy;
+     if(kind==='quakeConfusion'){
+      refreshRoundBuff(a,'quakeConfusion');refreshRoundBuff(a,'quake');a.quakeConfusionSource=statusSource(b);
+     }else a[kind]=statusSource(b);
+     checks.length=shots.length=0;
+     tick(.01);
+     check(!shots.length&&!checks.length,'wait until ready '+kind);
+     a.cd=0;tick(.01);
+     check(checks.length===1&&checks[0][0]===b.id&&checks[0][1]===b.accuracy&&checks[0][2]==='mind','source precision vs mind '+kind);
+     check(a.actions===1&&shots.length===1&&shots[0]===b&&!a.confused&&!a.controlled&&!hasRoundBuff(a,'quakeConfusion'),'tie releases and attacks enemy that turn '+kind);
+     if(kind==='quakeConfusion')check(hasRoundBuff(a,'quake'),'quake penalty remains');
+    }
+    start();
+    const [a,b,c]=units;
+    for(const v of units){v.y=2;v.cd=999}
+    a.x=1;b.x=2;c.x=10;a.cd=0;
+    a.controlled=statusSource(b,90);checks.length=shots.length=0;
+    for(let i=0;i<8;i++)tick(.01);
+    check(a.controlled&&checks.length===1&&!shots.length,'no repeated control roll while closing in');
+    c.x=a.x+.8;tick(.01);
+    check(!a.controlled&&shots[0]===c&&a.actions===1&&checks.length===1,'one forced action');
+    a.confused=statusSource(b,90);a.cd=0;tick(.01);
+    check(!a.confused&&shots[1]===c&&checks.length===2&&a.actions===2,'failed confusion acts once');
+   }finally{statusContest=original;attack=hit}
+  });
+  console.log('Control and confusion release, normal action and single forced action OK');
   await p.evaluate(()=>{
    trainingMode();trainingRelics=[];roster=[];$('terrain').value='eclipse';
    let seed=510;
@@ -1090,6 +1552,8 @@ async function main(){
    for(let i=0;i<3;i++)add(0,byKey.mohawk);
    start();
    const [l,m,r,a,b,d]=units;
+   check(effects.filter(e=>e.myth&&e.radius===3).length===3,'three opening dragon areas');
+   for(const target of [a,b,d])delete target.dragonGambleRound; // isolate missile damage
    check([l,m,r].every(h=>h.hp===108&&h.pp===Infinity&&h.rageNow===70&&h.s.dice===2&&h.s.def===4&&h.s.res===1&&h.s.ss===19&&h.s.hit===22&&h.s.evade===24&&stationary(h)),'fixed bosses');
    check(reactionBonus(l)===3&&isSensory(m)&&enhancement(r)===3&&!enhancement(l)&&!enhancement(m),'3 activation types');
    rng=()=>.25;
@@ -1104,14 +1568,15 @@ async function main(){
    for(const [i,v] of [a,b,d].entries()){
     v.hp=v.s.hp=120;v.x=[0,3,3.01][i];v.y=2;v.s.evade=i===1?5:15;v.s.def=2;
    }
-   const rolls=[],orig=rollCheck;
+   const rolls=[],orig=rollCheck,realDie=die;
    try{
+    rng=()=>.99;die=()=>3; // no optional evade boosts for the damage fixture
     rollCheck=(u,...args)=>{rolls.push(u.type);return orig(u,...args)};
     time=shot.start+grenadeFlight+.01;landGrenades();
-   }finally{rollCheck=orig}
+   }finally{rollCheck=orig;die=realDie;rng=()=>.49}
    check(rolls.filter(t=>t===r.type).length===1&&rolls.filter(t=>t===a.type).length===2,'one hit, two dodges '+rolls);
-   // 全出目3。右藤の10D6＋3を半減後に防御2、倍差は共通ボーナス1D6込みで等倍。
-   check(a.hp===106&&b.hp===86&&d.hp===120&&l.hp===108,'normal / double hit / radius / allies '+[a.hp,b.hp,d.hp,l.hp]);
+   // 全出目3。右藤はボスなので筋力加算なし。10D6＋3から防御2を引き、通常は15、倍差は31。
+   check(a.hp===105&&b.hp===89&&d.hp===120&&l.hp===108,'normal / double hit / radius / allies '+[a.hp,b.hp,d.hp,l.hp]);
    for(const h of [l,m,r]){
     hurt(h,200,{source:a});tick(.05);
     check(h.hp===0&&state===(h===r?'done':'running'),'defeat '+h.type);
@@ -1130,6 +1595,7 @@ async function main(){
    for(let i=0;i<3;i++)add(0,byKey.mohawk);
    start();
    const [l,m,r,a,b,d]=units;
+   for(const target of [a,b,d])delete target.dragonGambleRound; // isolate fixed dice for projectile tests
    for(const h of [l,m,r]){
     check(['ミュータント','ビシュナル'].every(tag=>categoryTags(h).has(tag)),'head tags');
     const frame=dragonFrame(h,0),cast=dragonFrame({...h,missileAt:0},.32),down=dragonFrame({...h,hp:0,dragonDownAt:0},2);
@@ -1200,11 +1666,12 @@ async function main(){
     time=dragonRelease+grenadeFlight+.01;landGrenades();
    }finally{rollCheck=orig}
    check(effects.some(e=>e.stakeImpact),'stake impact');
-   check(a.hp===250&&b.hp===300&&d.hp===300,'piercing stake and no spell damage');
+   check(a.hp===250&&b.hp===300&&d.hp===300,'piercing stake without boss strength or spell damage');
    check(rolls.filter(id=>id===m.id).length===1&&rolls.filter(id=>id===a.id||id===b.id||id===d.id).length===4,'one spell roll, individual dodges');
    check(applyEvadePenalty(a,15)===7&&hasRoundBuff(b,'delattante')&&!hasRoundBuff(d,'delattante'),'only hit enemies slowed');
    time+=roundSeconds;check(applyEvadePenalty(a,15)===15,'slow expires');
    Object.assign(a,{x:5,y:2.5});a.s.def=0;b.y=d.y=0;
+   battleMorale[0].points=0; // keep evade odds below the fixed .75 roll for the train test
    for(const cars of [2,3,4]){
     const before=a.hp;
     r.cd=0;dragonTurn(r,a);
@@ -1212,14 +1679,14 @@ async function main(){
     check(train.cars===cars&&train.dir===-1,'longer train');
     for(let j=0;j<40;j++){time+=.05;advanceTrains()}
     check(!trains.length&&train.checked.size===1&&train.checked.has(a.id)&&a.ky&&l.hp===108,'one enemy contact and push');
-    check(before-a.hp===25*(cars-1)+3,'train power');
+    check(before-a.hp===25*(cars-1)+3,'train power without boss strength');
    }
-   rng=()=>.49;a.s.hit=0;a.atk=[0,80];a.failSafeUses=1;
+   rng=()=>.49;a.s.hit=24;a.atk=[0,80];a.failSafeUses=1;
    attack(a,l,false,'normal',0,false,['fireRing','control']);
    attack(a,m,false,'dragonMissile');
    attack(a,r,false,'selection');
-   check(l.hp===72&&m.hp===92&&!l.burnTurns&&!l.controlled&&!r.bleedTurns&&a.failSafeUses===1,'giant halves before defense, no riders');
-   check(!hasRoundBuff(a,'doubleEvadePenalty'),'giant prevents double evasion');
+   check(l.hp===87&&m.hp===93&&!l.burnTurns&&!l.controlled&&!r.bleedTurns&&a.failSafeUses===1,'giant graze: single hit halved before defense, area quartered after defense, no riders '+[l.hp,m.hp]);
+   check(!hasRoundBuff(a,'doubleEvadePenalty'),'ordinary giant graze has no evasion penalty');
    for(let i=0;i<2;i++){
     hurt(r,200,{source:a});
     time+=2*roundSeconds-.05;reviveDragonHeads();check(!r.hp,'too soon');
@@ -1238,6 +1705,7 @@ async function main(){
    for(let i=0;i<3;i++)add(0,byKey.mohawk);
    start();
    const [l,m,r,a,b,d]=units,red=battleMorale[1];
+   for(const target of [a,b,d])delete target.dragonGambleRound; // isolate rain and SS rolls
    rng=()=>.25;
    check(red.dragonFixed&&red.base===50&&red.points===150,'only three heads');
    check(!startingMorale(1,[l,m]).dragonFixed&&!startingMorale(1,[l,m,l]).dragonFixed&&
@@ -1260,7 +1728,7 @@ async function main(){
     rng=()=>.49;time=3;landGrenades();
    }finally{rollCheck=old}
    check(counts[l.id]===10&&counts[m.id]===1&&counts[a.id]===11&&counts[b.id]===1&&counts[d.id]===1,'rain rolls independently, third eye shares SS');
-   check(a.hp===280&&b.hp===300&&d.hp===300&&m.hp===75&&l.healed===30,'ten physical hits after defense, heal per hit');
+   check(a.hp===280&&b.hp===300&&d.hp===300&&m.hp===75&&l.healed===30,'ten hits without boss strength after defense, heal per hit');
    check(a.confused&&b.confused&&!d.confused&&!l.confused&&loseMainAction(a)&&!a.confused,'only enemies losing SS are confused for next action');
    a.s.evade=100;landDragonSkill(rain[0]);check(l.healed===30,'miss gives no healing');
    rng=()=>.01;healFromMagtough(l);
@@ -1282,6 +1750,29 @@ async function main(){
    for(const u of templates){
     const sheet=document.createElement('section');
     showUnitSheet(u,sheet,derive(u),false,true);
+    const splitStats={
+     aiou:['4D6+0','2D6+0'],omerta:['4D6+0','2D6+0'],kyle:['4D6+0','2D6+0'],tony:['4D6+0','2D6+0'],rain:['4D6+0','2D6+0'],
+     waku:['4D6+0','2D6+0'],aaron:['4D6+0','2D6+0'],viznar:['3D6+0','2D6+0'],tomi:['3D6+0','2D6+0'],hakurato:['3D6+0','2D6+0'],zeed:['4D6+1','2D6+0'],
+     kuon:['3D6+0','2D6+0'],soboro:['2D6+4','2D6+0'],workBot:['3D6+2','3D6+0'],mohawk:['2D6+1','2D6+0'],
+     'mohawk.flamer':['3D6+0','2D6+0'],courier:['1D6+0','3D6+0'],beckoningCat:['1D6+0','0D6+0']
+    }[attackUnitKey(u)];
+    if(splitStats){
+     const [normal,ability]=splitStats;
+     const stat=key=>sheet.querySelector('[data-stat="'+key+'"]')?.lastChild.textContent;
+     check(stat('通常攻撃力')===normal&&stat('能力攻撃力')===ability,u.name+' split attack stats');
+     check(!stat('攻撃力')&&u.atk.join('D6+')===normal&&u.power.join('D6+')===ability,u.name+' attack power');
+    }
+    let skillSection='';
+    for(const item of sheet.children){
+     if(item.matches('h3,h4'))skillSection=item.textContent;
+     if(!item.matches('.actionItem'))continue;
+     const effect=item.querySelector('.skillEffect')?.textContent||'';
+     check(!/^(?:PP\d+(?:消費)?[ ／]|消費なし|射程 *(?:全域|\d)|軍資\d+Rd)/.test(effect),u.name+' duplicated skill cost or range');
+     if(skillSection==='アクション一覧'&&item.querySelector('.attackType')){
+      const action=item.querySelector('strong').textContent;
+      check(item.querySelector('.skillCost')&&item.querySelector('.skillRange'),u.name+' skill badges '+action);
+     }
+    }
     for(const [title,items] of attackByHeading.get(attackUnitKey(u))||[]){
      const action=[...sheet.querySelectorAll('.actionItem')].find(e=>e.querySelector('strong').textContent===title);
      check(action?.querySelectorAll('.attackTags').length===items.length,u.name+' tags '+title);
@@ -1297,12 +1788,403 @@ async function main(){
    for(const v of units){v.y=2;v.x=v.side?5:4;v.s.dice=1;v.s.hp=v.hp=150;v.s.evade=16;v.s.ss=10;v.s.hit=20;v.s.def=20;v.s.res=1}
    e.s.hit=0;e.s.ss=30;b.s.ss=100;
    resolveDuoMove(e,{key:'eggDance',target:a.id,from:e});
-   b.armor=4;b.mentalArmor=2;s.s.ss=0;
+   b.armor=4;b.mentalArmor=2;s.s.ss=0;s.s.hit=27; // hit clears an optional dodge boost
    attack(s,b,true,'sesame');
    check(a.confused&&!b.confused&&a.hp===150,'dance uses SS, deals no damage');
    check(b.hp<150&&b.armor===4&&b.mentalArmor===1,'key uses hit vs dodge and mental damage');
   });
   console.log('Attack attributes, dance and key OK');
+  await p.evaluate(()=>{
+   mode='rogue';
+   const shoot=(...keys)=>{
+    setupParty(...keys);run.party=[0];run.phase='event';
+    run.event={id:'face',block:0,line:0};showRun();
+    document.querySelector('#journey .skipEvent').click();
+    return document.querySelector('#journey .alleyPanel button');
+   };
+   check(shoot('seer','mohawk').disabled,'long range without ranged tag');
+   check(shoot('ydf','nightstick').disabled,'contact equipment');
+   check(!shoot('mohawk','flamer').disabled,'reserve with ranged equipment');
+   check(!shoot('blaster').disabled&&!shoot('ham').disabled,'blaster and secondary ranged move');
+   setupParty('mohawk','grigori');run.party=[0];showRun();
+  });
+  const inspect=async(selector,title)=>{
+   await p.locator(selector).first().click({button:'right',timeout:3500});
+   assert.equal(await p.locator('#unitPanel').isVisible(),true);
+   assert.equal(await p.locator('#unitTitle').textContent(),title);
+   await p.locator('#closePanel').click();
+   assert.equal(await p.evaluate(()=>run.party.join()),'0');
+  };
+  await inspect('.lineupCard[data-slot="0"] img','出撃 / モヒカン（通常）');
+  await inspect('.lineupCard[data-slot="1"] strong','控え / グリゴリシリーズ（名無し）');
+  await inspect('.enemySummary img',await p.evaluate(()=>'敵編成 / '+templates[byKey.zeed].name));
+  await p.evaluate(()=>{
+   run.phase='shop';run.clearPay={level:run.level,base:0};showRun();
+   document.querySelector('.shopTabs [data-page=party]').click();
+  });
+  await inspect('.shopList .lineupCard[data-slot="1"] img','控え / グリゴリシリーズ（名無し）');
+  console.log('Face event tags and right-click formation details OK');
+  await p.evaluate(()=>{
+   trainingMode();trainingRelics=[];roster=[];rng=()=>.49;
+   for(const key of ['mohawk','flamer','zeed','clap',...Array(6).fill('grigori')])add(0,byKey[key]);
+   add(1,byKey.mohawk);add(1,byKey.grigori);start();
+   const [a,f,z,c,...rest]=units,g=rest.slice(0,6),enemy=rest[6],other=rest[7];
+   check(cohesion(a)===5&&cohesion(f)===5&&cohesion(c)===3,'star cap and old robot passive');
+   c.hp=0;
+   check(cohesion(a)===4&&cohesion(f)===4&&cohesion(enemy)===0,'star sum, exclude self and enemies');
+   z.hp=0;check(cohesion(a)===1,'surviving allies only');
+   check(grigoriBonus(g[0])===10&&grigoriBonus(a)===5&&grigoriBonus(other)===0,'grigori caps and no self buff');
+   for(const u of g.slice(2))u.hp=0;
+   check(grigoriBonus(g[0])===2&&grigoriBonus(a)===2&&grigoriBonus({...templates[byKey.pj],side:0})===4,'tag and active sources');
+   const rolls=()=>[opposedInputs(a,enemy,'normal',[],false,0,false).hit,opposedInputs(enemy,a,'normal',[],false,0,false).evade,fixedEvade(a,enemy),checkModifier(a)];
+   const before=rolls();
+   g[0].hp=g[1].hp=f.hp=0;
+   check(rolls().map((n,i)=>before[i]-n).join()==='3,3,3,0','apply only to hit and evasion');
+   f.hp=g[0].hp=1;state='paused';
+   check(cohesion(a)===1&&grigoriBonus(a)===1,'pause and revival');
+   state='setup';
+   check(!cohesion(a)&&!grigoriBonus(a),'no preview bonuses');
+  });
+  console.log('Mohawk and Grigori battle bonuses OK');
+  await p.evaluate(()=>{
+   const sheet=u=>{
+    const el=document.createElement('section');
+    showUnitSheet(u,el,derive(u),false,true);
+    return el.textContent;
+   };
+   for(const key of ['ydf','blaster','nightstick','officer']){
+    const text=sheet(templates[byKey[key]]);
+    check(text.includes('烏合の衆【YDF】')&&!text.includes('組織の結束力'),'YDF passive '+key);
+   }
+   for(const key of ['clap','enforcer'])check(sheet(templates[byKey[key]]).includes('組織の結束力'),'legacy passive '+key);
+   for(const key of ['aaron','mom']){
+    const text=sheet(templates[byKey[key]]);
+    check(text.includes('首領《ビッグヘッド》')&&!text.includes('使役者'),'new karma '+key);
+   }
+   trainingMode();trainingRelics=[];roster=[];rng=()=>.49;
+   for(const key of ['officer','ydf','blaster','nightstick','luster'])add(0,byKey[key]);
+   add(1,byKey.officer);start();
+   const [o,bat,gun,robot,luster,enemy]=units;
+   check(cohesion(o)===5&&cohesion(enemy)===0&&cohesion(luster)===0,'YDF cap, source and side');
+   luster.hp=0;robot.hp=0;
+   check(cohesion(o)===4&&cohesion(bat)===3&&cohesion(gun)===3,'other surviving YDF stars');
+   roster=[];state='setup';
+   for(const key of ['aaron','mom','zeed','mohawk','officer'])add(0,byKey[key]);
+   add(1,byKey.mohawk);start();
+   const [a,m,z,raider,outsider,foe]=units;
+   const cfg=settings();
+   function bonus(v,n){
+    const template=templates.find(t=>t.type===v.type&&t.weapon===v.weapon),s=derive(template);
+    for(const stat of ['hp','hit','evade','ss','agi'])check(v.s[stat]===s[stat]+n,'chief '+stat+' '+v.name);
+    check(v.hp===s.hp+n&&v.s.pp===s.pp&&v.pp===s.pp,'current HP and PP '+v.name);
+    check(v.atk[1]===template.atk[1]+n&&v.power[1]===template.power[1]+n&&!v.servantBonus,'attack '+v.name);
+    check(v.cd===cfg.interval/(1+v.s.agi*cfg.agility),'first cooldown '+v.name);
+   }
+   bonus(z,6);bonus(raider,6);bonus(outsider,0);bonus(foe,0);
+   check(a.bigHeadBonus===3&&m.bigHeadBonus===3,'no self buff');
+   const follower=units.find(v=>v.raiderOwner===a.id);
+   bonus(follower,8);
+   for(const stat of ['hit','evade','agi']){
+    check(a.s[stat]===raider.s[stat],'copy +6 once, replacing own +3 '+stat);
+    check(baseStats(follower,cfg)[stat]===follower.s[stat],'summon +8 in base '+stat);
+   }
+   check(attackPower(raider,foe,false,'normal',0,[])-attackPower(foe,raider,false,'normal',0,[])===6,'damage once');
+   a.hp=0;summonRaider(m,cfg);
+   bonus(units.at(-1),8);bonus(z,6);
+   const other=summonedUnit({...templates[byKey.mohawk],side:0,id:nextId++},cfg);
+   bonus(other,6);
+   check(researchPool(outsider).includes('首領')&&!researchPool(outsider).includes('使役者'),'research pool');
+   roster=[];state='setup';trainingRelics=['hit','evade','speed'];
+   add(0,byKey.aaron);add(1,byKey.officer);start();
+   const solo=units[0],summon=units.find(v=>v.raiderOwner===solo.id);
+   for(const stat of ['hit','evade','agi']){
+    const original=derive(templates.find(t=>t.type===summon.type&&t.weapon===summon.weapon))[stat];
+    check(solo.s[stat]===original+5+battleStars(solo),'copy own summon +5 and only own relic '+stat);
+   }
+   trainingRelics=[];
+   mode='rogue';setupParty('aaron','zeed');run.party=[0,1];
+   unitCondition(1).hpMissing=8;
+   const [leader,ally]=deployTest();
+   check(!leader.bigHeadBonus&&ally.bigHeadBonus===3&&ally.hp===ally.s.hp-8,'reset, injured ally');
+   ally.hp-=2;rng=()=>0;afterBattle(0);
+   check(unitCondition(1).hpMissing===9,'temporary HP does not heal between stages');
+  });
+  console.log('YDF star scaling, Big Head stacking, summons and HP carry OK');
+  await p.evaluate(()=>{
+   mode='rogue';setupParty('officer');
+   const empty=()=>({name:'Test',ids:[byKey.zeed],shape:0,terrain:'city'});
+   for(const level of [1,2,3,4,5,6,7,10]){
+    rng=()=>.249999;
+    const equippedRoute=tuneEncounter(empty(),level);
+    rng=()=>.25;
+    const plain=tuneEncounter(empty(),level);
+    check(equippedRoute.enemyRelics.length===1&&!plain.enemyRelics.length,'25% boundary '+level);
+    rng=()=>{throw Error('enemy relic reroll')};
+    tuneEncounter(equippedRoute,level);tuneEncounter(plain,level);
+   }
+   rng=()=>.49;
+   for(const level of [1,8,9,10]){
+    const keys=['hit','speed','max','nav','scout'].slice(0,level===8?3:level===9?5:1);
+    for(const owned of [[],keys.slice(0,-1),keys]){
+     setupParty('officer');run.level=level;run.stage.enemyRelics=keys.slice();
+     run.relics=owned.slice();run.sharedFactor=0;run.relicPurchases=3;
+     run.routes=[run.stage];storeRun();run=readRun();
+     check(run.stage===run.routes[0]&&activeRelics(1).join()===keys.join(),'enemy loadout saved');
+     deployTest();
+     const base=stageClearReward(run.stage);
+     afterBattle(0);const snapshot=JSON.stringify(run);
+     afterBattle(0);
+     check(JSON.stringify(run)===snapshot&&run.relicPurchases===3,'settle once without advancing price');
+     if(owned.length===keys.length){
+      check(run.sharedFactor===base+5&&run.clearPay.base===base+5&&run.relics.join()===keys.join()&&relicLootText().includes('5Rd'),'duplicate compensation');
+     }else{
+      const loot=run.clearPay.loot;
+      check(keys.includes(loot)&&!owned.includes(loot)&&run.relics.join()===[...owned,loot].join()&&run.sharedFactor===base,'one new relic');
+      check(readRun().relics.includes(loot)&&$('runBrief').textContent.includes(relicBook[loot][0]),'loot visible and saved');
+      if(loot==='max')check(unitCondition(0).hpMissing===10,'maximum keeps current HP');
+     }
+     if(level===10)check(runEnding()==='clear','final stage also awards loot');
+    }
+   }
+   for(const outcome of [null,1]){
+    setupParty('officer');run.stage.enemyRelics=['hit'];deployTest();afterBattle(outcome);
+    check(!run.relics.length&&!run.sharedFactor,'no loot without a win');
+   }
+  });
+  console.log('All-stage enemy relics, draw threshold, unique loot, 5Rd, save and last stage OK');
+  await p.evaluate(()=>{
+   mode='training';state='running';time=1;trainingBattleRelics=[];iceWalls=[];drums=[];effects=[];$('terrain').value='city';
+   const make=(k,id,side,x)=>battleUnit({...templates[byKey[k]],id,side,x,y:2},settings());
+   const actor=make('mohawk',0,0,1),other=make('officer',1,1,2);
+   units=[actor,other];startMorale();
+   actor.p=actor.p.slice();
+   const normal=(t,preview)=>attackPower(actor,t,false,'normal',0,[],preview);
+   actor.p[0]=14;rng=()=>.49;
+   const initial=normal(other),self=normal(actor),wall=normal({}),predicted=normal(other,true);
+   actor.p[0]=15;
+   check(normal(other)===initial+3&&normal(actor)===self&&normal({})===wall,'strength threshold, self and walls');
+   rng=()=>{throw Error('preview rolled a die')};
+   check(normal(other,true)===predicted+3.5,'strength expectation');
+   rng=()=>.49;
+   for(const u of templates){
+    const sheet=node('div');showUnitSheet(u,sheet,derive(u),false,true);
+    const eligible=u.p[0]>=15&&unitCategory(u)!=='boss';
+    check(!!sheet.querySelector('.combatStats + .strengthBonus')===eligible&&sheet.textContent.includes('他者への攻撃時、ダメージ＋1D6')===eligible,'strength frame '+u.name);
+    check(strengthDamage(u,other,true)===(eligible?3.5:0)&&strengthDamage(u,other)===(eligible?3:0),'strength preview and live '+u.name);
+    if(u.type==='pom')check(sheet.textContent.includes('BoM-BeR'),'bomb passive shown');
+    if(u.type==='richter')check(sheet.textContent.includes('命中エール'),'Richter yell shown');
+   }
+   const originalDie=die,originalRoll=rollCheck,originalInputs=opposedInputs,originalPower=attackPower;
+   try{
+    die=()=>3;rng=()=>.01;
+    for(const [hp,richter,pp] of [[10,true,false],[3,true,true],[0,true,false],[6,false,false]]){
+     const owner=make('richter',0,0,1),pom=make('pom',1,0,3),a=make('mohawk',2,1,3.5),b=make('mohawk',3,1,4.8);
+     units=richter?[owner,pom,a,b]:[pom,a,b];startMorale();
+     for(const t of [a,b]){t.hp=t.s.hp=200;t.s.evade=(richter?14:10)+hp*2-7;t.s.def=0}
+     if(pp)battleMorale[0].points=0;
+     const points=battleMorale[0].points,oldPP=owner.pp,rolls=[],fixed=[],raw=[];
+     rollCheck=(u,...args)=>{rolls.push(u.id);return originalRoll(u,...args)};
+     opposedInputs=(...args)=>{const r=originalInputs(...args);if(args[0]===pom)fixed.push(r.hit);return r};
+     attackPower=(...args)=>{const n=originalPower(...args);if(args[0]===pom&&!args[6])raw.push(n);return n};
+     if(hp){pom.hp=hp;explodePom(pom)}else hurt(pom,pom.hp+20);
+     check(rolls.join()==='1,2,3','one shared aim and two dodges '+rolls);
+     check(fixed.at(-1)===(richter?14:10)+hp*2,'yell + remaining HP '+fixed);
+     check(raw.join()===[21+hp*2,21+hp*2].join(),'HP damage bonus per target '+[hp,richter,pp,raw,logs.slice(-8).join(' | ')]);
+     check(points-battleMorale[0].points===(richter&&!pp?2:0)&&oldPP-owner.pp===(pp?2:0),'single yell payment');
+    }
+   }finally{die=originalDie;rollCheck=originalRoll;opposedInputs=originalInputs;attackPower=originalPower;rng=()=>.49}
+  });
+  console.log('Strength preview, attack-only damage, BoM-BeR on approach and defeat, Richter shared yell OK');
+  await p.evaluate(()=>{
+   mode='training';state='running';trainingBattleRelics=[];$('terrain').value='city';
+   const original={rollCheck,die,rng,taroPoint};
+   const make=(k,id,side,x)=>battleUnit({...templates[byKey[k]],id,side,x,y:2},settings());
+   const rolls=[];
+   try{
+    rng=()=>.95;die=()=>3;
+    rollCheck=(actor,...args)=>{rolls.push(actor.id);return original.rollCheck(actor,...args)};
+    function setup(key){
+     time=2;grenades=[];trains=[];corpses=[];iceWalls=[];drums=[];effects=[];rolls.length=0;
+     units=[make(key,1,0,3),make('mohawk',2,1,3.8),make('mohawk',3,1,4.6)];
+     for(const v of units){v.hp=v.s.hp=500;v.pp=50;v.rageNow=20;v.cd=0}
+     startMorale();
+     return units;
+    }
+    for(const key of ['cherry','kyle','grigori','mina','eggra','snowGiant','salt','vishival','taroman']){
+     const [u,a,b]=setup(key);
+     let expected='1,2,3';
+     if(key==='cherry'){
+      a.s.evade=1;b.s.evade=100;
+      castCherry(u,a,[a,b]);
+      check(a.hp<500&&b.hp===500,'individual dodge results for one attack');
+     }
+     if(key==='kyle'){u.grenadesLeft=1;throwGrenade(u,a);time+=1;landGrenades()}
+     if(key==='grigori'){u.grenadeAt=time;advanceGrigori(u,.01)}
+     if(key==='mina')minaCast(u,a,[a,b]);
+     if(key==='eggra')resolveDuoMove(u,{key:'eggDance'});
+     if(key==='snowGiant'){
+      beginSnowFist(u,a);time+=1;advanceSnowFist(u);
+      expected='1,2,1,2,3'; // separate single punch before the avalanche
+     }
+     if(key==='salt'||key==='vishival'){
+      trains=[{u,dir:1,from:u,x:-4,y:2,start:time-.43,checked:new Set(),bonus:0,rollResult:0,cars:key==='vishival'?2:undefined}];
+      advanceTrains();expected='1,2,1,3';
+     }
+     if(key==='taroman'){
+      units.push(make('mohawk',4,1,0),make('mohawk',5,1,11));
+      taroPoint=()=>({x:5.3,y:2});
+      taroAttack(u);expected='1,2,3,2,3,2,3';
+     }
+     check(rolls.join()===expected,key+' area rolls '+rolls);
+    }
+    for(const key of ['viznar','hayato']){
+     const [u,a,b]=setup(key);
+     const ally=make('mohawk',4,0,0),outside=make('mohawk',5,1,6.01),reserve=make('mohawk',6,0,6.01);
+     units.push(ally,outside,reserve);b.x=6;
+     ally.hp=ally.s.hp=500;
+     a.s.evade=b.s.evade=ally.s.evade=200;
+     a.s.def=b.s.def=ally.s.def=4;
+     const safe=[outside.hp,reserve.hp];
+     hurt(u,u.hp+100,{source:outside});
+     const loss=(key==='viznar'?30:9)-4;
+     check(!rolls.length&&[a,b,ally].every(v=>500-v.hp===loss),key+' guaranteed area hit at full damage without double bonus');
+     check(ally.hp<500&&outside.hp===safe[0]&&reserve.hp===safe[1],key+' revenge hits both sides only within radius 3');
+     check(u.friendlyDamage===500-ally.hp&&u.dealt===1000-a.hp-b.hp,key+' separate friendly and enemy revenge damage');
+    }
+   }finally{({rollCheck,die,rng,taroPoint}=original)}
+  });
+  console.log('Shared area hits, individual dodges, trains, and radius-3 revenge OK');
+  await p.evaluate(()=>{
+   const original={die,rng,opposedInputs,rollCheck,attackPower};
+   const make=(k,id,side)=>battleUnit({...templates[byKey[k]],id,side,x:3+id*.2,y:2},settings());
+   try{
+    // 共通威力30、防御・抵抗7。倍差ボーナスが残っていれば3点増える。
+    die=()=>3;rng=()=>.95;attackPower=()=>30;
+    rollCheck=(actor,n,lucky,record)=>{if(record)record.total=0;return 0};
+    opposedInputs=(...args)=>({...original.opposedInputs(...args),hit:50,targetHit:0,evade:args[1].id===2?36:3});
+    for(const [key,kind,ability,mods,expected] of [
+     ['snowGiant','avalanche',false,[],[11,23]],
+     ['suma','quakeField',true,[],[11,23]],
+     ['taroman','myth',true,[],[11,23]],
+     ['mina','nerveArea',true,[],[11,23]],
+     ['mina','nerveArea',true,['focus'],[23,23]],
+    ]){
+     const u=make(key,1,0),a=make('mohawk',2,1),b=make('mohawk',3,1);
+     units=[u,a,b];iceWalls=[];drums=[];effects=[];time=2;
+     for(const v of units){v.hp=v.s.hp=500;v.s.def=v.s.res=7;v.rageNow=20}
+     startMorale();
+     const strike=prepareAreaAttack(u,ability,kind,{mods});
+     strike(a);strike(b);
+     check(500-a.hp===expected[0]&&500-b.hp===expected[1],kind+' '+mods+' after armor '+[500-a.hp,500-b.hp]);
+     if(kind==='quakeField'||kind==='myth'){
+      a.side=b.side=0;a.hp=b.hp=500;
+      const friendly=prepareAreaAttack(u,ability,kind);
+      friendly(a);friendly(b);
+      if(kind==='myth'){
+       friendly(u);
+       check([a,b,u].every(v=>v.hp===500&&v.confused)&&!u.friendlyDamage&&!u.selfDamage,'myth confuses allies and caster on hits without damage');
+       const immune=make('waku',4,0);
+       friendly(immune);check(!immune.confused,'myth respects confusion immunity');
+      }else check(500-a.hp===5&&500-b.hp===11,kind+' extra friendly half after armor '+[500-a.hp,500-b.hp]);
+     }
+    }
+   }finally{({die,rng,opposedInputs,rollCheck,attackPower}=original)}
+  });
+  console.log('Area damage after armor, full double hits, focus and friendly confusion OK');
+  await p.evaluate(()=>{
+   const saved={rng,die,attack};
+   try{
+    mode='training';state='running';time=0;iceWalls=[];drums=[];blades=[];trainingBattleRelics=[];$('terrain').value='city';
+    rng=()=>.49;die=()=>3;
+    const make=(key,id,side,x)=>battleUnit({...templates[byKey[key]],id,side,x,y:2},settings());
+    const m=make('meta',1,0,3),g=make('gaston',2,1,4);
+    units=[m,g];startMorale();
+    check(movementSpeed(2,g)===movementSpeed(2,m)+1,'Gaston starts with +1 speed');
+    const tags=attackProfile(m,'metalFist',[]).tags;
+    check(tags.join()==='格闘,異能,接触'&&attackPower(m,g,true,'metalFist',0,[],true)-attackPower(m,g,true,'blade',0,[],true)===10.5,'metal fist tags and +3d');
+    let got;
+    attack=(u,t,ability,kind,charge,forced,mods)=>{got={ability,kind,mods}};
+    for(const [r,n] of [[49,1],[50,2],[69,2],[70,3]]){
+     m.rageNow=r;m.pp=m.s.pp=60;m.roundBuffs={};got=null;
+     metalCombo(m,g,'metalFist');
+     check(got.ability&&got.kind==='metalFist'&&new Set(got.mods).size===n&&!blades.length,'metal fist mods at '+r);
+     check(60-m.pp===1+bladeMods.filter(b=>got.mods.includes(b.key)).reduce((sum,b)=>sum+b.cost,0),'fist PP with modifiers');
+    }
+    g.x=5;m.rageNow=10;metaAttack(m,g,[g]);
+    check(blades.length===1&&m.weaponPose==='blade','blade at distance');
+    attack=saved.attack;g.x=3.8;m.s.hit=99;m.rageNow=10;g.hp=g.s.hp=500;
+    m.roundBuffs={};metaAttack(m,g,[g]);
+    check(g.hp<500&&!g.kx&&!g.ky&&m.weaponPose==='metalFist'&&m.swingUntil===time+metalFistSeconds,'melee punch, Gaston immune to knockback');
+    m.rageNow=10;const pp=m.pp,spent=m.ppSpent;
+    battleMorale[0].points=10;
+    check(declareAE(m,'test',3)&&m.rageNow===13&&m.pp===pp&&m.ppSpent===spent,'morale AE rage only');
+    battleMorale[0].points=0;
+    check(declareAE(m,'test',3)&&m.rageNow===16&&m.pp===pp-3,'PP AE raises rage once');
+   }finally{({rng,die,attack}=saved);blades=[]}
+  });
+  console.log('Meta fist, Gaston speed and morale rage OK');
+  await p.evaluate(()=>{
+   const saved={rng,die,taroPoint,rollCheck};
+   try{
+    mode='training';state='running';trainingBattleRelics=[];$('terrain').value='city';
+    time=0;drums=[];iceWalls=[];effects=[];grenades=[];trains=[];corpses=[];
+    const make=(key,id,side,x)=>battleUnit({...templates[byKey[key]],id,side,x,y:2},settings());
+    const heads=dragonHeads.map(({type},i)=>make(type,i+1,1,4));
+    const [l,m,r]=heads,a=make('mohawk',4,0,4),b=make('mohawk',5,0,7.01);
+    units=[...heads,a,b];startMorale();rng=()=>.49;die=()=>3;
+    let draws=0;
+    taroPoint=()=>{draws++;return {x:4.01,y:2}};
+    startDragonRound();
+    check(draws===3&&dragonGamble(a)&&dragonGamble(b)&&heads.every(h=>!dragonGamble(h)),'three independent areas, enemy only, inclusive radius');
+    a.x=9;
+    const calls=[];
+    rollCheck=(v,n,luck,...rest)=>{calls.push([v.id,n,luck]);return saved.rollCheck(v,n,luck,...rest)};
+    a.s.hit=a.s.evade=a.s.ss=200;a.s.dice=10;a.cheerHit=a.cheerEvade=4;
+    b.s.hit=b.s.evade=b.s.ss=200;
+    // 3 minus a penalty die of 3 on each die: even huge bonuses cannot change a tie at zero.
+    const oldHP=b.hp;
+    rng=()=>.1;
+    attack(a,b,false,'normal');
+    attack(a,b,false,'eggDance');
+    check(calls.length===4&&calls.every(([,n,luck])=>n===5&&luck===2)&&a.cheerHit===4&&a.cheerEvade===4,'5D gamble in both physical and SS checks');
+    check(b.hp===oldHP&&!b.confused,'fixed roll ignores distance and unequal modifiers');
+    a.x=7.02;b.x=10;time=4.99;
+    check(dragonGamble(a),'leaving does not clear the snapshot');
+    r.hp=0;
+    for(const v of units)v.cd=10;
+    tick(.01);
+    check(draws===5&&!dragonGamble(a)&&!dragonGamble(b),'new round resets targets, down head skipped');
+    r.hp=108;
+    const hitBase=target=>opposedInputs(a,target,'normal',[],false,0,false).hit;
+    const base=hitBase(b);
+    l.hp=55;check(hitBase(l)===base-4,'malice at 55 HP');
+    l.hp=54;check(hitBase(l)===base-8&&hitBase(m)===base-4,'malice at exactly half applies only to one head');
+    l.hp=108;
+    a.s.hit=100;a.s.dice=1;a.s.ss=100;a.cheerHit=0;a.atk=[0,30];a.rageNow=0;
+    rng=()=>.49;
+    attack(a,l,false,'eggDance');
+    check(l.jerseyRound==null,'confusion does not trigger armor');
+    l.confused=false;
+    const hit=()=>{const hp=l.hp;attack(a,l,false,'normal');return hp-l.hp};
+    const first=hit(),second=hit();
+    check(second-first===15&&l.jerseyRound===1&&m.jerseyRound==null,'physical armor once per head '+first+'/'+second);
+    time=10;
+    check(hit()===first,'armor resets at round boundary');
+    a.hp=a.s.hp=500;a.s.def=200;a.s.hit=0;a.s.evade=2;
+    for(const h of heads){
+     h.hp=108;h.cd=4;h.confused=false;grenades=[];
+     attack(a,h,false,'normal');
+     check(h.hp===108&&pendingCounter(h)===a&&hasRoundBuff(a,'doubleEvadePenalty'),'full double dodge '+h.type);
+     const before=a.hp;
+     dragonTurn(h,a,pendingCounter(h));
+     const shot=grenades[0];
+     check(shot?.kind==='dragonSpike'&&shot.targetId===a.id&&shot.chain.has(h.id)&&h.cd===4,'counter fires a stake at original caster '+h.type);
+     time=shot.start+grenadeFlight+.01;landGrenades();
+     check(a.hp<before&&attackProfile(h,'dragonSpike').tags.includes('異能'),'counter pierces defense '+h.type);
+    }
+   }finally{({rng,die,taroPoint,rollCheck}=saved)}
+  });
+  console.log('Dragon areas, fixed gambles, half-HP malice, round armor and spike counters OK');
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 }

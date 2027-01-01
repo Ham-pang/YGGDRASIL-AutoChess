@@ -1,18 +1,18 @@
 const sumaArt=new Image();
 sumaArt.src='assets/images/sprites/suma.png';
 const sumMoves={
- tremor:['直震',4,'近距離単体。触れた部位を振動させ防御無視'],
- windCut:['震空波',1,'中距離単体。風の刃を飛ばす'],
- resonanceTouch:['共不震',9,'暴走70％以上。近距離単体、防御無視・攻撃力＋9'],
- quakeField:['爆震地',9,'暴走70％以上で敵が複数なら優先。全域、攻撃力＋9・威力半減。自身を含む味方にはさらに半減'],
- foreshock:['予震',2,'開戦時に設置。距離1以内の敵に一度だけ手番外で能力攻撃']
+ tremor:['直震',4,'触れた部位を振動させ防御無視'],
+ windCut:['震空波',1,'風の刃を飛ばす'],
+ resonanceTouch:['共不震',9,'暴走70％以上。防御無視・攻撃力＋9'],
+ quakeField:['爆震地',9,'暴走70％以上で敵が複数なら優先。攻撃力＋9。自身を含む味方へのダメージはさらに半減する。'],
+ foreshock:['予震',2,'開戦時に設置。近づいた敵に一度だけ手番外で能力攻撃']
 };
 function sumaSheet(u,section,add,live){
  for(const [key,[name,pp,text]] of Object.entries(sumMoves)){
   if(key==='foreshock')section('パッシブ能力');
-  add(name,'PP'+pp+' ／ '+text);
+  add(name,text,{pp:pp,range:key==='quakeField'?'全域':key==='windCut'?3:1});
  }
- add('行震','PP3 ／ 俊敏＋3＋1D6');
+ add('行震','俊敏＋3＋1D6',{pp:3,range:'探索'});
  add('オーバーキルは基本','気絶・撃破した敵に優先して近づき消滅させる。戦闘終了時、消滅させた敵の★合計×2％分の暴走率を回復');
  add('生への執着','復活B後、戦闘終了まで暴走率90％固定・命中＋1D6・攻撃力＋2D6');
  add('極度の疑心暗鬼','状態異常無効 ／ 残り'+(live?u.guards:2)+'回');
@@ -20,7 +20,7 @@ function sumaSheet(u,section,add,live){
  add('防衛本能','気絶無効。70％暴走ロールの発症を自制にする');
  add('少心翼翼','暴走・臨界ロールで自制以外を自制にする ／ 残り'+(live?u.caution:2)+'回');
  section('汎用AE');
- add('回避コンセLv3','PP3 ／ 回避時80％で回避＋3');
+ add('回避コンセLv3','回避＋3',{pp:3});
 }
 function sumaCast(u,t,kind){
  u.weaponPose=kind;u.sumaAt=time;u.swingUntil=time+.48;
@@ -29,7 +29,7 @@ function sumaCast(u,t,kind){
 }
 function sumaApproach(u,dt){
  if(psychicJammed(u)||u.controlled)return false;
- const near=u.foreshock&&nearest(u,attackCandidates(u).filter(t=>distance(u,t)<=1&&clearFooting(u,t)&&!attackWall(u,t)));
+ const near=u.foreshock&&nearest(u,attackCandidates(u).filter(t=>distance(u,t)<=attackRange(u,1)&&clearFooting(u,t)&&!attackWall(u,t)));
  if(near){
   u.foreshock=false;
   sumaCast(u,near,'foreshock');
@@ -55,7 +55,7 @@ function sumaApproach(u,dt){
  burnAfterAction(u);return true;
 }
 function sumaTurn(u,t,enemies,dt,replyTo){
- const close=enemies.filter(v=>distance(u,v)<=1&&clearFooting(u,v)&&!attackWall(u,v));
+ const close=enemies.filter(v=>distance(u,v)<=attackRange(u,1)&&clearFooting(u,v)&&!attackWall(u,v));
  if(!replyTo&&close.length)t=nearest(u,close);
  const area=()=>u.rageNow>=70&&enemies.length>=2&&u.pp>=9;
  if(!actionReady(u)||(!area()&&distance(u,t)>u.range)){
@@ -71,7 +71,8 @@ function sumaTurn(u,t,enemies,dt,replyTo){
    if(u.hp>0){
     sumaCast(u,t,kind);
     const targets=kind==='quakeField'?units.filter(v=>v.hp>0&&v!==u).concat(u):[t];
-    for(const v of targets)if(v.hp>0)attack(u,v,true,kind,0,false,[],null,chain);
+    const strike=kind==='quakeField'?prepareAreaAttack(u,true,kind,{counters:chain}):v=>attack(u,v,true,kind,0,false,[],null,chain);
+    for(const v of targets)if(v.hp>0)strike(v);
    }
   }
  }

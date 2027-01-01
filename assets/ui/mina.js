@@ -8,10 +8,10 @@ const minaMoves={
  nerveBreak:{name:'神経圧迫/破壊',cost:2,area:false}
 };
 function minaSheet(u,section,addAction){
- const info=['半径2・半減。回避−3と抵抗−3を各2回、範囲内の敵にランダムに割り振る（今回のみ）','半径2・半減。PP13以下で優先','他の技が使えない時、単体に4D6'];
- Object.values(minaMoves).forEach(({name,cost},i)=>addAction(name,'PP'+cost+'（熟練で'+ppCost(u,cost)+'） ／ 遠距離精神攻撃。'+info[i]));
+ const info=['PPが14以上なら使用。周囲の敵に4D6。この攻撃に限り、回避−3と抵抗−3を各2回、対象にランダムに割り振る。','PPが13以下のときに優先。着弾地点周辺の敵に4D6。','他の技を使えないとき、敵1体に4D6。'];
+ Object.values(minaMoves).forEach(({name,cost,area},i)=>addAction(name,info[i],{pp:cost,range:6,radius:area?2:null}));
  section('パッシブ能力');
- addAction('神経増大/開放','PP5（熟練で4） ／ 開戦から2R、最も近い味方1体の戦闘判定＋2、自身のスペック＋2');
+ addAction('神経増大/開放','開戦から2R、最も近い味方1体の戦闘判定＋2、自身のスペック＋2',{pp:5});
  addAction('並列思考/精神統一','範囲内の敵が1体なら半減を無効化し、その判定のみ命中と攻撃力にスペックを加算');
  addAction('未熟',u.immatureOff?'無効化済み':'命中・回避＋6 ／ 攻撃ごとに1D6÷2の反動。反動後30％で戦闘終了まで無効化');
  section('SPE／カルマ');
@@ -70,9 +70,10 @@ function minaCast(u,t,enemies){
  beginAttackPose(u,t,kind);u.intent=move.name;
  if(move.area)effects.push({nervePulse:true,x:t.x,y:t.y,ttl:.55});
  if(focus)popup(u,'精神統一＋'+bonus,'#f3aaff');
+ const strike=move.area?prepareAreaAttack(u,true,kind,{charge:bonus,center:t}):(v,mods)=>attack(u,v,true,kind,bonus,false,mods);
  for(const [i,v] of targets.entries()){
   if(u.hp<=0)return;
-  if(v.hp>0)attack(u,v,true,kind,bonus,false,rolls[i]);
+  if(v.hp>0)strike(v,rolls[i]);
  }
  if(immature&&u.hp>0){
   const recoil=Math.ceil(die()/2);

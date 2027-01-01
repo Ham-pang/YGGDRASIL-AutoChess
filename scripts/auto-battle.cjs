@@ -14,6 +14,10 @@ function simulate({input,repeats,compare,seed}){
  const plan=input?.plan||'auto';
  if(input){
   $('terrain').value=input.terrain;
+  for(const [side,id] of ['trainingFundsL','trainingFundsR'].entries()){
+   const n=input.openingFunds?.[side];
+   $(id).value=Number.isSafeInteger(n)&&n>=0?n:0;
+  }
   for(const [field,key] of [['hpBase','base'],['hpMul','mul'],['interval','interval'],['agility','agility']]){
    $(field).value=input.settings[key];
   }

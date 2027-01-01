@@ -5,26 +5,26 @@ const [painterArt,spiritArt,printArt]=['shunya','hyaku','inkPrint'].map(key=>{
 });
 function painterSheet(u,section,add){
  if(u.type==='hyaku'){
-  add('通常攻撃','消費なし ／ 中距離に青い火の玉を飛ばす');
+  add('通常攻撃','青い火の玉を飛ばす。',{pp:0,range:3});
   section('パッシブ能力');
-  add('肉筆画帖','消費なし ／ 防御＋8');
+  add('肉筆画帖','防御＋8',{pp:0,range:'自身'});
   add('創造タイプ','速度型 ／ ガシャドクロ・提灯・竜のいずれかの姿で出現');
   return;
  }
- add('千絵の海','PP4（熟練で3） ／ 前方3マスに2体以上いる時、波で範囲攻撃');
- add('蛸','PP4（熟練で3） ／ 遠距離単体攻撃。命中時に制止');
- add('鶯','PP1（熟練で0） ／ PP不足時・共鳴時の遠距離攻撃');
+ add('千絵の海','前方に敵が2体以上いるとき、波でまとめて攻撃する。',{pp:4,range:3,shape:'扇状180°'});
+ add('蛸','敵1体を攻撃し、命中時に制止を付与する。',{pp:4,range:6});
+ add('鶯','PP不足時や共鳴時に敵1体を攻撃する。',{pp:1,range:6});
  section('パッシブ能力');
- add('地盾図','PP4（熟練で3） ／ 物理被弾時に富士山を描き防御＋8');
- add('百物語','開戦時に1体召喚。戦闘不能時にPP10（熟練で9）で即時再召喚');
- add('諸国奇譚','PP3（熟練で2） ／ 力技・威圧・俊敏＋10');
+ add('地盾図','物理被弾時に富士山を描き防御＋8',{pp:4,range:'自身'});
+ add('百物語','開戦時に1体召喚。戦闘不能になると即座に再召喚する。',{pp:10,when:'再召喚 '});
+ add('諸国奇譚','力技・威圧・俊敏＋10',{pp:3,range:'探索'});
  add('森羅万象','共鳴と職人を得る');
  add('審美眼','観察眼の固定値を16に変更');
  section('SPE／カルマ');
  add('熟練','消費PPを1軽減');
- add('共鳴','PP4（熟練で3） ／ 自身の百物語が攻撃すると80％で同じ対象に鶯で援護');
+ add('共鳴','自身の百物語が攻撃すると80％で同じ対象に鶯で援護',{pp:4,range:6});
  add('使役者','自身の百物語のHP・PP・ダメージ・命中・回避・行動値＋5');
- add('職人','技能判定成功で因子1D、倍差成功なら合計2D');
+ add('職人','技能判定成功で予算＋1Rd、倍差成功なら合計＋2Rd');
 }
 function paintSpirit(owner,cfg,again=false){
  if(!owner||owner.hp<=0)return;
@@ -67,13 +67,17 @@ function painterAttack(u,t,enemies){
   return;
  }
  const d=distance(u,t)||1,dx=(t.x-u.x)/d,dy=(t.y-u.y)/d;
- const front=enemies.filter(v=>distance(u,v)<=3&&(v.x-u.x)*dx+(v.y-u.y)*dy>=0);
+ const waveRange=attackRange(u,3);
+ const front=enemies.filter(v=>distance(u,v)<=waveRange&&(v.x-u.x)*dx+(v.y-u.y)*dy>=0);
  const kind=u.pp<ppCost(u,4)?'inkBird':front.length>=2?'inkWave':'inkOctopus';
  const wave=kind==='inkWave';
  spendPP(u,wave||kind==='inkOctopus'?4:1);
  if(u.hp<=0)return;
- inkCast(u,wave?{x:u.x+dx*3,y:u.y+dy*3}:t,kind);
- for(const v of wave?areaTargets(u,withMonument(front,v=>distance(u,v)<=3&&(v.x-u.x)*dx+(v.y-u.y)*dy>=0),true,kind):[t])if(v.hp>0&&u.hp>0)attack(u,v,true,kind);
+ inkCast(u,wave?{x:u.x+dx*waveRange,y:u.y+dy*waveRange}:t,kind);
+ if(!wave){if(t.hp>0&&u.hp>0)attack(u,t,true,kind);return}
+ const strike=prepareAreaAttack(u,true,kind,{center:t});
+ const targets=withMonument(front,v=>distance(u,v)<=waveRange&&(v.x-u.x)*dx+(v.y-u.y)*dy>=0);
+ for(const v of areaTargets(u,targets,true,kind))if(v.hp>0&&u.hp>0)strike(v);
 }
 function inkFrame(u,pose,age){
  const t=Math.max(0,age);

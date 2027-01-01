@@ -49,10 +49,10 @@ function endTonzura(u){
 
 function soboroTurn(u,t,enemies,dt){
  const d=distance(u,t),blade=d<=normalAttackRange(u)&&clearFooting(u,t)&&!attackWall(u,t);
- const grenade=d<=6&&yagiGrenadeReady(u,t);
+ const grenade=d<=u.srange&&yagiGrenadeReady(u,t);
  const stock=u.stolenUsed||0;
- const reach=stock<3?3:1;
- if(!actionReady(u)||(!grenade&&!blade&&(stock>=3||d>3))){
+ const reach=stock<3?u.range:normalAttackRange(u);
+ if(!actionReady(u)||(!grenade&&!blade&&(stock>=3||d>u.range))){
   steer(u,t,reach,enemies,dt);return;
  }
  beginAction(u);

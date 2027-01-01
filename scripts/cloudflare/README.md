@@ -8,6 +8,7 @@
 node scripts/cloudflare/admin.cjs stats stage
 node scripts/cloudflare/admin.cjs stats unit
 node scripts/cloudflare/admin.cjs stats relic
+node scripts/cloudflare/admin.cjs stats funds
 ```
 
 | 集計 | 見方 |
@@ -15,6 +16,11 @@ node scripts/cloudflare/admin.cjs stats relic
 | stage | バージョン・ステージ別の戦闘数、勝利数、到達して戦ったラン数、クリア数。クリアは最終ステージでのみ計上する。 |
 | unit | バージョン・ステージ・自軍ユニット別の出撃戦闘数と勝利数、出撃人数と生存人数、平均ダメージ（敵・味方・自傷）と回復量。同じ★１ユニット2人は1戦2人。 |
 | relic | バージョン・レリック別の陳列回数、購入回数、支払った合計Rd。退店まで記録されたショップを対象とする。 |
+| funds | バージョン・ステージ・陣営別の予算と軍資の集計。青がプレイヤー側。金額はすべて合計Rd。 |
+
+`allocated` は軍資への配分、`withdrawn` は予算への引き上げ、`budget_spent` は購入・雇用・治療・編成時の回復・イベントの支払い。操作したステージで数える。軍資を移しただけでは支出に含めない。
+
+`battles` は内訳を記録した戦闘数。敗北・引き分けも各1戦とする。`opening` と `closing` は開戦時と精算前の軍資、`earned` は戦闘中の獲得。HP回復・PP回復・復活の消費額（`hp`、`pp`、`revive`）に専用軍資（`halo_used`）と借入（`borrowed`）を含む。旧版の未記録分は集計対象外。個別の消費者は出力したJSONの `members` と `reinforcements` で確認できる。
 
 ユニット集計の `unit_stats` では、内訳がある延べ出撃人数が `classified`。この人数を分母に `damage`（敵）、`friendly_damage`（本人以外の味方）、`self_damage`（自傷）の平均を計算する。内訳のない旧戦績は `legacy_damage` にだけ元のダメージ平均を表示する。集計対象がない列は NULL。出撃・勝敗・生存・回復は新旧両方が対象。
 

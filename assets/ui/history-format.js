@@ -8,10 +8,16 @@ globalThis.yggHistoryFormat=(()=>{
  const tokens=v=>Array.isArray(v)&&v.length<=128&&v.every(token);
  const routeOk=v=>token(v?.name)&&token(v.terrain)&&tokens(v.enemies)&&tokens(v.extra);
  const profileOk=v=>token(v?.key)&&Number.isInteger(v.member)&&Number.isFinite(v.hp)&&Number.isFinite(v.pp);
- const campOk=v=>tokens(v?.relics)&&Array.isArray(v.roster)&&v.roster.every(profileOk);
+ const rd=n=>Number.isSafeInteger(n)&&n>=0;
+ const optionalRd=n=>n===undefined||rd(n);
+ const fundsPair=(v,min)=>Array.isArray(v)&&v.length===2&&v.every(n=>Number.isSafeInteger(n)&&n>=min);
+ const usageKeys=['hpBurstRd','ppBurstRd','reviveBurstRd','earnedRd'];
+ const campOk=v=>tokens(v?.relics)&&optionalRd(v.funds)&&Array.isArray(v.roster)&&v.roster.every(profileOk);
  // v2 records written before the split have a single, unclassified damage total.
  const hasDamageBreakdown=u=>[u.friendlyDamage,u.selfDamage].every(n=>Number.isFinite(n)&&n>=0);
  const combatantOk=u=>token(u?.key)&&[u.damage,u.healing,u.hpEnd].every(Number.isFinite)&&
+  [u.burstDebt,u.haloFunds,u.haloFundsEnd].every(optionalRd)&&
+  (u.haloFundsEnd??0)<=(u.haloFunds??0)&&
   (hasDamageBreakdown(u)||u.friendlyDamage===undefined&&u.selfDamage===undefined);
  function valid(r){
   if(r?.schema!==schema||!isId(r.id)||!token(r.version)||!Number.isSafeInteger(r.at)||r.at<0||r.at>8640000000000000)return false;
@@ -19,17 +25,22 @@ globalThis.yggHistoryFormat=(()=>{
    if(!Number.isInteger(r.level)||r.level<1||r.level>10||!isId(r.runId))return false;
   }else if(r.mode!=='training'||r.level!==0||r.kind!=='battle')return false;
   if(r.unit&&!profileOk(r.unit))return false;
+  if(!optionalRd(r.funds)||r.kind==='eventEnd'&&!optionalRd(r.cost))return false;
   // 黄金像は開戦後に追加される中立オブジェクト。初期編成の2陣営には含めない。
   const teamMember=u=>combatantOk(u)&&(u.side===0||u.side===1);
   const reinforcement=u=>teamMember(u)||(r.terrain==='duchamp'&&u?.key==='goldHam/'&&u.side===2&&combatantOk(u));
   switch(r.kind){
    case 'battle':
-    return ['win','loss','draw'].includes(r.result)&&Number.isFinite(r.seconds)&&r.seconds>=0&&
+    return (r.openingFunds===undefined&&r.closingFunds===undefined||fundsPair(r.openingFunds,0)&&fundsPair(r.closingFunds,-5))&&
+     ['win','loss','draw'].includes(r.result)&&Number.isFinite(r.seconds)&&r.seconds>=0&&
      token(r.stage)&&token(r.terrain)&&tokens(r.relics)&&Array.isArray(r.members)&&r.members.length<=50&&
      [0,1].every(s=>r.members.some(u=>u?.side===s))&&r.members.every(teamMember)&&
      (r.reinforcements==null||Array.isArray(r.reinforcements)&&r.reinforcements.every(reinforcement))&&
      r.members.concat(r.reinforcements||[]).every(m=>hasDamageBreakdown(m)===hasDamageBreakdown(r.members[0]))&&
+     r.members.concat(r.reinforcements||[]).every(m=>usageKeys.every(k=>r.members[0].hpBurstRd===undefined?m[k]===undefined:rd(m[k])))&&
      (!r.before||campOk(r.before))&&(!r.after||campOk(r.after))&&(!r.options||Array.isArray(r.options)&&r.options.every(routeOk));
+   case 'allocate':return Number.isSafeInteger(r.delta)&&r.delta!==0&&rd(r.funds)&&rd(r.balance)&&
+    rd(r.funds-r.delta)&&rd(r.balance+r.delta);
    case 'starter':return tokens(r.options);
    case 'routes':return campOk(r)&&Array.isArray(r.options)&&r.options.every(routeOk);
    case 'choice':return campOk(r)&&routeOk(r.stage);
@@ -43,9 +54,9 @@ globalThis.yggHistoryFormat=(()=>{
  }
 
  // Project onto game fields only. A new local field is never uploaded implicitly.
- const common='schema id kind mode version level runId seq phase balance afterBattle choice attempt purchases price hirePrice treatPrice boostPrice key relic cost nextPrice random pickup pending accepted delta stat amount hp pp depth event ambush skill difficulty below total certain doubleSuccess terrain plan seconds result ending';
+ const common='schema id kind mode version level runId seq phase balance funds afterBattle choice attempt purchases price hirePrice treatPrice boostPrice key relic cost nextPrice random pickup pending accepted delta stat amount hp pp depth event ambush skill difficulty below total certain doubleSuccess terrain plan seconds result ending';
  const profile='slot member key hp pp maxHP maxPP rage depth factor deployed';
- const member='key side id x y tactic orders hp pp factor rage depth unlimitedPP slot member joined hpEnd ppEnd rageEnd factorEnd status damage friendlyDamage selfDamage healing actions finalTactic transformedDamage';
+ const member='key side id x y tactic orders hp pp factor rage depth unlimitedPP slot member joined hpEnd ppEnd rageEnd factorEnd status damage friendlyDamage selfDamage healing actions finalTactic transformedDamage burstDebt haloFunds haloFundsEnd '+usageKeys.join(' ');
  function pick(source,keys){
   const out={};
   for(const k of keys.split(' ')){
@@ -55,7 +66,7 @@ globalThis.yggHistoryFormat=(()=>{
   return out;
  }
  function camp(v){
-  return {balance:Number.isFinite(v.balance)?v.balance:null,relics:v.relics,roster:v.roster.map(u=>pick(u,profile))};
+  return {...pick(v,'funds'),balance:Number.isFinite(v.balance)?v.balance:null,relics:v.relics,roster:v.roster.map(u=>pick(u,profile))};
  }
  function route(s){
   return {...pick(s,'name terrain shape reinforcement'),enemies:s.enemies,extra:s.extra};
@@ -88,6 +99,10 @@ globalThis.yggHistoryFormat=(()=>{
    case 'battle':
     if(!tokens(r.triggered)||!tokens(r.events)||!campOk(r.before)||!campOk(r.after))return null;
     if(r.ending!=null&&!['lost','clear'].includes(r.ending))return null;
+    if(r.openingFunds){
+     out.openingFunds=r.openingFunds.slice();
+     out.closingFunds=r.closingFunds.slice();
+    }
     out.settings=pick(r.settings||{},'base mul interval agility');
     Object.assign(out,{stage:r.stage,relics:r.relics,events:r.events,triggered:r.triggered,
      before:camp(r.before),after:camp(r.after),options:r.options?.map(route),

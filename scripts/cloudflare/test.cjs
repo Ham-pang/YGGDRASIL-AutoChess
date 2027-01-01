@@ -77,10 +77,17 @@ async function main(){
   assert.equal(sent.length,0);
   await close();
   const id=await p.evaluate(()=>{
-   mode='rogue';beginRun();run.sharedFactor=25;
+   mode='rogue';beginRun();run.sharedFactor=25;run.options[0]=byKey.hamcel;showRun();
    document.querySelector('.unitChoice').click();
    unitCondition(0).givenName='DO_NOT_COLLECT';
-   run.routes[0].terrain='duchamp';chooseRoute(0);openDeployment();start();
+   const regular=run.routes.findIndex(s=>!isClinic(s));
+   run.routes[regular].terrain='duchamp';chooseRoute(regular);allocateFunds(4);allocateFunds(-2);openDeployment();start();
+   const hero=units[0];
+   if(hero.haloFunds!==1)throw Error('Expected a single hero reserve');
+   hero.hp--;applyRecoveryB(hero,'hp');
+   hero.pp--;applyRecoveryB(hero,'pp');
+   spendBurst(hero,3,'reviveBurstRd');
+   gainBattleFunds(hero,1,'test');
    Object.assign(units[0],{dealt:42,friendlyDamage:7,selfDamage:3});
    for(const u of units)if(u.side===1)u.hp=0;
    for(let i=0;i<200&&state==='running';i++)tick(.05);
@@ -109,6 +116,23 @@ async function main(){
   assert.equal(stored.at(-1).level,2);
   assert.equal(get('select wins from stage_stats').wins,1);
   const battle=stored.find(r=>r.kind==='battle'),actor=battle.members[0];
+  const moves=stored.filter(r=>r.kind==='allocate');
+  assert.deepEqual(moves.map(r=>[r.delta,r.balance,r.funds]),[[4,21,4],[-2,23,2]]);
+  assert.deepEqual([battle.before.funds,battle.after.funds,battle.before.balance],[2,0,23]);
+  assert.deepEqual([battle.openingFunds,battle.closingFunds],[[2,1],[-3,1]]);
+  assert.deepEqual([actor.haloFunds,actor.haloFundsEnd,actor.hpBurstRd,actor.ppBurstRd,actor.reviveBurstRd,actor.burstDebt,actor.earnedRd],[1,0,2,2,3,4,1]);
+  const stats=()=>db.prepare(fs.readFileSync(path.join(__dirname,'funds.sql'),'utf8')).all().map(x=>({...x}));
+  const [blue,red]=stats();
+  assert.deepEqual(blue,{version:battle.version,level:1,team:'blue',allocated:4,withdrawn:2,budget_spent:7,battles:1,opening:2,earned:1,hp:2,pp:2,revive:3,halo_used:1,borrowed:4,closing:-3});
+  assert.equal(red.team,'red');assert.equal(red.opening,1);assert.equal(red.closing,1);
+  for(const patch of [{delta:-99},{delta:0},{funds:-1},{delta:0.1},{balance:'bad'}]){
+   assert.equal((await send([{...moves[1],...patch}])).status,400);
+  }
+  for(const patch of [{openingFunds:[1]},{closingFunds:[-6,0]},{openingFunds:[2,'bad']}]){
+   assert.equal((await send([{...battle,...patch}])).status,400);
+  }
+  const corrupt=structuredClone(battle);corrupt.members[0].ppBurstRd='bad';
+  assert.equal((await send([corrupt])).status,400);
   assert.deepEqual([actor.damage,actor.friendlyDamage,actor.selfDamage],[42,7,3]);
   for(const u of [...battle.members,...battle.reinforcements])assert(u.friendlyDamage>=0&&u.selfDamage>=0);
   const statue=battle.reinforcements.find(m=>m.side===2);
@@ -123,10 +147,13 @@ async function main(){
   const malformed=structuredClone(battle);malformed.members[0].selfDamage=-1;
   assert.equal((await send([malformed])).status,400);
   const old=structuredClone(battle);old.id='a'.repeat(32);
+  delete old.openingFunds;delete old.closingFunds;delete old.before.funds;delete old.after.funds;
   for(const m of [...old.members,...old.reinforcements]){
+   for(const k of ['hpBurstRd','ppBurstRd','reviveBurstRd','earnedRd','burstDebt','haloFunds','haloFundsEnd'])delete m[k];
    delete m.friendlyDamage;delete m.selfDamage;m.damage=999;
   }
   assert.equal((await send([old])).status,204);
+  assert.deepEqual(stats(),[blue,red]);
   // Reapplying schema.sql must update views without changing stored plays.
   db.exec(fs.readFileSync(path.join(__dirname,'schema.sql'),'utf8'));
   assert.equal(get('select count(*) n from plays').n,first.length+1);

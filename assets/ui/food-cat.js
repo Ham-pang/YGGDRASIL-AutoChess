@@ -35,7 +35,6 @@ function foodCatSheet(section,add){
  add('迷い猫','作戦を受け付けず、ステージ内をランダムに移動');
  add('きまぐれ','2R経過後、ステージ外に逃走して戦闘から離脱する');
  section('汎用AE');
- add('回避ブーストLv1','PP3 ／ 回避時に100％で＋1D6');
 }
 function foodCatFrame(pose,t){
  if(pose==='walk')return 4+F(Math.max(0,t)*12)%4;

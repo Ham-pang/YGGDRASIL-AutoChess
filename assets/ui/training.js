@@ -25,7 +25,7 @@ function trainingAllies(){
   for(let n=0;n<counts[i];n++){
    const id=pick(pool);
    ids.push(id);
-   if(isPC(id))pool.splice(pool.indexOf(id),1);
+   if(uniqueMember(id))pool.splice(pool.indexOf(id),1);
   }
  }
  roster=roster.filter(u=>u.side===1);
@@ -89,7 +89,7 @@ function bindTrainingControls(){
  for(const [index,size] of sizes.entries()){
   // ★１・★２は重複可。それ以外は実際の候補数まで選べる。
   const pool=trainingPool('star'+(index+1));
-  const max=pool.some(id=>!isPC(id))?deploymentLimit:Math.min(deploymentLimit,pool.length);
+  const max=pool.some(id=>!uniqueMember(id))?deploymentLimit:Math.min(deploymentLimit,pool.length);
   for(let n=0;n<=max;n++)size.add(new Option(n+'体',n));
   size.value=String([2,0,0,1,0][index]);
   size.onchange=()=>{

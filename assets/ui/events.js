@@ -224,6 +224,23 @@ function mountEventPanel(scene,art,panel,ev,replay){
  };
 }
 
+function isReunionEvent(id){return id==='beauty2'||id==='beauty3'}
+// セーブ再開・図鑑・スキップでも現在の台詞に合う曲を選ぶ。
+function reunionMusic(id,{part,line=0}){
+ if(id==='beauty2'){
+  // 少女を引き渡すとき、または追手がいなくなったとき。
+  if(part==='give'||(part==='flee'&&line>=6))return 'reunion';
+ }else if(id==='beauty3'){
+  // 「……じゃあ、今さっきロボットを動かしてるのは？」から結末まで。
+  if((part==='truth'&&line>=11)||['accept','search','report','lost','found'].includes(part))return 'reunion';
+ }
+ return 'inquiry';
+}
+let beforeEventPreview=null;
+function stopEventPreviewMusic(){
+ if(beforeEventPreview!==null&&['inquiry','reunion'].includes(sound.currentScene))sound.scene(beforeEventPreview);
+ beforeEventPreview=null;
+}
 function openEventGuide(){
  const body=guidePage('イベント図鑑');
  body.append(node('p','すべての選択肢を試せます。報酬やペナルティはランに反映されません。'));
@@ -231,6 +248,7 @@ function openEventGuide(){
  journeyEvents.forEach((event,i)=>{
   const card=button('',()=>{
    const page=guidePage('イベント図鑑',{label:'イベント一覧へ',open:openEventGuide});
+   if(isReunionEvent(event.id))beforeEventPreview=sound.currentScene;
    event.render(page,true);
   });
   card.dataset.event=event.id;
@@ -240,6 +258,11 @@ function openEventGuide(){
  body.append(list);
 }
 
+function hasRangedAttack(unit){
+ const moves=attackByUnit.get(attackUnitKey(unit));
+ if(moves)for(const move of moves.values())if(move.tags.includes('遠隔'))return true;
+ return false;
+}
 function renderFaceEvent(el,replay=false){
  const ev=replay?{block:0,line:0}:run.event;
  const save=()=>{if(!replay)saveInterlude()};
@@ -290,10 +313,10 @@ function renderFaceEvent(el,replay=false){
    showMessage(text);
    return;
   }
-  const ready=replay||run.owned.some(i=>templates[i].range>=3||templates[i].srange>=3);
+  const ready=replay||run.owned.some(i=>hasRangedAttack(templates[i]));
   const shoot=eventOption('顔を撃つ',relicGain('cursedFace'),()=>resolve(true),'primary');
   shoot.disabled=!ready;
-  if(!ready)shoot.append(node('small','中・遠距離攻撃を持つ仲間が必要'));
+  if(!ready)shoot.append(node('small','「遠隔」属性の攻撃を持つ仲間が必要'));
   const finalReply=ev.block===faceDialogue.length-1;
   panel.append(shoot,eventOption(faceReplies[ev.block],finalReply?'逃げ切る。次戦の最初の1R、味方全員の行動値−5。':'会話を続ける。あとでまた撃つか選べる。',()=>{
    if(finalReply){resolve(false);return}
@@ -375,7 +398,7 @@ function renderCartEvent(el,replay=false){
  const showMessage=mountEventPanel(scene,art,panel,ev,replay);
  el.append(scene);
  const pool=replay?[...basics,...pcs]:run.owned;
- const rescueEffect=district?'ハムセル・デュシャンが加入。':factory?'次戦の敵にモヒカン（火炎放射器）1体を追加。':'担当者に＋3Rd。★１・★２なら共有因子に加算。';
+ const rescueEffect=district?'ハムセル・デュシャンが加入。':factory?'次戦の敵にモヒカン（火炎放射器）1体を追加。':'予算＋3Rd。';
  const blockEffect='必ず救出。'+impactDice+'D6ダメージ（防御適用・HPは最低1）。'+rescueEffect;
  const missedEffect=district?'女の子だけが助かり、ハムセルは加入しない。':'救出できず、報酬なし。';
  const attackEffect={success:rescueEffect,failure:missedEffect};
@@ -414,8 +437,8 @@ function renderCartEvent(el,replay=false){
    }else if(success&&factory){
     reward='次の戦闘にモヒカン（火炎放射器）が敵として1体追加される。';
    }else if(success){
-    reward=holdsFactors(unit)?unit.name+' に因子＋3Rd':'共有因子＋3Rd';
-    if(!replay)awardPersonalFactor(slot,3);
+    reward='予算＋3Rd';
+    if(!replay)run.sharedFactor+=3;
    }
   }
   if(!replay&&action==='skip')run.skippedCartId=ev.id;
@@ -706,7 +729,7 @@ function eventSkillInfo(unit,skill,replay,slot){
  const label=String(value)+(bonus&&extraDice?'＋'+bonus:bonus?'＋'+bonus+'（'+note+'）':'');
  return {value,label,bonus,pp,expert,extraDice,triple:triplesIntimidation(unit,skill,replay)};
 }
-function addSkillOptions(select,pool,skill,replay,displayName=(u,slot)=>(slot+1)+'. '+u.name,ev){
+function addSkillOptions(select,pool,skill,replay,displayName=(u,slot)=>(slot+1)+'. '+u.name,ev,below=false){
  const choices=[],dice=eventDice(skill,replay);
  pool.forEach((id,slot)=>{
   const unit=replay?templates[id]:ownedUnit(slot);
@@ -723,7 +746,7 @@ function addSkillOptions(select,pool,skill,replay,displayName=(u,slot)=>(slot+1)
   choices.push({slot,score:(value+bonus+extraDice*3.5)*(triple?3:1),text:displayName(unit,slot)+'　'+skill+' '+stat});
  });
  // 同値は所持順。選択値には元のスロットを残し、同名の仲間でも本人に消費・報酬を反映する。
- choices.sort((a,b)=>b.score-a.score||a.slot-b.slot);
+ choices.sort((a,b)=>(below?a.score-b.score:b.score-a.score)||a.slot-b.slot);
  for(const {text,slot} of choices)select.add(new Option(text,slot));
 }
 function eventLuck(unit,slot,preview,lucky=false){
@@ -782,13 +805,13 @@ function resolveEventSkill(slot,skill,previewUnit,difficulty,below,ev){
  const total=(value+bonus+rolled)*(triple?3:1);
  const doubleSuccess=!below&&difficulty>0&&total>=difficulty*2;
  const artisan=unit.type==='shunya'&&difficulty>0&&(below?total<difficulty:total>=difficulty);
- if(!previewUnit&&(doubleSuccess||artisan))awardPersonalFactor(slot,Number(doubleSuccess)+Number(artisan));
- if(artisan)detail+='、職人：因子＋1Rd';
+ if(!previewUnit&&(doubleSuccess||artisan))run.sharedFactor+=Number(doubleSuccess)+Number(artisan);
+ if(artisan)detail+='、職人：予算＋1Rd';
  const resultLabel=extraDice?label+'（技能強化込み・PP'+pp+'）':label;
  return {value,label:resultLabel,bonus,roll:rolled,total,dice,detail,triple,doubleSuccess};
 }
 function skillResult(success,doubleSuccess){
- return doubleSuccess?'倍差成功！ 因子＋1Rd':success?'成功！':'失敗';
+ return doubleSuccess?'倍差成功！ 予算＋1Rd':success?'成功！':'失敗';
 }
 function renderWisdom(el,replay=false){
  // An old save may predate the entry check. Preserve the ending if this trial just recruited Kagami.
@@ -1245,6 +1268,7 @@ function renderBeauty2(el,replay=false){
  const title=this.title;
  function draw(){
   if(!replay)saveInterlude();
+  sound.scene(reunionMusic('beauty2',ev));
   const part=ev.part||'memory';
   panel.replaceChildren();art.replaceChildren();panel.className='alleyPanel';
   scene.classList.toggle('remember',part==='memory');
@@ -1414,6 +1438,7 @@ function renderBeauty3(el,replay=false){
  }
  function draw(){
   if(!replay)saveInterlude();
+  sound.scene(reunionMusic('beauty3',ev));
   const part=ev.part||'intro',lines=pages[part];
   const result=part in endings&&ev.line===lines.length;
   if(!replay&&result&&!ev.declined&&endings[part])eventHire(part==='found'?byKey.workBot:byKey.carol,endings[part]);
@@ -1472,9 +1497,9 @@ function renderCollector(el,replay=false){
  renderSkillScene(el,replay,this,{
   intro,help,actorName:'オメルタ',location:'下層のスラム街',skills:['話術','威圧'],difficulty:15,
   watch:'見守る。',offer:'代わりに取り立てると提案する。',relic:'collector',
-  watchFirst:true,watchNote:'判定なし。控えを含む味方全員に各＋2Rd。',
-  offerNote:'話術か威圧で判定。15以上で【取り立て人】を獲得。失敗なら全員に各＋2Rd。',
-  effect:{success:'【取り立て人】を獲得。出撃者の基本報酬が各2Rdになる。',failure:'控えを含む味方全員に各＋2Rd。'},
+  watchFirst:true,watchNote:'判定なし。控えを含む仲間の人数×2Rdを予算に加算。',
+  offerNote:'話術か威圧で判定。15以上で【取り立て人】を獲得。失敗なら控えを含む仲間の人数×2Rdを予算に加算。',
+  effect:{success:'【取り立て人】を獲得。勝利時、出撃部隊の最大★数をクリア報酬に加算。',failure:'控えを含む仲間の人数×2Rdを予算に加算。'},
   ending:r=>r.success?peaceful:r.ignored?forced:failed,
   expression(line,ev){
    if(!ev.result){
@@ -1494,8 +1519,9 @@ function renderCollector(el,replay=false){
     if(!replay&&!owns('collector'))acquireRelic('collector');
     return {reward:'レリック獲得　'+relicBook.collector.join(' ／ ')};
    }
-   if(!replay)run.owned.forEach((_,slot)=>awardPersonalFactor(slot,2));
-   return {reward:'控えを含む味方全員に因子＋2Rd'};
+   const amount=run.owned.length*2;
+   if(!replay)run.sharedFactor+=amount;
+   return {reward:'予算＋'+amount+'Rd（控えを含む仲間の人数×2Rd）'};
   }
  });
 }
@@ -1638,7 +1664,7 @@ function renderSkillScene(el,replay,event,story){
    const skill=ev.skill||skills[0],dice=eventDice(skill,replay);
    const select=node('select');
    select.setAttribute('aria-label',skill+'判定を行うユニット');
-   addSkillOptions(select,pool,skill,replay,undefined,ev);
+   addSkillOptions(select,pool,skill,replay,undefined,ev,story.below);
    const check=eventOption(skill+'判定',effect(skill),()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;
    const back=skills.length>1?button('戻る',()=>{delete ev.skill;draw()}):decline();
@@ -2185,7 +2211,7 @@ function renderUnagi(el,replay=false){
    run.sharedFactor-=10;
    acquireRelic('unagi');
   }
-  ev.result={refused};
+  ev.result={refused,cost:refused?0:10};
   ev.line=0;
   draw();
  }
@@ -2195,7 +2221,7 @@ function renderUnagi(el,replay=false){
   const last=!!ev.result&&ev.line===lines.length-1;
   if(ev.line===lines.length){
    const bench=replay||run.owned.includes(byKey.viznar)?'味方のビシュナルは次戦のみ出撃不可。':'';
-   panel.append(eventOption('うな重を奢る（共有因子10Rd消費）',relicGain('unagi'),()=>choose(false),'primary'),
+   panel.append(eventOption('うな重を奢る（予算10Rd消費）',relicGain('unagi'),()=>choose(false),'primary'),
     eventOption('冗談じゃない','支払いなし。次戦の敵に右藤 ビシュナル1体を追加。'+bench,()=>choose(true)));
   }else{
    const [line,pose='idle']=lines[ev.line];

@@ -76,24 +76,22 @@ function previewFlurry(c,unit,local){
  c.restore();
 }
 function lusterSheet(u,live,section,addAction){
- addAction('カオスドライブレード','PP1 ／ 射程1・接触 ／ 4D6＋2の能力攻撃。この技で召喚体以外の敵を撃破すると、次の3つから等確率で1つ発動。強化はバトル終了まで累積する。');
+ addAction('カオスドライブレード','敵1体に4D6＋2。この技で召喚体以外の敵を撃破すると、次の3つから等確率で1つ発動。強化はバトル終了まで累積する。',{pp:1,range:1});
  addAction('混沌の騎士','命中判定かダメージ判定のどちらかに＋9（各50％）'+(live?' ／ 現在 命中＋'+(u.chaosHit||0)+'・ダメージ＋'+(u.chaosDamage||0):''));
  addAction('開闢の騎士','行動値＋9'+(live?' ／ 現在＋'+(u.dawnSpeed||0):''));
- addAction('宵闇の騎士','自身から半径6以内の敵1体をランダムに選び、9ダメージ。');
- addAction(flurryName,'PP4 ／ 射程1・接触 ／ 威力3D6＋0の連続斬りで同じ敵を3回攻撃。各段で命中と回避を判定し、命中した段ごとにダメージを判定する。各種補正は毎回有効。撃破時の効果はカオスドライブレードと共通。勇猛時は使わない。');
- addAction('超戦士の一撃','PP5 ／ 射程6・扇状120° ／ 暴走率90％以上で解禁。大きく振りかぶり、振り下ろした時に扇の中にいる敵を威力10D6で攻撃。敵を2体以上巻き込めるか、ボスを狙える場合に優先する。戦闘中1回。'+(live&&u.superStrikeUsed?'（使用済み）':''));
+ addAction('宵闇の騎士','ランダムな敵1体に9ダメージ。',{pp:0,range:'自身',reachRadius:6});
+ addAction(flurryName,'威力3D6＋0の連続斬りで同じ敵を3回攻撃。各段で命中と回避を判定し、命中した段ごとにダメージを判定する。各種補正は毎回有効。撃破時の効果はカオスドライブレードと共通。勇猛時は使わない。',{pp:4,range:1});
+ addAction('超戦士の一撃','暴走率90％以上で解禁。大きく振りかぶり、振り下ろした時に扇の中にいる敵を威力10D6で攻撃。敵を2体以上巻き込めるか、ボスを狙える場合に優先する。戦闘中1回。'+(live&&u.superStrikeUsed?'（使用済み）':''),{pp:5,range:6,shape:'扇状120°'});
  section('パッシブ能力');
  addAction('体は闘争を求める','士気基準値＋'+moraleSkillBonus.luster+'％。1秒ごとにPPを1回復。');
  addAction('最強の盾','9点以下のダメージをすべて無効にする。貫通攻撃の防御無視を無効にする。');
- addAction(upkeepSkills.luster.name,upkeepText(u)+'物理攻撃の被弾時、その攻撃に対して防御＋10。');
+ addAction(upkeepSkills.luster.name,'物理攻撃の被弾時、その攻撃に対して防御＋10。',{pp:upkeepSkills[u.type].cost,upkeep:true});
  addAction('騎士連盟 DARK リーダー','（このスキルは失われている）');
  section('SPE／カルマ');
  addAction('防衛本能','状態異常の付与を防ぐ。残り'+(live?u.guards:2)+'回。');
  addAction('勇猛','行動待ちの間は歩いて接近する。カオスドライブレードの手番に距離が1を超えていれば、敵の懐まで高速で突進する。');
  section('汎用AE');
- addAction('命中ブーストLv1','PP3 ／ 25％で命中＋1D6。');
- addAction('命中ブーストLv2','PP6 ／ 独立に25％で命中＋2D6。同時発動時はLv3。');
- addAction('カバーリング','PP1 ／ 距離3以内の味方への物理攻撃・オープン・セサミを命中時に80％で肩代わりする。');
+ addAction('カバーリング','味方に物理攻撃または【オープン・セサミ】が命中したとき、80％で肩代わりする。',{pp:1,range:'射程 '+coverRange});
 }
 function lusterMaterial(u){
  if(u.upkeepFailed||u.hp<=0)return 0;
@@ -104,7 +102,7 @@ function lusterReward(u){
  const knight=pick(['混沌の騎士','開闢の騎士','宵闇の騎士']);
  let detail;
  if(knight==='宵闇の騎士'){
-  const pool=units.filter(v=>v.hp>0&&v.side!==u.side&&!v.ambush&&distance(u,v)<=6);
+  const pool=units.filter(v=>v.hp>0&&v.side!==u.side&&!v.ambush&&distance(u,v)<=attackRange(u,6));
   if(pool.length){
    const v=pick(pool);
    battleFlash(v,'slash',105,.34,34,v.x<u.x);
@@ -198,9 +196,10 @@ function advanceLusterStrike(u){
   igniteSector(u,u.srange,superStrikeArc,angle);
   const targets=areaTargets(u,fan,true,'superStrike');
   const mods=Array(areaBoost(u,targets,'superStrike')).fill('areaAim');
+  const strike=prepareAreaAttack(u,true,'superStrike',{mods});
   for(const v of targets){
    if(u.hp<=0||u.stun>0)break;
-   if(v.hp>0||v.ownerId!=null)attack(u,v,true,'superStrike',0,false,mods);
+   if(v.hp>0||v.ownerId!=null)strike(v);
   }
   if(u.hp>0&&targets.length)resonate(u,targets[0]);
   burnAfterAction(u);

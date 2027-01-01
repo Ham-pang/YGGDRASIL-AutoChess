@@ -51,11 +51,13 @@ const [cmd,arg]=process.argv.slice(2);
 if(cmd==='deploy')deploy();
 else if(cmd==='deploy-worker')deploy(false);
 else if(cmd==='export')download(arg);
-else if(cmd==='stats'){
+else if(cmd==='stats'&&arg==='funds'){
+ console.table(query(fs.readFileSync(path.join(__dirname,'funds.sql'),'utf8')));
+}else if(cmd==='stats'){
  const view={stage:'stage_stats',unit:'unit_stats',relic:'relic_stats'}[arg||'stage'];
- if(typeof view!=='string')throw Error('stage, unit, relic のいずれかを指定してください。');
+ if(typeof view!=='string')throw Error('stage, unit, relic, funds のいずれかを指定してください。');
  console.table(query('SELECT * FROM '+view+' ORDER BY 1,2,3'));
 }else{
- console.log('node scripts/cloudflare/admin.cjs  deploy | deploy-worker | stats [stage|unit|relic] | export <new.json>');
+ console.log('node scripts/cloudflare/admin.cjs  deploy | deploy-worker | stats [stage|unit|relic|funds] | export <new.json>');
  process.exitCode=1;
 }

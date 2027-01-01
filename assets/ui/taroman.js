@@ -17,7 +17,7 @@ function startTaro(u){
   if(!pool.length)continue;
   const v=pick(pool);
   if(!guardStatus(v,'混乱')){
-   v.confused=true;
+   v.confused=statusSource(u);
    log(team(u)+' でたらめをやってごらん → '+team(v)+' 混乱');
   }
  }
@@ -59,11 +59,17 @@ function taroAttack(u){
  u.intent=area?'明日の神話':'芸術は、爆発だ';
  log(team(u)+' '+u.intent+'（PP'+cost+'）');
  if(area){
-  for(let i=0;i<3&&u.hp>0;i++){
-   const p=taroPoint();
+  // 3地点で同じ命中を共有する。味方だけの地点が先でも命中AEは最初に1回だけ決める。
+  const points=Array.from({length:3},()=>taroPoint());
+  const targetsInRange=live.filter(v=>points.some(p=>distance(v,p)<=mythRadius));
+  const mods=castBoostMods(u,null,'myth',targetsInRange);
+  const strike=prepareAreaAttack(u,true,'myth',{mods});
+  for(const p of points){
+   if(u.hp<=0)break;
    effects.push({...p,myth:true,ttl:1.1});
-   for(const v of live){
-    if(u.hp>0&&onBattlefield(v)&&distance(v,p)<=mythRadius)attack(u,v,true,'myth');
+   const targets=live.filter(v=>onBattlefield(v)&&distance(v,p)<=mythRadius);
+   for(const v of targets){
+    if(u.hp>0&&onBattlefield(v))strike(v);
    }
   }
  }else if(target)attack(u,target,true,'artBlast');
@@ -71,7 +77,7 @@ function taroAttack(u){
 }
 
 function mythBounds(e){
- const p=project(e.x,e.y),r=mythRadius*Math.min(1,(1.1-e.ttl)*3);
+ const p=project(e.x,e.y),r=(e.radius??mythRadius)*Math.min(1,(1.1-e.ttl)*3);
  const w=project(e.x+r,e.y).x-project(e.x-r,e.y).x;
  const h=project(e.x,e.y+r).y-project(e.x,e.y-r).y;
  return {...p,w,h,alpha:Math.min(1,e.ttl*3)};

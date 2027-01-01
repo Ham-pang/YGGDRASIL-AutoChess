@@ -1,9 +1,7 @@
 const urushiArt=new Image();
 urushiArt.src='assets/images/sprites/urushi.png';
-const urushiStride=new Image(),urushiDrop=new Image();
-urushiStride.src='assets/images/sprites/urushi-stride.png?v=3';
+const urushiDrop=new Image();
 urushiDrop.src='assets/images/sprites/urushi-drop.png';
-const urushiWalk=[0,1,'stride',3];
 const urushiKickAt=.34;
 const urushiPaper=new Image();
 urushiPaper.src='assets/images/sprites/urushi-paper.png';
@@ -12,11 +10,11 @@ function drawUrushiPaper(c,width=70){
 }
 const urushiNames={urushiScratch:'ウルシスクラッチ',urushiClaw:'ウルシクロウ',urushiSpike:'ウルシスパイク'};
 function urushiSheet(u,section,add,live){
- add('ウルシスクラッチ','PP5（熟練・ウルシイッチ込み）／ 遠距離単体。折り紙の手毬を蹴り、精神攻撃。ブレイクで実HPダメージの1/3分のPPを削り、PP不足でも同量の暴走率を加算');
- add('ウルシクロウ','PP2（熟練・ウルシイッチ込み）／ PP不足時、紙飛行機で遠距離単体に精神攻撃');
+ add('ウルシスクラッチ','折り紙の手毬を蹴って攻撃。ブレイクで実HPダメージの1/3分のPPを削り、PP不足でも同量の暴走率を加算',{pp:urushiCost(u,5),range:6,note:'ウルシイッチ込み'});
+ add('ウルシクロウ','PP不足時、紙飛行機で敵1体を攻撃',{pp:urushiCost(u,2),range:6,note:'ウルシイッチ込み'});
  section('パッシブ能力');
- add('ウルシスパイク','PP6（熟練・ウルシイッチ込み）／ 開戦時に魔法陣付きの紙を地面に設置。精神攻撃4D6＋5と継続4ダメージを1D6回');
- add('ウルシイッチ','PP2（熟練で1）／ 各技に必ず併用。命中と回避で対抗し、精神抵抗で軽減');
+ add('ウルシスパイク','開戦時に魔法陣付きの紙を地面に設置。踏んだ敵に4D6＋5。さらに継続ダメージ4を1D6回与える。',{pp:urushiCost(u,6),range:'設置',note:'ウルシイッチ込み'});
+ add('ウルシイッチ','各技に必ず併用。命中と回避で対抗し、抵抗で軽減する。',{pp:2,range:'併用'});
  add('ライズ','回避＋5（泥酔で＋10）／ 残り'+(live?u.riseLeft??3:3)+'回');
  add('足鉤','行動値＋3（反映済み）');
  add('惑わしのタリスマン','自分を狙う攻撃の命中−2');
@@ -24,7 +22,7 @@ function urushiSheet(u,section,add,live){
  add('熟練','消費PPを1軽減');
  add('泥酔','ライズの効果を2倍にする。3回');
  section('汎用AE');
- add('防御コンセLv5','PP5（熟練で4）／ 貫通以外の物理被弾時、防御＋5');
+ add('防御コンセLv5','貫通以外の物理被弾時、防御＋5',{pp:5});
 }
 // spendPP applies 熟練 to the main skill. Discount the mandatory switch separately.
 function urushiCost(u,base){return base+ppCost(u,2)}
@@ -80,7 +78,6 @@ function urushiHit(u,t,kind,damage){
  }
 }
 function urushiFrame(pose,kind,age){
- if(pose==='walk')return urushiWalk[F(Math.max(0,age)*8)%urushiWalk.length];
  if(pose==='hit')return 9;
  if(pose==='down')return age<.12?9:age<.32?10:11;
  if(pose!=='attack'||age>.55)return 4;
@@ -90,10 +87,6 @@ function urushiFrame(pose,kind,age){
 }
 function drawUrushi(c,i,w=100,h=w){
  if(!urushiArt.naturalWidth)return;
- if(i==='stride'){
-  if(urushiStride.naturalWidth)return c.drawImage(urushiStride,-w*.48,-h*.94,w*.98,h*.98);
-  i=4;
- }
  if(i==='drop'){
   if(urushiDrop.naturalWidth)return c.drawImage(urushiDrop,-w*.46,-h*.935,w*.96,h*.96);
   i=4;
@@ -124,8 +117,8 @@ function drawOrigami(c,kind,a,b,age,dir=1){
  }
  c.restore();
 }
-function drawUrushiGuide(c,pose,kind,progress,ms){
- const age=pose==='walk'?ms/1000:progress*.72;
+function drawUrushiGuide(c,pose,kind,progress){
+ const age=progress*.72;
  c.save();c.translate(166,304);c.scale(2.6,2.6);
  drawUrushi(c,urushiFrame(pose,kind,age));c.restore();
  if(pose!=='attack')return;

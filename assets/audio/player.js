@@ -8,14 +8,16 @@ function createGameAudio($) {
   const tracks = {
     title:  {file: 'title.wav', db: 7},
     prep:   song('BGM-172', -5.9, 447637, 5258744),  // Lightning Brain
-    shop:   song('BGM-113', -6.7, 3962384, 9254443), // 気分上々ジャズ
+    shop:   song('BGM-042', -3.6, 0, 7266816),       // Gunshot Straight
+    clinic: song('BGM-164', 2, 141170, 2653975),    // 朧月
     inquiry: song('BGM-091', -2.1, 1528128, 3452491), // Do you have any evidence?
+    reunion: song('BGM-144', 1.2, 1104730, 4937202), // 財布を落とした帰り道（MusMus）
     chase:  song('BGM-125', -9.3, 1699997, 4956569), // ゆっくり急げ！
     comedy: song('BGM-149', -7.0, 2414476, 6817348), // お・し・お・き・た～いむ！
 
     // 通常戦。戦場のキーをそのまま曲名の代わりに使う。
     roof:      song('BGM-184', -3.7, 873240, 17278435), // 闇夜に駆ける
-    city:      song('BGM-042', -3.6, 0, 7266816),       // Gunshot Straight
+    city:      song('BGM-113', -6.7, 3962384, 9254443),  // 気分上々ジャズ
     factory:   song('BGM-168', -5.6, 3142126, 9139727),  // Attack of the Cyborg Legion
     abandoned: song('CT-NV-23', -3.0, 0, 10084608),      // Concecutive Battle
     plant:     song('BGM-045', -4.3, 0, 4360320),        // Edge of the galaxy
@@ -117,7 +119,7 @@ function createGameAudio($) {
     function stop() {
       if (!players.delete(player)) return;
       clearTimeout(timer);
-      if (track === tracks.prep || track === tracks.shop) positions.set(track, audio.currentTime);
+      if (track === tracks.prep || track === tracks.shop || track === tracks.clinic) positions.set(track, audio.currentTime);
       audio.pause();
       audio.onended = audio.onerror = null;
       audio.removeAttribute('src');
@@ -218,6 +220,7 @@ function createGameAudio($) {
   const recent = new Map();
   let windowStart = -100, voices = 0;
   return {
+    get currentScene() { return scene; },
     scene(value) {
       if (value !== scene) {
         scene = value;

@@ -109,19 +109,19 @@ const battleHistory=(()=>{
  }
  function profile(slot){
   const {hp,pp,maxHP,maxPP,rage,c}=nextDeployment(slot);
-  return {...identity(slot),hp,pp,maxHP,maxPP,rage,depth:c.depth,factor:c.factor,deployed:run.party.includes(slot)};
+  return {...identity(slot),hp,pp,maxHP,maxPP,rage,depth:c.depth,deployed:run.party.includes(slot)};
  }
  function camp(){
-  return {balance:run.sharedFactor,relics:run.relics.slice(),roster:run.owned.map((_,i)=>profile(i))};
+  return {balance:run.sharedFactor,funds:run.funds??0,relics:run.relics.slice(),roster:run.owned.map((_,i)=>profile(i))};
  }
  function route(s){
-  return {name:s.name,terrain:terrainKey(s.terrain),shape:s.shape,enemies:s.ids.map(key),
+  return {name:s.name,terrain:terrainKey(s.terrain),shape:s.shape,shopKind:s.shopKind,enemyRelics:(s.enemyRelics??[]).slice(),enemies:s.ids.map(key),
    reinforcement:s.reinforcement||null,extra:Array.from({length:reinforcementCount(s)},()=>key(reinforcementId(s)))};
  }
  function step(kind,details={},slot){
   if(!active())return;
   const row=entry(kind);
-  Object.assign(row,{phase:run.phase,balance:run.sharedFactor},details);
+  Object.assign(row,{phase:run.phase,balance:run.sharedFactor,funds:run.funds??0},details);
   if(run.phase==='shop'||run.phase==='event')row.afterBattle=run.historyBattle;
   if(Number.isInteger(slot)&&slot>=0&&run.owned[slot]!=null)row.unit=profile(slot);
   save([row]);
@@ -144,8 +144,8 @@ const battleHistory=(()=>{
     break;
    case 'shop':{
     const pool=shopCandidates();
-    step('shop',{...camp(),stock:run.shop.stock.slice(),price:relicPrice(),purchases:run.relicPurchases,
-     pickup:pool.pickup.flat().map(key),available:pool.all.flat().map(key),hirePrice:hireRules.price,treatPrice:10,boostPrice:1});
+    step('shop',{...camp(),stock:run.shop.stock.slice(),price:isClinic()?null:relicPrice(),purchases:run.relicPurchases,
+     pickup:pool.pickup.flat().map(key),available:pool.all.flat().map(key),hirePrice:hireRules.price,treatPrice:treatmentPrice(),boostPrice:1});
     break;
    }
    case 'event':step('event',{event:run.event.id,...camp()});break;
@@ -164,12 +164,12 @@ const battleHistory=(()=>{
    const value=result[k]??ev[k];
    if(['boolean','string','number'].includes(typeof value))options[k]=value;
   }
-  checkpoint('eventEnd',{event:ev.id,options,ambush});
+  checkpoint('eventEnd',{event:ev.id,options,ambush,cost:result.cost});
  }
  function describeMember(u){
   return {key:unitKey(u),side:u.side,id:u.id,x:round(u.x),y:round(u.y),tactic:tacticOf(u),
    orders:Number(['move','focus'].includes(u.order?.kind)),hp:u.hp,pp:u.pp,
-   factor:u.factorD,rage:u.rageNow,depth:u.depth,stats:{...u.s},params:u.p.slice(),attack:u.atk.slice(),unlimitedPP:u.pp===Infinity};
+   haloFunds:u.haloFunds,rage:u.rageNow,depth:u.depth,stats:{...u.s},params:u.p.slice(),attack:u.atk.slice(),unlimitedPP:u.pp===Infinity};
  }
  // Only retain the editable properties needed to rerun the opening in the developer tools.
  function trainingSlot(u){
@@ -183,7 +183,7 @@ const battleHistory=(()=>{
   const campaign=mode==='rogue',members=units.slice();
   const record={...entry('battle'),attempt:campaign?run.losses+1:1,
    stage:campaign?run.stage.name:'',terrain:currentTerrain(),settings:settings(),plan:teamTactic(),
-   balance:campaign?run.sharedFactor:0,purchases:campaign?run.relicPurchases:0,
+   balance:campaign?run.sharedFactor:0,purchases:campaign?run.relicPurchases:0,openingFunds:battleFunds.slice(),
    relics:[...activeRelics()],events:campaign?[...(run.seenEvents||[])]:[],
    members:members.map(u=>({...describeMember(u),...(campaign&&Number.isInteger(u.slot)?identity(u.slot):{})})),
    reinforcements:[]};
@@ -213,10 +213,11 @@ const battleHistory=(()=>{
   const pay=mode==='rogue'&&winner===0?run.clearPay:null;
   Object.assign(record,{seconds:round(time),result:winner===0?'win':winner===1?'loss':'draw',
    triggered:[...spentRelics],ending:mode==='rogue'?runEnding():null,
-   reward:pay?{level:pay.base??pay.level,halo:pay.halo,overflow:pay.overflow,sharedAwards:pay.sharedAwards}:null});
+   closingFunds:battleFunds.slice(),reward:pay?{level:pay.base??pay.level,...(pay.loot?{loot:pay.loot}:{}),...(pay.lootRd?{lootRd:pay.lootRd}:{})}:null});
   if(mode==='rogue')record.after=camp();
   const end=(m,u)=>Object.assign(m,{
-   hpEnd:Math.max(0,u.hp),ppEnd:u.pp,rageEnd:u.rageNow,factorEnd:u.factorD,
+   hpEnd:Math.max(0,u.hp),ppEnd:u.pp,rageEnd:u.rageNow,burstDebt:u.burstDebt,haloFundsEnd:u.haloFunds,
+   hpBurstRd:u.hpBurstRd,ppBurstRd:u.ppBurstRd,reviveBurstRd:u.reviveBurstRd,earnedRd:u.earnedRd,
    status:u.faint?'faint':u.hp<=0?'down':units.includes(u)?'alive':'gone',
    damage:round(u.damageBeforeTransformation??u.dealt??0),friendlyDamage:round(u.friendlyDamage),selfDamage:round(u.selfDamage),
    healing:round(u.healed||0),actions:u.actions,finalTactic:u.tactic,
@@ -319,22 +320,35 @@ const battleHistory=(()=>{
    ...(split?[m.friendlyDamage,m.selfDamage]:[]),m.healing,m.actions??'—']);
   r.members.forEach(m=>show(m,false));
   for(const m of r.reinforcements||[])show(m,true);
-  if(r.reward)box.append(node('p','クリア報酬 ＋'+r.reward.level+'Rd ／ ヘイロー ＋'+r.reward.halo+'Rd ／ 超過分 ＋'+r.reward.overflow+'Rd ／ ★１・★２分 ＋'+r.reward.sharedAwards+'Rd'));
+  if(r.reward)box.append(node('p','クリア報酬 ＋'+r.reward.level+'Rd'+(r.reward.halo!=null?' ／ ヘイロー ＋'+r.reward.halo+'Rd ／ 超過分 ＋'+r.reward.overflow+'Rd ／ その他 ＋'+r.reward.sharedAwards+'Rd':'')));
+  if(typeof r.reward?.loot==='string')box.append(node('p','戦利品　'+relicName(r.reward.loot)));
+  if(r.reward?.lootRd===5)box.append(node('p','戦利品　全て所持済みのためクリア報酬に＋5Rd'));
+  if(r.openingFunds&&r.closingFunds)box.append(node('p',['青','赤'].map((team,i)=>team+'軍資 '+r.openingFunds[i]+' → '+r.closingFunds[i]+'Rd').join(' ／ ')));
+  if(r.members[0]?.hpBurstRd!=null){
+   const usage=table(box,['陣営','軍資の内訳（Rd）','HP回復B','PP回復B','復活B','うち専用','うち借入','獲得']);
+   for(const m of r.members.concat(r.reinforcements||[])){
+    if(m.side===2||!(m.hpBurstRd||m.ppBurstRd||m.reviveBurstRd||m.earnedRd))continue;
+    line(usage,[m.side?'敵':'味方',memberLabel(m,names),m.hpBurstRd,m.ppBurstRd,m.reviveBurstRd,
+     (m.haloFunds??0)-(m.haloFundsEnd??0),m.burstDebt,m.earnedRd]);
+   }
+   if(!usage.children.length)usage.closest('.historyTable').remove();
+  }
   if(r.after)showCamp(box,r.after,names,'精算後の仲間と所持品');
   host.append(box);
  }
  function showCamp(box,c,names,title){
   const detail=node('details');
-  detail.append(node('summary',title+'　'+c.roster.length+'人 ／ 共有 '+c.balance+'Rd'));
+  detail.append(node('summary',title+'　'+c.roster.length+'人 ／ 予算 '+c.balance+'Rd'+(c.funds!=null?' ／ 軍資 '+c.funds+'Rd':'')));
   detail.append(node('p','所持レリック　'+(c.relics.map(relicName).join('、')||'なし')));
-  const list=table(detail,['仲間','HP','PP','暴走率','深度','個人因子']);
-  for(const m of c.roster)line(list,[memberLabel(m,names),m.hp+'/'+m.maxHP,m.pp+'/'+m.maxPP,m.rage+'%',m.depth,m.factor+'Rd']);
+  const legacyFactors=c.roster.some(m=>m.factor!=null);
+  const list=table(detail,['仲間','HP','PP','暴走率','深度',...(legacyFactors?['旧個人因子']:[])]);
+  for(const m of c.roster)line(list,[memberLabel(m,names),m.hp+'/'+m.maxHP,m.pp+'/'+m.maxPP,m.rage+'%',m.depth,...(legacyFactors?[(m.factor??0)+'Rd']:[])]);
   box.append(detail);
  }
  function showStage(box,entries,names){
   const name=k=>names.get(k)||k;
   const label=i=>['A','B','C'][i]||'—';
-  const routeTitle=s=>[encounterName(s.name),mapName(s.terrain),deploymentLabel(s)].join(' ／ ');
+  const routeTitle=s=>[encounterName(s.name),mapName(s.terrain),deploymentLabel(s),s.shopKind&&(isClinic(s)?'死神の宿':'通常ショップ')].filter(Boolean).join(' ／ ');
   const enemies=keys=>Array.from(new Set(keys),k=>name(k)+(keys.indexOf(k)!==keys.lastIndexOf(k)?' ×'+keys.filter(x=>x===k).length:'')).join('、');
   const emit=(text,cls)=>box.append(node('p',text,cls));
   let choices=false;
@@ -342,6 +356,7 @@ const battleHistory=(()=>{
    for(const [i,s] of routes.entries()){
     const row=node('div',undefined,'historyOption');
     row.append(node('b',(i===idx?'選択 ':'')+label(i)+'　'+routeTitle(s)),node('div',enemies(s.enemies)+(s.extra.length?' ／ 増援 '+enemies(s.extra):'')));
+    if(Array.isArray(s.enemyRelics)&&s.enemyRelics.length)row.append(node('div','敵レリック　'+s.enemyRelics.filter(k=>typeof k==='string').map(relicName).join('、')));
     if(i===idx)row.classList.add('chosen');
     box.append(row);
    }
@@ -369,8 +384,8 @@ const battleHistory=(()=>{
      emit('出撃　'+r.members.filter(m=>!m.side).map(m=>memberLabel(m,names)+'（'+statusName(m)+(hasDamageBreakdown(m)?'・対敵 ':'・旧集計 ')+m.damage+'）').join('、'));
      battleDetails(box,r,names);choices=false;break;
     case 'shop':
-     emit('ショップ　入店時 '+r.balance+'Rd','historyAccent');
-     emit('入店時の価格 '+r.price+'Rd　'+(r.stock.map(relicName).join('、')||'売り切れ'));
+     emit((r.treatPrice===2?'死神の宿':'ショップ')+'　入店時 '+r.balance+'Rd','historyAccent');
+     emit(r.treatPrice===2?'治療 2Rd ／ レリック販売なし':'入店時の価格 '+r.price+'Rd　'+(r.stock.map(relicName).join('、')||'売り切れ'));
      emit('雇用 '+r.hirePrice+'Rd ／ ピックアップ候補　'+(r.pickup.map(name).join('、')||'なし'));break;
     case 'buy':
      if(r.key==='starUpgrade')emit('出撃枠の拡張　星上限 '+r.amount+pay);
@@ -380,7 +395,8 @@ const battleHistory=(()=>{
     case 'hireDecision':case 'invitation':emit((unit||name(r.key))+(r.accepted?' が加入':' の加入を辞退'));break;
     case 'boost':emit(unit+'　'+r.stat+'B　＋'+r.amount+pay);break;
     case 'transfer':emit(unit+'　'+(r.delta>0?'共有から'+r.delta+'Rd譲渡':'共有に'+(-r.delta)+'Rd返却')+'　個人 '+r.unit.factor+'Rd ／ 共有 '+r.balance+'Rd');break;
-    case 'dismiss':emit(unit+' を解雇　返却 '+r.unit.factor+'Rd ／ 共有 '+r.balance+'Rd');break;
+    case 'allocate':emit((r.delta>0?'軍資に＋'+r.delta+'Rd配分':'軍資から'+(-r.delta)+'Rd引き上げ')+'　予算 '+r.balance+'Rd ／ 軍資 '+r.funds+'Rd');break;
+    case 'dismiss':emit(unit+' を解雇'+(r.unit.factor!=null?'　返却 '+r.unit.factor+'Rd':'')+' ／ 予算 '+r.balance+'Rd');break;
     case 'treat':emit(unit+'　治療　HP＋'+r.hp+' ／ PP＋'+r.pp+' ／ 深度−'+r.depth+pay);break;
     case 'leave':showCamp(box,r,names,'退店時の仲間と所持品');break;
     case 'event':emit('イベント　'+event(),'historyAccent');break;
@@ -392,6 +408,7 @@ const battleHistory=(()=>{
     case 'eventEnd':{
      const info=r.options||{};
      const outcome=info.refused?'辞退':info.ignored?'見送り':info.success===true?'成功':info.success===false?'失敗':'終了';
+     if(r.cost)emit(event()+pay);
      showCamp(box,r,names,'イベント'+outcome+'後');break;
     }
    }

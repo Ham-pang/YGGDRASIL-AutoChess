@@ -8,11 +8,11 @@ const snowWall={def:120,res:24};
 function snowBody(u){return u.type==='snowGolem'||u.type==='snowGiant'}
 function lanternBonus(u){return u.type==='snowGiant'&&u.s&&!u.lanternBroken?1:0}
 function snowGiantSheet(section,add){
- add('剛拳・雪雪崩','射程1 ／ 両拳で敵1体に3D6＋8。着弾地点から半径3の敵全員に、さらに低温3D6＋8の雪崩。敵ごとに命中・回避を判定し、防御を適用。雪崩はステージギミックのため倍差回避のペナルティ・反撃は発生しない。');
+ add('剛拳・雪雪崩','両拳で敵1体に3D6＋8。さらに着弾地点の周囲の敵全員に雪崩で3D6＋8。雪崩はステージギミックのため、倍差回避によるペナルティや反撃は発生しない。',{pp:0,range:1,shape:'雪崩 半径3'});
  section('パッシブ能力');
  add('雪の身体','低温による状態異常を無効化し、低温ダメージを半減。高温ダメージは1.2倍。');
  add('スノーランタン','精神攻撃・カウンター・倍差命中のダメージ判定で頭部が壊れる。その一撃の処理後にスノーワールドとスノーウォールを失う。');
- add('スノーワールド','頭部が健在な間、自身の各判定＋1D6。全域に吹雪を起こし、'+dotInterval+'秒ごとに自身を含む敵味方全員に低温ダメージ4。吹雪は個体ごとに重複する。');
+ add('スノーワールド','頭部が健在な間、自身の各判定＋1D6。吹雪を起こし、'+dotInterval+'秒ごとに自身を含む敵味方全員に低温ダメージ4。吹雪は個体ごとに重複する。',{range:'全域'});
  add('スノーウォール','頭部が健在な間、防御＋'+snowWall.def+'、抵抗＋'+snowWall.res+'。');
 }
 function breakLantern(u){
@@ -67,7 +67,8 @@ function advanceSnowFist(u){
  sound.play('forcePunch');
  if(target.hp>0)attack(u,target,false,'snowFist');
  sound.play('blizzard');
- for(const v of victims)if(v.hp>0)attack(u,v,false,'avalanche',0,false,[],null,new Set(),point);
+ const strike=prepareAreaAttack(u,false,'avalanche',{origin:point});
+ for(const v of victims)if(v.hp>0)strike(v);
  if(u.hp>0)resonate(u,target);
  burnAfterAction(u);
 }

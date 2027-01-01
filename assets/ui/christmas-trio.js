@@ -6,7 +6,7 @@ const christmasTrio=[
  ['rain','レイン']
 ].map(([type,name])=>({
  name,type,category:'pc',companionOnly:type!=='kyle',normal:true,
- p:[5,2,10,6,12,10,2],atk:[4,0],power:[4,0],range:3,srange:6,
+ p:[5,2,10,6,12,10,2],atk:[4,0],power:[2,0],splitAttack:true,range:3,srange:6,
  skill:'none',cost:0,rage:20,spec:3,accuracy:9
 }));
 const trioArt=Object.fromEntries(christmasTrio.map(({type})=>{
@@ -29,7 +29,7 @@ function trioPosition(kyle,j){
 
 function startChristmasTrio(cfg){
  for(const kyle of units.filter(u=>u.type==='kyle')){
-  const teamState={id:kyle.id,nextLight:trioLightInterval,grenadesLeft:2,factorD:kyle.factorD,reviveUsed:false};
+  const teamState={id:kyle.id,nextLight:trioLightInterval,grenadesLeft:2,reviveUsed:false};
   const members=[kyle];
   for(const [j,template] of christmasTrio.slice(1).entries()){
    const ally=battleUnit({...template,...trioPosition(kyle,j),side:kyle.side,tactic:kyle.tactic,id:nextId++},cfg);
@@ -39,9 +39,7 @@ function startChristmasTrio(cfg){
   }
   for(const member of members){
    member.trio=teamState;
-   // Existing attack, burst and settlement code all use these properties on the actor.
-   // Keep the single balance on the group even after the roster owner is down.
-   for(const key of ['grenadesLeft','factorD','reviveUsed']){
+   for(const key of ['grenadesLeft','reviveUsed']){
     Object.defineProperty(member,key,{enumerable:true,configurable:true,
      get(){return teamState[key]},set(value){teamState[key]=value}});
    }
@@ -123,16 +121,16 @@ function trioYell(target,check,estimate){
 }
 
 function trioSheet(u,section,addAction){
- addAction('武器攻撃','射程'+u.range+' ／ 拳銃で敵1体を攻撃する。威力4D6＋0。');
- addAction('手榴弾','射程6・半径2 ／ 消費なし。威力5D6、通常命中時は半減。敵を2体以上巻き込めるときに優先する。3人で残り'+(u.trio?.grenadesLeft??2)+'回。');
+ addAction('武器攻撃','拳銃で敵1体に4D6。',{pp:0,range:3});
+ addAction('手榴弾','着弾地点周辺の敵に5D6。敵を2体以上巻き込めるときに優先。3人で残り'+(u.trio?.grenadesLeft??2)+'回。',{pp:0,range:6,radius:2});
  section('パッシブ能力');
  addAction('我らが望むはただ一つ','カイルの出撃時にトニーとレインが参戦。バトル中、この3人は★'+trioBattleStars+'ユニットとして扱う。3人でスキルと使用回数を共有し、1人でも生存していれば効果が続く。');
  addAction('聖夜への灯火',trioLightInterval+'秒ごとに戦場のどこかに【クリスマスの使徒・少数派】を1体召喚する。この効果で同時に生存できるのは2体まで。');
  section('SPE／カルマ');
- addAction('絆','加入時に因子＋3Rd、持ち越し上限＋3Rd。3人で因子を共有し、エールの補正量が＋1D6される。');
- addAction('奉仕者【トレーダー】','加入時に因子＋2Rd、持ち越し上限＋2Rd。エールの消費が2PPになる。');
+ addAction('絆','カイルの加入時に予算＋3Rd。エールの補正量＋1D6。');
+ addAction('奉仕者【トレーダー】','カイルの加入時に予算＋2Rd。エールの消費が2PPになる。');
  section('汎用AE');
- addAction('命中エール／回避エール','2PP ／ 3人以外の味方が命中・回避判定を行うとき、距離3以内のメンバーがそれぞれ20％で判定。成功した1人が＋2D6（絆込み）。');
+ addAction('命中エール／回避エール','3人以外の味方の命中・回避判定時、届くメンバーが各20％で応援を試みる。成功した1人が＋2D6（絆込み）。',{pp:traderCost,range:'射程 '+trioTerritory});
 }
 
 // Two steps span 1.28 field units. Start with the supporting foot under the hip.
