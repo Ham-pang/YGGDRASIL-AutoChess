@@ -22,6 +22,11 @@ function createGameInterface($, sound, eventAdvanceTarget) {
     return atlasIcon('icon-' + name, tiles.indexOf(name), 8, 5);
   }
   function relicIcon(key) {
+    if(key==='notBrother'){
+      const tile=atlasIcon('relicIcon',0,2,2);
+      tile.style.background='center / contain no-repeat url(assets/images/sibling-relic.png)';
+      return tile;
+    }
     if(key==='omikuji'){
       const tile=atlasIcon('relicIcon',0,3,3);
       tile.style.background='left top / 300% 300% no-repeat url(assets/images/sprites/omikuji.png)';

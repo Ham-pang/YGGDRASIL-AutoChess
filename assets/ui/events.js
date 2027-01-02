@@ -32,6 +32,8 @@ const journeyEvents = [
   canStart:()=>availableSlots().length>=2&&run.sharedFactor>=10},
  {id:'theft',title:'レリック泥棒',render:renderTheft,
   canStart:()=>run.relics.length>0&&!run.owned.includes(byKey.soboro)},
+ {id:'sibling',title:'血の繋がっていない妹',render:renderSibling,
+  canStart:()=>!run.owned.some(id=>isSister(templates[id]))},
 ];
 
 function eventPool(events,seen){
@@ -120,7 +122,15 @@ function finishInterlude(){
   delete ev.invite;
  }
  const {id,result}=run.event||{};
- const ambush=id==='unagi'&&result?.refused?'unagi':
+ if(id==='sibling'&&result){
+  if(result.success)acquireRelic('notBrother');
+  else for(let i=0;i<5;i++){
+   const slot=gainUnit(byKey.sister);
+   battleHistory.step('invitation',{key:unitKey(templates[byKey.sister]),accepted:slot>=0},slot);
+  }
+ }
+ const ambush=id==='sibling'&&result&&!result.success?'sibling':
+  id==='unagi'&&result?.refused?'unagi':
   id==='picking'&&result?.success===false&&!result.refused?'picking':
   id==='factoryCart'&&result?.success?'factoryCart':
   id==='socrates'&&result?.success===false?'socrates':
@@ -1705,7 +1715,8 @@ function renderSkillScene(el,replay,event,story){
   const r=ev.result;
   const lines=r?[...(r.report?[r.report]:[]),...story.ending(r),r.reward]:ev.helping?story.help:intro;
   const line=lines[ev.line];
-  if(story.expression)actor.className=story.expression(line,ev);
+  if(story.drawActors)story.drawActors(actor,line,ev);
+  else if(story.expression)actor.className=story.expression(line,ev);
   else if(event.id==='socrates'){
    actor.className='alleyActor'+(line?.startsWith('「')?' talking':'');
    actor.hidden=!!r&&(r.success?ev.line>=lines.length-2:ev.line===lines.length-1);
@@ -1729,7 +1740,7 @@ function renderSkillScene(el,replay,event,story){
    const select=node('select');
    select.setAttribute('aria-label',skill+'判定を行うユニット');
    addSkillOptions(select,pool,skill,replay,undefined,ev,story.below);
-   const check=eventOption(skill+'判定',effect(skill),()=>resolve(Number(select.value)),'primary');
+   const check=eventOption(story.checkLabel||skill+'判定',effect(skill),()=>resolve(Number(select.value)),'primary');
    check.disabled=!select.length;
    const back=skills.length>1?button('戻る',()=>{delete ev.skill;draw()}):decline();
    panel.classList.add('cartSelect');
@@ -2302,4 +2313,50 @@ function renderUnagi(el,replay=false){
   if(!replay)saveInterlude();
  }
  draw();
+}
+
+function renderSibling(el,replay=false){
+ const family='妹が5人加入し、次の戦闘で敵にも妹が5人追加される。';
+ const prize=relicGain('notBrother');
+ const sisters=[
+  '「やっぱりお兄ちゃんだ！」','「お兄ちゃん？」','「お兄ちゃんなの？」','「お兄ちゃん！！」',
+  'ん…んん？','「コラ！お兄ちゃんは私のお兄ちゃんなのよ！」',
+  '「お兄ちゃんを独り占めする気！？」','「お兄ちゃんの妹は私よ！」',
+  'どこからともなく現れた妹たちが争い始めた。'
+ ];
+ const speakers=['妹','妹２','妹３','妹４',null,'妹５','妹６','妹７'];
+ renderSkillScene(el,replay,this,{
+  location:'住宅街',actorName:'妹',skills:['話術'],difficulty:10,
+  intro:['道を歩いていると女の子と目が合った','「……お兄ちゃん？」','お兄ちゃん……？'],
+  watchFirst:true,watch:'お兄ちゃんだよ。',watchNote:family,
+  offer:'お兄ちゃんじゃないよ。',offerNote:'話術【10】で説明するか、言い直す。',
+  help:['「嘘よ！そんなはずない！！お兄ちゃんだよ！！」'],
+  checkLabel:'お兄ちゃんじゃないと説明する。',effect:{success:prize,failure:family},
+  decline:'やっぱりお兄ちゃんだったかも……',declineNote:family,
+  ending:r=>r.success?['なんとかお兄ちゃんじゃないと説明をした。','「そっか…お兄ちゃんじゃないんだ…」','「紛らわしい顔しやがって」','女の子は悪態をついて去っていった。']:
+   r.report?['お兄ちゃんじゃないと証明できなかった。',...sisters]:sisters,
+  resolve:success=>success?{relic:'notBrother',reward:prize}:{reward:family},
+  speaker:line=>speakers[sisters.indexOf(line)],
+  drawActors(actor,line,ev){
+   actor.replaceChildren();
+   const r=ev.result;
+   if(line===r?.reward||line==='女の子は悪態をついて去っていった。')return;
+   const index=sisters.indexOf(line);
+   const count=index<0?1:Math.min(7,index+1-Number(index>=4));
+   const arguing=index>=5;
+   const positions=[50,36,64,22,78,8,92];
+   const speaker=speakers[index];
+   for(let i=0;i<count;i++){
+    const active=count===1||speaker===(i?'妹'+'１２３４５６７'[i]:'妹');
+    const face=index>=0?(arguing?(active?2:[2,0,3,2,0,3,2][i]):i===1?0:1):
+     r?.success&&line.startsWith('「')?3:ev.helping?2:0;
+    const figure=node('i',undefined,'siblingFace face'+face);
+    figure.style.left=positions[i]+'%';
+    figure.style.height=count===1?'95%':'min('+(active?80:66-i%2*9)+'%, '+(active?25:19)+'cqw)';
+    figure.style.zIndex=active?8:7-i;
+    if(positions[i]>50)figure.style.scale='-1 1';
+    actor.append(figure);
+   }
+  }
+ });
 }

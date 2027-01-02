@@ -1825,3 +1825,10 @@ dialog.compactPanel{position:fixed;inset:0;margin:auto;width:min(390px,95vw);max
  50%{left:35%;transform:translateX(-50%)}
  99.99%{left:var(--road);transform:translateX(-50%)}
 }
+
+.sibling .alleyArt{background:center/cover url('../images/sibling-bg.png')}
+.sibling .alleyArt>div:first-child{position:absolute;inset:0;isolation:isolate;pointer-events:none}
+.siblingFace{position:absolute;bottom:-2.4%;aspect-ratio:1.22;translate:-50% 0;background:url('../images/sibling-faces.png') 20% 0/328% 200% no-repeat;filter:drop-shadow(0 2px 4px #21172c66)}
+.siblingFace.face1{background-position:77% 0}
+.siblingFace.face2{background-position:20% 100%}
+.siblingFace.face3{background-position:77% 100%}

@@ -20,6 +20,7 @@ diaryMeteorAtlas.src='assets/images/sprites/sister-meteor.webp';
 // Store only combat IDs. A fallen sister keeps her draw, but grants no tag or bonus.
 function linkSisters(entrants=units){
  const sisters=entrants.filter(u=>isSister(u)&&u.hp>0&&u.brotherId==null);
+ if(sisters.length&&owns('notBrother')){log('兄ではないなにか：【兄】の付与を無効化');return}
  if(!sisters.length)return;
  const pool=units.filter(u=>u.hp>0&&!categoryTags(u).has('妹'));
  for(const sister of sisters){

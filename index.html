@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#060e24">
 <title>鋼鉄のユグドラシル ｜ YGGDRASIL AUTO CHESS</title>
-<link rel="stylesheet" href="assets/ui/game.css?v=shopReports2">
+<link rel="stylesheet" href="assets/ui/game.css?v=shopReports3">
 <link rel="stylesheet" href="assets/ui/battle-history.css?v=5">
 <link rel="stylesheet" href="assets/ui/shop.css?v=lunaHire2">
 <link rel="stylesheet" href="assets/ui/keywords.css?v=1">
@@ -211,7 +211,7 @@
 <script src="assets/audio/player.js?v=reportStamp1"></script>
 <script src="assets/ui/attack-attributes.js?v=skillTags1"></script>
 <script src="assets/ui/morale.js?v=sumaMorale1"></script>
-<script src="assets/ui/interface.js?v=sumaHome2"></script>
+<script src="assets/ui/interface.js?v=sumaHome3"></script>
 <script src="assets/ui/vishnu.js?v=skillTags1"></script>
 <script src="assets/ui/urushi.js?v=skillTags1"></script>
 <script src="assets/ui/suma.js?v=sumaArtisan10"></script>
@@ -222,7 +222,7 @@
 <script src="assets/ui/meika.js?v=wallCover1"></script>
 <script src="assets/ui/soboro.js?v=blackHalf1"></script>
 <script src="assets/ui/taroman.js?v=release1"></script>
-<script src="assets/ui/events.js?v=enemyStars1"></script>
+<script src="assets/ui/events.js?v=enemyStars2"></script>
 <script src="assets/ui/battle-effects.js?v=beautyScale1"></script>
 <script src="assets/ui/duo.js?v=wallCover1"></script>
 <script src="assets/ui/duo-art.js?v=reach2"></script>
@@ -233,7 +233,7 @@
 <script src="assets/ui/duchamp.js?v=skillTags1"></script>
 <script src="assets/ui/orders.js?v=dragon1"></script>
 <script src="assets/ui/cover.js?v=wallCover1"></script>
-<script src="assets/ui/sister.js?v=summonExit1"></script>
+<script src="assets/ui/sister.js?v=summonExit2"></script>
 <script src="assets/ui/omikuji.js?v=finalStage1"></script>
 <script src="assets/ui/requests.js?v=jobTargets3"></script>
 <script src="assets/ui/shop.js?v=relicPrice3"></script>
@@ -364,6 +364,7 @@ const relicBook={
  birth:['誕生の祝福','味方全滅時、戦場の味方全員が復活し、HP・PP・暴走率と状態異常を完全回復する。発動後に消滅。'],
  creation:['創造の祝福','戦闘ごとに味方それぞれが1回、PP不足時に自動でPPを全回復する。'],
  collector:['取り立て人','勝利時、出撃した仲間のうち最も高い★の数だけクリア報酬に加算する（★1つにつき1Rd）。'],
+ notBrother:['兄ではないなにか','敵味方の妹が付与する【兄】を無効化する。'],
  unagi:['うな重','取得時、控えを含む味方全員のHPを全回復。自軍ユニットが他の味方に与えるダメージを1にする。'],
  fearsomeFace:['恐ろしい顔','威圧の判定結果が3倍になる。'],
  halo:['光輪','ファンブル時に判定を振り直す。味方1人につき各戦闘で2回、各イベントでも2回。'],
@@ -861,9 +862,11 @@ function encounterOptions(level,taromanCost=mode==='rogue'&&run?.level===level?s
 const deploymentNames=['中央配置','上側配置','下側配置'];
 // Keep the event enemy separate from the fixed lineup and boss save migrations.
 function reinforcementCount(stage){
+ if(stage.reinforcement==='sibling')return 5;
  return stage.reinforcement==='picking'?2:Number(reinforcementId(stage)!=null);
 }
 function reinforcementId(stage){
+ if(stage.reinforcement==='sibling')return byKey.sister;
  if(stage.reinforcement==='unagi')return canJoinLineup(byKey.viznar,stage.ids)?byKey.viznar:null;
  if(stage.reinforcement==='picking')return byKey.enforcer;
  return stage.reinforcement==='socrates'?byKey.mohawk:stage.reinforcement==='factoryCart'?byKey.flamer:null;
@@ -1114,7 +1117,7 @@ function gainUnit(i,look){
  run.party=fitParty([...run.party,slot]);
  return slot;
 }
-const eventRelics=new Set(['unagi','birth','creation','cursedFace','socrates','wallBreaker','wallMaster','speedStar','essentialism','halo','fearsomeFace','collector']);
+const eventRelics=new Set(['notBrother','unagi','birth','creation','cursedFace','socrates','wallBreaker','wallMaster','speedStar','essentialism','halo','fearsomeFace','collector']);
 const shopRelics=Object.keys(relicBook).filter(k=>!eventRelics.has(k));
 // おみくじは自軍専用。敵の抽選には各陣営で機能する戦闘レリックだけを使う。
 const enemyRelicPool=shopRelics.filter(k=>k!=='omikuji');
@@ -1128,7 +1131,7 @@ function beginRun(){
 function nextLevel(ambush){
  run.phase='route';run.losses=0;
  run.routes=encounterOptions(run.level,stageCosts().enemy);
- if(ambush==='unagi'||ambush==='socrates'||ambush==='factoryCart'||ambush==='picking'){
+ if(ambush==='sibling'||ambush==='unagi'||ambush==='socrates'||ambush==='factoryCart'||ambush==='picking'){
   for(const stage of run.routes)stage.reinforcement=ambush;
  }
  if(run.level===10)return showRun();
@@ -1552,7 +1555,7 @@ function menuMusic(where){
    const id=run.event?.id;
    if(isReunionEvent(id))return reunionMusic(id,run.event);
    if(['cart','factoryCart','districtCart','theft','lostCat'].includes(id))return 'chase';
-   if(['eggChicken','wall','wall2','wall3','fallenAngel','unagi'].includes(id))return 'comedy';
+   if(['eggChicken','wall','wall2','wall3','fallenAngel','unagi','sibling'].includes(id))return 'comedy';
    return 'inquiry';
   }
   default:return 'prep';
