@@ -1,5 +1,5 @@
 const sumaArt=new Image();
-sumaArt.src='assets/images/sprites/suma.png';
+sumaArt.src='assets/images/sprites/suma.png?v=artisan9';
 const sumMoves={
  tremor:['直震',4,'触れた部位を振動させ防御無視'],
  windCut:['震空波',1,'風の刃を飛ばす'],
@@ -21,6 +21,110 @@ function sumaSheet(u,section,add,live){
  add('少心翼翼','暴走・臨界ロールで自制以外を自制にする ／ 残り'+(live?u.caution:2)+'回');
  section('汎用AE');
  add('回避コンセLv3','回避＋3',{pp:3});
+}
+function setForeshock(u){
+ if(psychicJammed(u)||!activationReady(u,2))return;
+ spendPP(u,2);u.foreshock=true;log(team(u)+' 予震設置');
+}
+// 初期配置の須磨が途中で退場しても、この戦闘の乱入は解禁しない。
+let sumaHomePending=false;
+function prepareSumaHome(){
+ sumaEntrance=null;
+ sumaHomePending=currentTerrain()==='sumaHome'&&!units.some(u=>u.type==='suma');
+}
+function trySumaArrival(){
+ if(!sumaHomePending)return;
+ if(units.some(u=>u.type==='suma')){
+  sumaHomePending=false;
+  return;
+ }
+ // 飛び道具の処理待ちだけで決着が延びている場合は抽選しない。
+ if(![0,1].every(side=>units.some(u=>(u.originalSide??u.side)===side&&u.hp>0))||rng()>=.15)return;
+ sumaHomePending=false;
+ const door={x:5.5,y:0};
+ const spot=[door,{x:4.5,y:0},{x:6.5,y:0},{x:5.5,y:1}].find(p=>
+  !units.some(v=>v.hp>0&&distance(v,p)<.65)&&!iceWalls.some(w=>Math.abs(p.x-w.x)<.25&&p.y>=w.lo&&p.y<=w.hi))??door;
+ const u=battleUnit({...templates[byKey.suma],...spot,id:nextId++,side:2,homeSuma:true,facing:1},settings());
+ // 乱入者は独立した士気を持ち、青・赤の撃破時の士気計算には加えない。
+ battleMorale[u.side]={...startingMorale(u.side,[u]),costs:new Map(),totalCost:0};
+ units.push(u);
+ if(mode==='rogue')discover('units',unitKey(u));
+ log(team(u)+' が乱入！ 士気100％固定・青赤両陣営と敵対');
+ sumaEntrance={unit:u,age:0};
+ setForeshock(u);
+}
+// 玄関から路地まで。戦闘の進行とは別に、実時間でコマを送る。
+let sumaEntrance=null;
+const sumaEntranceDuration=1.35;
+function advanceSumaEntrance(dt){
+ const scene=sumaEntrance;
+ scene.age+=dt;
+ if(scene.age>=sumaEntranceDuration){
+  popup(scene.unit,'須磨 乱入！','#ffdb79',151);
+  sumaEntrance=null;
+ }
+}
+// 1440×720の背景にある扉の内側だけを使い、左の蝶番を軸に奥へ開く。
+const sumaDoorWidths=[52,48,39,27,14,4];
+function drawSumaDoor(c,art,step){
+ if(!step||!art.naturalWidth)return;
+ const width=sumaDoorWidths[step],inset=[0,3,6,8,9,10][step];
+ c.save();
+ c.translate(695,217);
+ c.fillStyle='#130f1b';c.fillRect(0,0,52,115);
+ c.fillStyle='#462b25';c.fillRect(6,8,42,94);
+ c.fillStyle='#281b21';c.fillRect(9,12,28,90);
+ c.fillStyle='#774330';c.fillRect(38,12,7,90);
+ c.fillStyle='#de8944';c.fillRect(45,9,2,95);
+ c.fillStyle='#a15c2f';c.fillRect(4,104,45,8);
+ c.fillStyle='#f6b757';c.fillRect(1,112,50,3);
+ // 玄関灯が開口部から石段にこぼれる。
+ c.save();
+ c.globalAlpha=step*.062;
+ c.fillStyle='#ffb349';c.beginPath();
+ c.moveTo(width,115);c.lineTo(52,115);c.lineTo(76,169);c.lineTo(width-18,169);c.fill();
+ c.restore();
+ for(let x=0;x<width;x++){
+  const trim=Math.round(inset*(x+1)/width);
+  c.drawImage(art,695+Math.floor(x*52/width),217,1,115,x,trim,1,115-2*trim);
+ }
+ c.fillStyle='#110f1a';c.fillRect(width-1,inset,3,115-2*inset);
+ c.fillStyle='#be7332';c.fillRect(width+1,inset,1,115-2*inset);
+ c.restore();
+}
+function drawSumaEntrance(c,{unit,age},art){
+ const frame=Math.min(15,Math.floor(age*12));
+ const door=[0,1,2,3,4,5,5,5,5,5,5,5,4,3,2,1][frame];
+ c.save();
+ const shade=c.createRadialGradient(600,252,60,600,252,330);
+ shade.addColorStop(0,'#06071800');shade.addColorStop(1,'#06071870');
+ c.globalAlpha=Math.min(1,age*5,(sumaEntranceDuration-age)*5);
+ c.fillStyle=shade;c.fillRect(0,0,1200,600);
+ c.globalAlpha=1;c.imageSmoothingEnabled=false;
+ const end=project(unit.x,unit.y);
+ // 足元を敷居、上段、下段、歩道、戦闘開始位置に順に合わせる。
+ const steps=[0,0,0,0,0,0,0,.20,.22,.43,.46,.72,.76,.98,1,1];
+ // 正面専用の歩行コマ。片脚を上げてから段に着地させ、左右を交互にする。
+ const k=steps[frame],pose=[4,4,4,4,4,4,6,7,5,6,7,5,6,7,5,4][frame];
+ function resident(){
+  const facing=frame>=9&&frame<=11?-1:1;
+  const x=Math.round(601+(end.x-601)*k),y=Math.round(277+(end.y-277)*k);
+  c.save();
+  if(frame<7){
+   const edge=Math.ceil((697+sumaDoorWidths[door])*5/6);
+   c.beginPath();c.rect(edge,181,622-edge,97);c.clip();
+  }
+  c.translate(x,y);
+  const scale=.86+(end.scale-.86)*k;
+  c.scale(facing*scale,scale);
+  c.fillStyle='#0c091a88';c.beginPath();c.ellipse(0,1,23,5,0,0,Math.PI*2);c.fill();
+  c.globalAlpha=frame<7 ? .3+(frame-2)*.15 : 1;
+  drawSuma(c,pose);
+  c.restore();
+ }
+ c.save();c.scale(5/6,5/6);drawSumaDoor(c,art,door);c.restore();
+ if(frame>=2&&sumaArt.naturalWidth)resident();
+ c.restore();
 }
 function sumaCast(u,t,kind){
  u.weaponPose=kind;u.sumaAt=time;u.swingUntil=time+.48;
@@ -83,7 +187,7 @@ const sumaFx=new Image();
 sumaFx.src='assets/images/sprites/sumaEffects.png';
 const sumaRelease=.13;
 const sumaHands={
- 6:[[39,-68]],7:[[34,-68],[43,-68]],9:[[-37,-52],[39,-55]],10:[[6,-5],[19,-5]]
+ 10:[[46,-65]],12:[[39,-68]],13:[[26,-66],[40,-66]],14:[[-39,-61],[40,-61]],15:[[35,-4]]
 };
 function drawVibration(c,kind,a,b,age,dir=1){
  if(!sumaFx.naturalWidth||age<sumaRelease||age>=.68)return;
@@ -115,7 +219,7 @@ function drawVibration(c,kind,a,b,age,dir=1){
   }
  }
  if(kind==='erase'){
-  const x=a.x+12*dir*scale,y=a.y-6*scale;
+  const x=a.x+tips[0][0]*dir*scale,y=a.y+tips[0][1]*scale;
   stamp(8,x+(b.x-x)*f,y-32*f*scale,(24+96*f)*scale,fade);
  }
 }
@@ -123,13 +227,25 @@ function sumaFrame(pose,kind,t){
  const age=Math.max(0,t);
  if(pose==='walk')return F(age*8)%4;
  if(pose==='hit')return 11;
- if(pose==='down')return 12+Math.min(3,F(age*8));
- if(pose!=='attack')return 4;
- if(age<sumaRelease)return kind==='windCut'?8:5;
- return ({windCut:6,resonanceTouch:7,quakeField:9,erase:10})[kind]??6;
+ if(pose==='down')return 16+Math.min(3,F(age*8));
+ // 待機に入って0.8秒後から、約3秒おきに一瞬まばたきする。
+ if(pose==='idle'&&age>=.8&&(age-.8)%3<.11)return 20;
+ if(pose!=='attack')return 8;
+ if(age<sumaRelease)return 9;
+ return ({windCut:12,resonanceTouch:13,quakeField:14,erase:15})[kind]??10;
 }
+// 各コマの左上・右下と接地軸（元画像のpx）。立ち姿と正面歩行は同じ縮尺。
+const sumaCells=[
+ [65,6,225,278,140],[360,6,449,276,400],[599,6,761,277,679],[897,6,1000,277,945],
+ [73,293,196,563,134],[340,293,467,563,403],[612,293,741,563,676],[886,293,1014,563,950],
+ [75,573,182,838,129],[326,574,468,838,390],[552,577,795,839,646],[850,579,1041,838,955],
+ [37,851,225,1108,107],[306,851,490,1108,370],[535,852,801,1108,668],[852,909,1047,1108,919],
+ [47,1123,222,1383,116],[297,1150,453,1383,380],[523,1211,739,1383,624],[786,1297,1091,1382,939],
+ [204,573,311,838,258] // 20：待機の閉眼差分（8と9の間）
+];
 function drawSuma(c,i){
- const row=F(i/4),col=i%4,x=[0,314,627,930,1254],y=[8,314,627,941,1254];
- const w=x[col+1]-x[col],h=y[row+1]-y[row];
- c.drawImage(sumaArt,x[col],y[row],w,h,-[155,146,154,165,150,145,139,146,156,153,145,167,145,135,151,160][i]*.33,-[289,295,295,282][row]*.33,w*.33,h*.33);
+ const [x,y,right,bottom,axis]=sumaCells[i];
+ const scale=.38;
+ const w=right-x,h=bottom-y;
+ c.drawImage(sumaArt,x,y,w,h,(x-axis)*scale,(4-h)*scale,w*scale,h*scale);
 }

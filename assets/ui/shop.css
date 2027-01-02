@@ -282,6 +282,7 @@ body[data-screen=run]:has(#journey[data-phase=shop] .nijiShop)::before{
  0%,68%,100%{opacity:0}
  65%{opacity:1}
 }
+.nijiShop .shopDialog p{white-space:pre-line}
 .nijiShop .shopDialog{background:linear-gradient(#1f3058,#10182a);box-shadow:inset 0 2px #5486a6}
 .nijiShop .shopDialog>b{color:#142240}
 .shopList[data-page=requests]>*{flex-shrink:0}

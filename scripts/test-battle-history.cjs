@@ -280,6 +280,7 @@ async function main(){
   assert((await find('.historyShopStats').innerText()).includes('5.0Rd'));
   assert.deepEqual(of('buy').filter(r=>r.relic).map(r=>r.relic),expected.stock);
   assert.deepEqual(of('buy').map(r=>r.cost),[5,5,5,5,5]);
+  assert.deepEqual(of('buy').filter(r=>r.relic).map(r=>r.nextPrice),[5,5,6]);
   assert.equal(of('buy')[2].balance,expected.balance-15);
   const upgrade=await p.evaluate(r=>yggHistoryFormat.forCloud(r),of('buy')[3]);
   assert.equal(upgrade.key,'starUpgrade');assert.equal(upgrade.amount,11);

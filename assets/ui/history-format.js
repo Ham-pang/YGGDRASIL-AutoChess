@@ -26,9 +26,10 @@ globalThis.yggHistoryFormat=(()=>{
   }else if(r.mode!=='training'||r.level!==0||r.kind!=='battle')return false;
   if(r.unit&&!profileOk(r.unit))return false;
   if(!optionalRd(r.funds)||r.kind==='eventEnd'&&!optionalRd(r.cost))return false;
-  // 黄金像は開戦後に追加される中立オブジェクト。初期編成の2陣営には含めない。
+  // 第3陣営はステージ固有の増援だけ。初期編成の2陣営には含めない。
   const teamMember=u=>combatantOk(u)&&(u.side===0||u.side===1);
-  const reinforcement=u=>teamMember(u)||(r.terrain==='duchamp'&&u?.key==='goldHam/'&&u.side===2&&combatantOk(u));
+  const reinforcement=u=>teamMember(u)||(u?.side===2&&combatantOk(u)&&(
+   (r.terrain==='duchamp'&&u.key==='goldHam/')||(r.terrain==='sumaHome'&&u.key==='suma/')));
   switch(r.kind){
    case 'battle':
     return (r.openingFunds===undefined&&r.closingFunds===undefined||fundsPair(r.openingFunds,0)&&fundsPair(r.closingFunds,-5))&&

@@ -208,9 +208,9 @@ function hireAtShop(random=false){
 }
 // イベントでの入手や没収とは独立して、ラン中の購入数だけで価格を決める。
 function relicPricing(){
- let bought=Number.isSafeInteger(run.relicPurchases)?run.relicPurchases:0,price=5;
- while(bought>=price){bought-=price;price++}
- return {price,remaining:price-bought};
+ const bought=Number.isSafeInteger(run.relicPurchases)?Math.max(0,run.relicPurchases):0;
+ const interval=3;
+ return {price:5+Math.floor(bought/interval),remaining:interval-(bought%interval)};
 }
 function relicPrice(){return relicPricing().price}
 const starUpgradePrice=5,maxPartyStars=30,deploymentLimit=10;
@@ -286,6 +286,11 @@ const nijiLines={
  short:['その予算じゃ、オイラの取り分が圧倒的に足りないっす……。'],
  relic:['まいどっす！　オイラ、このチャリンって音がたまらなく好きなんすよねぇ。','圧倒的お買い得！　……オイラの仕入れ値？　それは黙秘するっす。'],
  hire:['紹介料、確かにいただいたっす！'],
+ luna_viznar:['あ、ビシュナルくんっす。そこの人たちがうな重驕ってくれるらしいっすよ～？'],
+ luna_salt:['ソルトくん！　そこの人たちが電車のデリバリーでお困りらしいっすよ！\n……というわけで、後はよろしく頼むっす！'],
+ luna_aiou:['げっ、靉翁さん！？　……こ、このお金っすか？　今まさに拾得物の届けを書こうと……。'],
+ luna_luster:['ラスターさん、やるなら外で頼むっす！　ここの備品、壊すとオイラの給料から引かれるんすよ！'],
+ luna_taroman:['タローマン！？　待つっす！　ここで爆発させていいのは売り上げだけっす！'],
  pickup:['さっきの敵が今度は味方！　お金の力って圧倒的っすねぇ。'],
  invest:['今のうちに押さえれば、同じ値段で枠が倍っすよ！'],
  expand:['枠が増えたら雇用も増える。オイラも嬉しいっす！'],
@@ -557,7 +562,10 @@ function renderShop(el){
  }
  function hiredMember({slot,pickup}){
   const member=runMember(slot),bonus=recruitBudget(member);
-  complete(pickup?'pickup':'hire',unitLabel(member)+' ／ '+member.name+' が加入'+(bonus?'　予算＋'+bonus+'Rd':''),unitFace(member));
+  // 全所属扱いのユニットは含めず、実際の同僚にだけ反応する。
+  const special='luna_'+member.type;
+  const kind=niji&&member.squad==='LUNA隊'&&nijiLines[special]?special:pickup?'pickup':'hire';
+  complete(kind,unitLabel(member)+' ／ '+member.name+' が加入'+(bonus?'　予算＋'+bonus+'Rd':''),unitFace(member));
  }
  function hires(){
   const row=node('article',undefined,'shopRow shopHire');

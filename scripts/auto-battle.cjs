@@ -56,7 +56,7 @@ function simulate({input,repeats,compare,seed}){
  const summary=variants.map((relics,i)=>{
   const fights=trials.map(t=>t.fights[i]);
   const count=side=>fights.filter(r=>r.winner===side).length;
-  return {relics,blue:count(0),red:count(1),draw:count(null),blueRate:count(0)/repeats,
+  return {relics,blue:count(0),red:count(1),...(currentTerrain()==='sumaHome'?{suma:count(2)}:{}),draw:count(null),blueRate:count(0)/repeats,
    meanSeconds:fights.reduce((total,f)=>total+f.seconds,0)/repeats};
  });
  return {schema:'ygg-lab-v1',version:gameVersion,inputId:input?.id??null,compare,seed,repeats,summary,trials};

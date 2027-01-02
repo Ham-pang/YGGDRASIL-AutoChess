@@ -137,6 +137,13 @@ async function main(){
   for(const u of [...battle.members,...battle.reinforcements])assert(u.friendlyDamage>=0&&u.selfDamage>=0);
   const statue=battle.reinforcements.find(m=>m.side===2);
   assert.equal(statue?.key,'goldHam/');
+  const invasion=structuredClone(battle);
+  invasion.terrain='sumaHome';
+  invasion.reinforcements.find(m=>m.side===2).key='suma/';
+  assert.equal((await send([invasion])).status,204);
+  assert.equal((await send([{...invasion,terrain:'duchamp'}])).status,400);
+  assert.equal((await send([{...battle,terrain:'sumaHome'}])).status,400);
+  assert.equal((await send([{...invasion,members:[...invasion.members,{...statue,key:'suma/'}]}])).status,400);
   for(const patch of [{key:actor.key},{side:3}]){
    const bad=structuredClone(battle);
    Object.assign(bad.reinforcements.find(m=>m.side===2),patch);

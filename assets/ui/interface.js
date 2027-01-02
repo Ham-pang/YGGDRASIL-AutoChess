@@ -210,7 +210,7 @@ function paintNameplates(ctx, units) {
   ctx.font = '16px DotGothic16, sans-serif';
   for (const {p, unit, hp, pp, rage=0, offset, active} of units) {
     const name = unit.name.replace('（通常）', '');
-    const color = unit.transformed ? '#df8cff' : unit.side ? '#ff8c9e' : '#6bdcff';
+    const color = unit.homeSuma ? '#ffdb79' : unit.transformed ? '#df8cff' : unit.side ? '#ff8c9e' : '#6bdcff';
     const edge = active ? '#ffda79' : color;
     const flagWidth=unit.order?25:0;
     const w = Math.min(168, Math.max(80, Math.ceil(ctx.measureText(name).width) + 14 + flagWidth));

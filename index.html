@@ -7,7 +7,7 @@
 <title>鋼鉄のユグドラシル ｜ YGGDRASIL AUTO CHESS</title>
 <link rel="stylesheet" href="assets/ui/game.css?v=shopReports2">
 <link rel="stylesheet" href="assets/ui/battle-history.css?v=5">
-<link rel="stylesheet" href="assets/ui/shop.css?v=dispatchInvestment1">
+<link rel="stylesheet" href="assets/ui/shop.css?v=lunaHire2">
 <link rel="stylesheet" href="assets/ui/keywords.css?v=1">
 <link rel="icon" href="assets/ui/city.svg">
 </head>
@@ -210,11 +210,11 @@
 </dialog>
 <script src="assets/audio/player.js?v=reportStamp1"></script>
 <script src="assets/ui/attack-attributes.js?v=skillTags1"></script>
-<script src="assets/ui/morale.js?v=hamcelAim1"></script>
-<script src="assets/ui/interface.js?v=omikuji1"></script>
+<script src="assets/ui/morale.js?v=sumaMorale1"></script>
+<script src="assets/ui/interface.js?v=sumaHome2"></script>
 <script src="assets/ui/vishnu.js?v=skillTags1"></script>
 <script src="assets/ui/urushi.js?v=skillTags1"></script>
-<script src="assets/ui/suma.js?v=quakeField2"></script>
+<script src="assets/ui/suma.js?v=sumaArtisan10"></script>
 <script src="assets/ui/shunya.js?v=summonExit1"></script>
 <script src="assets/ui/food-cat.js?v=contest1"></script>
 <script src="assets/ui/gaston.js?v=skillTags1"></script>
@@ -222,7 +222,7 @@
 <script src="assets/ui/meika.js?v=wallCover1"></script>
 <script src="assets/ui/soboro.js?v=blackHalf1"></script>
 <script src="assets/ui/taroman.js?v=release1"></script>
-<script src="assets/ui/events.js?v=eventRescue1"></script>
+<script src="assets/ui/events.js?v=enemyStars1"></script>
 <script src="assets/ui/battle-effects.js?v=beautyScale1"></script>
 <script src="assets/ui/duo.js?v=wallCover1"></script>
 <script src="assets/ui/duo-art.js?v=reach2"></script>
@@ -235,18 +235,18 @@
 <script src="assets/ui/cover.js?v=wallCover1"></script>
 <script src="assets/ui/sister.js?v=summonExit1"></script>
 <script src="assets/ui/omikuji.js?v=finalStage1"></script>
-<script src="assets/ui/requests.js?v=jobTargets2"></script>
-<script src="assets/ui/shop.js?v=fundLimit1"></script>
-<script src="assets/ui/keywords.js?v=fundLimit1"></script>
+<script src="assets/ui/requests.js?v=jobTargets3"></script>
+<script src="assets/ui/shop.js?v=relicPrice3"></script>
+<script src="assets/ui/keywords.js?v=relicPrice3"></script>
 <script src="assets/ui/winter.js?v=summonExit1"></script>
 <script src="assets/ui/snow-giant.js?v=skillTags1"></script>
 <script src="assets/ui/christmas-trio.js?v=wallCover1"></script>
 <script src="assets/ui/ham.js?v=wallCover1"></script>
 <script src="assets/ui/training.js?v=taroman1"></script>
-<script src="assets/ui/history-format.js?v=funds2"></script>
+<script src="assets/ui/history-format.js?v=sumaHome1"></script>
 <script src="assets/ui/cloud-history.js?v=2"></script>
 <script src="assets/ui/run-image.js?v=1"></script>
-<script src="assets/ui/battle-history.js?v=dispatchInvestment1"></script>
+<script src="assets/ui/battle-history.js?v=sumaHome1"></script>
 <script>
 'use strict';
 const gameVersion=document.getElementById('versionBadge').textContent.replace('Ver. ','');
@@ -645,10 +645,15 @@ const taggedFive={'女子会':'女性','テセウス殴り込み部隊':'テセ�
 // ★3以上は同一人物を各部隊に1人まで。トレーニングの手動配置は例外。
 function uniqueMember(i){return unitStars(templates[i])>=3}
 function canJoinLineup(i,ids){return !uniqueMember(i)||!ids.includes(i)}
-function encounterPool(tag,maxStars=5){
+// 敵の抽選枠だけ、そのステージの出撃コストで分ける。★0でも重複制限は維持。
+function enemyStarPools(taromanCost=5){
+ if(taromanCost>=3)return {low:basics,high:pcs};
+ return {low:[...basics,byKey.taroman],high:pcs.filter(i=>i!==byKey.taroman)};
+}
+function encounterPool(tag,maxStars=5,taromanCost=5){
  return [...basics,...pcs].filter(i=>{
   const u=templates[i];
-  if(u.eventOnly||unitStars(u)>maxStars)return false;
+  if(u.eventOnly||deploymentCost(u,taromanCost)>maxStars)return false;
   if(tag==='女性')return genderRepresentatives(u).has(tag);
   return categoryTags(u,[],true).has(tag)||hasAffiliation(u,tag);
  });
@@ -699,19 +704,22 @@ function drawStarBudget(pool,min,max,taromanCost=5){
  }
  return ids;
 }
+function drawEscorts(stage,tag,min,max){
+ return drawStarBudget(encounterPool(tag,2,stage.taromanCost),min,max,stage.taromanCost);
+}
 const stageLineups={
  5:{
-  [mohawkEncounter]:()=>drawStarBudget(encounterPool('世紀末覇者',2),8,12)
+  [mohawkEncounter]:stage=>drawEscorts(stage,'世紀末覇者',8,12)
  },
  6:{
-  'YDF軍団':()=>[byKey.blaster,byKey.ydf,...drawStarBudget(encounterPool('YDF',2),6,8)],
-  'ロボット軍団':()=>drawStarBudget(encounterPool('ロボット',2),10,12),
-  [allianceEncounter]:()=>[byKey.zeed,...drawStarBudget(encounterPool('世紀末覇者',2),8,10)],
+  'YDF軍団':stage=>[byKey.blaster,byKey.ydf,...drawEscorts(stage,'YDF',6,8)],
+  'ロボット軍団':stage=>drawEscorts(stage,'ロボット',10,12),
+  [allianceEncounter]:stage=>[byKey.zeed,...drawEscorts(stage,'世紀末覇者',8,10)],
   [ratEncounter]:{badassElectroRat:1,electroRat:5},
   [sisterEncounter]:{sisterDiary:1,sister:5}
  },
  7:{
-  [allianceEncounter]:()=>[byKey.aaron,byKey.zeed,...drawStarBudget(encounterPool('世紀末覇者',2),7,7)],
+  [allianceEncounter]:stage=>[byKey.aaron,byKey.zeed,...drawEscorts(stage,'世紀末覇者',7,7)],
   'YDF鎮圧部隊':{ydf:4,blaster:3},
   '炎の女神':{flamer:6,cherry:1},
   'クリスマス同盟':{kyle:1,apostle:3},
@@ -727,7 +735,7 @@ const stageLineups={
   '唯我独尊':{tomi:1,hamcel:1,aaron:1,gaston:1,luster:1},
   '異形同盟':{hakurato:1,jill:1,kuro:1,kyle:1}
  },
- 9:{[eliteEncounter]:stage=>drawStarBudget(pcs.filter(uniqueMember),20,25,stage.taromanCost)}
+ 9:{[eliteEncounter]:stage=>drawStarBudget(enemyStarPools(stage.taromanCost).high,20,25,stage.taromanCost)}
 };
 function lineupIds(counts){
  return Object.entries(counts).flatMap(([key,count])=>Array(count).fill(byKey[key]));
@@ -778,7 +786,7 @@ function tuneEncounter(stage,level){
  if(stage.balanceRevision===118)return stage;
  if(level===5&&stage.ids.length===7)stage.ids.splice(6);
  if(mode==='rogue'&&level>=2&&level<=5){
-  stage.ids.push(pick(basics));
+  stage.ids=drawMembers(enemyStarPools(stage.taromanCost).low,stage.ids.length+1,stage.ids);
   stage.balanceRevision=118;
  }
  return stage;
@@ -787,6 +795,7 @@ const battleMaps={
  roof:{name:'屋上',file:'arena.png',field:'ROOFTOP / NIGHT'},
  factory:{name:'工業地帯',file:'factory.webp',field:'工業地帯 ／ 赤ドラム缶',note:'爆発ドラム缶×2'},
  city:{name:'市街地',file:'city.png'},
+ sumaHome:{name:'下層・住宅街',file:'suma-home.png',backY:304},
  abandoned:{name:'廃工場',file:'abandoned-factory.webp'},
  carolLand:{name:'聖夜の楽園',file:'carol-land.webp',field:'聖夜の楽園'},
  duchamp:{name:'ニュー・ハムセル・デュシャン地区',file:'duchamp.png',backY:224,note:'中央の黄金像は巻き込んだ陣営に敵対'},
@@ -808,7 +817,8 @@ for(const [key,map] of Object.entries(battleMaps)){
 }
 function terrainKey(key){return Object.hasOwn(battleMaps,key)?key:'roof'}
 function currentTerrain(){return terrainKey(mode==='rogue'?run?.stage?.terrain:$('terrain').value)}
-function encounterOptions(level,taromanCost=5){
+function encounterOptions(level,taromanCost=mode==='rogue'&&run?.level===level?stageCosts().enemy:5){
+ const {low,high}=enemyStarPools(taromanCost);
  const named=level>=6&&level<=8?Object.keys(stageLineups[level]):[];
  if(level===6||level===7)named.push(dollEncounter);
  const fixed=sample(named,3);
@@ -821,7 +831,7 @@ function encounterOptions(level,taromanCost=5){
   if(factory>=0)terrains[factory]=terrains[bomber];
   terrains[bomber]='factory';
  }
- // Lv5では★１・２のみと★３以上との混成の2枠を保ち、残る1枠の候補に加える。
+ // Lv5では★２以下のみと★３以上との混成の2枠を保ち、残る1枠の候補に加える。
  const mixed=sample([true,false,pick(level===5?[true,false,mohawkEncounter]:[true,false])],3);
  const finalTeams=level===10?sample(['mom','doe','duo','nikolaus','vishnu'],3):[];
  const routes=shapes.map((shape,j)=>{
@@ -839,9 +849,9 @@ function encounterOptions(level,taromanCost=5){
   else{
    const unique=level>=3&&mixed[j]?1:0;
    const count=unique?[0,0,0,0,2,3][level]:[0,1,2,3,5,7][level];
-   ids=sample(level<5?pcs.filter(i=>i!==byKey.pj):pcs,unique);
+   ids=sample(level<5?high.filter(i=>i!==byKey.pj):high,unique);
    if(ids[0]===byKey.pj)name=dollEncounter;
-   else ids.push(...Array.from({length:count},()=>pick(basics)));
+   else ids=drawMembers(low,ids.length+count,ids);
   }
   return tuneEncounter({name,ids,shape,terrain:terrains[j],taromanCost},level);
  });
@@ -1125,7 +1135,7 @@ function nextLevel(ambush){
  if(ambush==='ydfStop'){
   run.routes=run.routes.map(({shape,shopKind,enemyRelics})=>({
    shape,shopKind,enemyRelics,terrain:'city',name:ydfStopTitle,ydfStop:true,
-   ids:ydfStopIds()
+   ids:ydfStopIds(run.taroman.enemy)
   }));
  }else if(ambush==='wall'||ambush==='wall3'){
   run.routes=run.routes.map(({shape,shopKind,enemyRelics})=>({
@@ -1396,7 +1406,7 @@ function afterBattle(winner){
   delete run.pendingRescues;
   run.restReport=[];
   run.rescueReport='';
-  run.notice=(winner===1?'敗北':'引き分け')+'：出撃ユニットの状態を戦闘開始前に戻しました。';
+  run.notice=(winner===null?'引き分け':'敗北')+'：出撃ユニットの状態を戦闘開始前に戻しました。';
  }else{
   if(battleMorale[0])run.morale=moralePercent(battleMorale[0]);
   settleBattle(true);
@@ -1405,7 +1415,7 @@ function afterBattle(winner){
  delete run.wallDetour;
  run.phase='result';run.won=winner===0;
  if(run.won&&run.stage.ydfStop)run.notice='YDFを退け、レリックの没収を免れた。';
- if(winner===1)run.losses++;
+ if(winner===1||winner===2)run.losses++;
  storeRun();$('runResult').hidden=false;
  const loot=run.won&&relicLootText();
  if(loot)$('runBrief').append(node('span',loot,'rescueSummary'));
@@ -2127,7 +2137,7 @@ function removeSelected(side){
 }
 function selectedUnit(){return (state==='setup'?roster:units).find(u=>u.id===selected)}
 function log(s){logs.push(`${time.toFixed(1).padStart(5)}  ${s}`);if(logs.length>160)logs.shift();$('log').replaceChildren(...logs.slice(-70).map(t=>{let d=document.createElement('div');d.textContent=t;return d}));$('log').scrollTop=1e9}
-function team(u){return u.monument?u.name:(u.transformed?'敵対':u.side===0?'青チーム':'赤チーム')+'・'+u.name}
+function team(u){return (u.homeSuma||u.monument)?u.name:(u.transformed?'敵対':u.side===0?'青チーム':'赤チーム')+'・'+u.name}
 function refresh(){
  if(state==='setup'){fitDeployment();pruneOpeningOrders()}
  for(let side=0;side<2;side++){$(side?'removeR':'removeL').disabled=state!=='setup'||!roster.some(u=>u.id===selected&&u.side===side);let box=$(side?'rosterR':'rosterL');box.replaceChildren();for(let u of roster.filter(u=>u.side===side)){let b=document.createElement('button');b.className='chip'+(side?' enemy':'')+(u.id===selected?' active':'');b.append(unitFace(u),node('span',u.name+(u.type==='taroman'?' ★'+deploymentCost(u):'')));b.setAttribute('aria-pressed',String(u.id===selected));b.onclick=()=>selectForOrder(u.id);if(side)b.oncontextmenu=e=>focusEnemy(e,orderUnits().find(v=>v.id===u.id));box.append(b)}}renderEditor();updateUI();draw()}
@@ -2458,7 +2468,7 @@ const portraits={
  workBot:makePortrait('作業ボット','assets/images/portraits/workBot.png'),
  goldHam:makePortrait('黄金のハムセル像','assets/images/portraits/goldHam.png?v=3'),
  urushi:makePortrait('角鴟 ウルシ','assets/images/portraits/urushi.png'),
- suma:makePortrait('須磨 緑路','assets/images/portraits/suma.png'),
+ suma:makePortrait('須磨 緑路','assets/images/portraits/suma.png?v=artisan4'),
  shunya:makePortrait('葛飾春夜','assets/images/portraits/shunya.png'),
  gaston:makePortrait('ガストン','assets/images/portraits/gaston.png'),
  mina:makePortrait('彩土 美奈','assets/images/portraits/mina.png'),
@@ -2602,7 +2612,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
  const agility=s.agi+(live?railSpeed(u):traitPreview+(charisma?moraleAgility(startingMorale(u.side,lineup,true)):0)+(u.type==='brahmal'?enhanced(rate):0));
  const walkSpeed=movementSpeed(agility,u)*(live&&u.heldUp&&u.hp>0&&state!=='done'?contactMultiplier:1);
  const rows=[
-  [['HP',live?(u.faint?.hp??u.hp)+'/'+s.hp:carry?carry.hp+'/'+s.hp:s.hp],['PP',(unitCategory(u)==='boss')?'∞':live?u.pp+'/'+s.pp:carry?carry.pp+'/'+s.pp:s.pp],['暴走率',rate+'%'],['軍資',live?battleFunds[fundSide(u)]:guide?0:openingFunds(u.side)]],
+  [['HP',live?(u.faint?.hp??u.hp)+'/'+s.hp:carry?carry.hp+'/'+s.hp:s.hp],['PP',(unitCategory(u)==='boss')?'∞':live?u.pp+'/'+s.pp:carry?carry.pp+'/'+s.pp:s.pp],['暴走率',rate+'%'],['軍資',live?(battleFunds[fundSide(u)]??'―'):guide?0:openingFunds(u.side)]],
   [['防御',s.def-penalty+raiderGuard(u,lineup)+(live?defBuff(u):0)],['抵抗',s.res-penalty+raiderGuard(u,lineup)],['行動値',agility],['移動速度',walkSpeed.toFixed(2)]],
   [['SS',(s.ss+checkMod)+'+'+(s.dice+bonusDice)+'D6'],['命中',(s.hit+checkMod+hitEvade+corrosion+(live?actionHitBonus(u):traitPreview))+'+'+((s.hitDice??s.dice)+bonusDice)+'D6'],['回避',(s.evade+checkMod+hitEvade+corrosion+(live?stanceEvade(u):traitPreview+adaptationEvade(u,0)))+('+'+((s.evadeDice??s.dice)+bonusDice+(u.type==='courier'?2:0)+(live?featherDice(u)+(u.smokeReady?2:0):0))+'D6')]],
   (u.type==='hayato'?[['武器攻撃',dice(u.atk)],['能力攻撃',dice(u.power)]]:['goldHam','gaston','roland'].includes(u.type)?[['格闘攻撃',dice(u.atk)],['能力攻撃',dice(u.power)]]:u.type==='badassElectroRat'?[['通常攻撃',dice(u.atk)],['能力攻撃',dice(u.power)]]:
@@ -2795,7 +2805,7 @@ function showUnitSheet(u,el,s,live,guide=false,lineup=guide?[]:live?units:roster
   addAction('芸術は、爆発だ','敵味方を問わず、自分から最も遠い1体に3D6。',{pp:2,range:'全域'});
   addAction('明日の神話','生存者が5体以上のとき、ランダムな3地点を攻撃。敵にはダメージ、味方には混乱のみ。自身は範囲内なら自動命中で混乱する。',{pp:5,range:'全域',radius:mythRadius});
   section('パッシブ能力');
-  addAction('なんだこれは！','ステージ選択時、出撃コストが★0～5のいずれかに等確率で変化する。再挑戦時も同じ値。敵の場合はクリア報酬にも反映。戦闘中は常に★5。');
+  addAction('なんだこれは！','ステージ選択時、出撃コストが★0～5のいずれかに等確率で変化する。再挑戦時も同じ値。敵の場合は編成の抽選枠とクリア報酬にも反映。戦闘中は常に★5。');
   addAction('マイナスに飛び込め','戦闘開始から2R、全員にギャンブル。1～3でファンブル、4～6でクリティカル。',{pp:9,range:'全域'});
   addAction('自分のさだめに楯をつけ','作戦を受け付けず、踊りながらステージ内をランダムに移動。');
   addAction('でたらめをやってごらん','戦闘開始時、このバトル中の自陣営の士気基準値を＋10D6％。敵味方から各1体に混乱を付与。');
@@ -3234,7 +3244,7 @@ function renderEditor(){let u=selectedUnit(),el=$('editor');updateTactics(u);con
  }
  const next=!live&&mode==='rogue'&&u.side===0&&Number.isInteger(u.slot)?nextDeployment(u.slot):null;
  $('quickStats').textContent='HP '+(live?u.faint?.hp??u.hp:next?.hp??s.hp)+'   PP '+((unitCategory(u)==='boss')?'∞':live?u.pp:next?.pp??s.pp);
- $('unitTitle').textContent=(u.transformed?'全陣営と敵対':u.side?'赤チーム':'青チーム')+' / '+u.name;
+ $('unitTitle').textContent=(u.homeSuma?'第3陣営':u.transformed?'全陣営と敵対':u.side?'赤チーム':'青チーム')+' / '+u.name;
 if(u.type==='urushi'||u.type==='goldHam'||u.type==='suma'||u.type==='shunya'||u.type==='hyaku'||u.type==='beckoningCat'||u.type==='gaston'||u.type==='mina'||u.type==='meika'||u.type==='soboro'||u.type==='taroman'||u.type==='seer'||winterUnit(u)||isTrio(u)||u.type==='hayato'||isApostle(u)||isSister(u)||u.type==='luster'||isDuo(u)||isRevolutionary(u)||u.type==='ia'||u.type==='neko'||u.type==='pj'||u.type==='grigori'||u.type==='kuro'||isElectricRat(u)||u.type==='ippon'||u.type==='mohawk'||u.type==='cherry'||u.type==='ham'||u.type==='meta'||u.type==='omerta'||u.type==='yagi'||u.type==='totori'||u.type==='family'||u.type==='waku'||u.type==='clap'||u.type==='ydf'||u.type==='officer'||u.type==='enforcer'||u.type==='doe'||u.type==='saki'||u.type==='courier'||u.type==='kuon'||u.type==='aaron'||u.type==='zeed'||u.type==='mom'||u.type==='viznar'||u.type==='salt'||u.type==='aiou'||u.type==='tact'||['kagami','jiro','tomi','richter','pom','hamcel','hakurato','marina','girl','carol','workBot','ushiro','roland'].includes(u.type)||isDragon(u)){showUnitSheet(u,el,s,live);const skills=el.querySelector(".skillPanel");if(skillsOpen&&skills)skills.open=true;return}
 let label=(title,input)=>{let l=document.createElement('label');l.append(document.createTextNode(title),input);return l};let input=(value,fn,min,max)=>{let i=document.createElement('input');i.type=typeof value==='string'?'text':'number';i.value=value;if(min!==undefined){i.min=min;i.max=max}i.disabled=live;i.onchange=()=>{let v=i.type==='number'?Math.max(min,Math.min(max,Number(i.value)||0)):i.value.slice(0,18);fn(v);refresh()};return i};
 el.append(label('名前',input(u.name,v=>u.name=v)));let grid=document.createElement('div');grid.className='params';['筋力','耐久','知力','精神','器用','敏捷','運'].forEach((n,i)=>grid.append(label(n,input(u.p[i],v=>u.p[i]=F(v),1,20))));el.append(grid);let total=u.p.reduce((a,b)=>a+b,0),budget=u.normal?48:47;let note=document.createElement('div');note.className='hint';note.style.color=total>budget?'#ff8c83':'';note.textContent=`配分 ${total} / ${budget}点${total>budget?'：上限超過（開始できません）':''}`;el.append(note);let check=document.createElement('input');check.type='checkbox';check.checked=u.normal;check.disabled=live;check.onchange=()=>{u.normal=check.checked;if(u.normal)u.skill='none';refresh()};el.append(label('ノーマル（48点・能力なし）',check));let stats=document.createElement('div');stats.className='stats';for(let [n,v]of [['HP',live?Math.ceil(u.hp)+'/'+s.hp:s.hp],['PP',(unitCategory(u)==='boss')?'∞':live?u.pp+'/'+s.pp:s.pp],['SS',s.ss+'+'+s.dice+'d'],['命中',s.hit],['回避',s.evade],['防御',s.def+raiderGuard(u,live?units:roster)+(live?defBuff(u):0)],['抵抗',s.res+raiderGuard(u,live?units:roster)],['行動',s.agi+(live?railSpeed(u):0)]]){let a=document.createElement('div');a.className='stat';a.innerHTML='<small>'+n+'</small>'+v;stats.append(a)}el.append(stats);
@@ -5632,7 +5642,7 @@ function battleMusic(){
   const bosses=roster.filter(u=>unitCategory(u)==='boss').map(u=>bossTerrainById.get(byKey[u.type]));
   if(bosses.length&&!bosses.includes(arena))return bosses[0]??'sanFimon';
  }
- return arena;
+ return arena==='sumaHome'?'city':arena;
 }
 function startingUnits(cfg){
  bigHeads.clear();
@@ -5662,7 +5672,8 @@ function start(){
   log(team(taro)+' でたらめをやってごらん → 士気基準値＋'+m.taroBonus+'％（10D6）');
  }
  for(const u of units)if(u.type==='urushi')startUrushi(u);
- for(const u of units)if(u.type==='suma'&&!psychicJammed(u)&&activationReady(u,2)){spendPP(u,2);u.foreshock=true;log(team(u)+' 予震設置')}
+ prepareSumaHome();
+ for(const u of units)if(u.type==='suma')setForeshock(u);
  for(const u of units.filter(v=>v.type==='shunya'))paintSpirit(u,cfg);
  for(const u of units)if(u.type==='gaston')startGaston(u);
  for(const u of units)if(u.type==='mina')startMina(u);
@@ -6330,10 +6341,13 @@ function beginAction(u,replyTo){
  if(u.extraActions>0)u.extraActions--;else u.cd=settings().interval/(1+u.s.agi*settings().agility);
 }
 function tick(dt){const wallOrigins=iceWalls.length?units.map(u=>({u,x:u.x,y:u.y})):[];time+=dt;
+ // 描画を介さずに進める自動対戦では前のコマの演出を持ち越さない。
+ sumaEntrance=null;
  updateMoraleTime();
  if(dragonRound()>dragonRound(time-dt)){
   payRoundUpkeep();
   startDragonRound();
+  trySumaArrival();
  }
  if(time+1e-8>=2*roundSeconds){
   for(const u of units)if(u.type==="beckoningCat"&&u.hp>0&&!u.eruptionFlight)escapeFoodCat(u);
@@ -6647,13 +6661,14 @@ function tick(dt){const wallOrigins=iceWalls.length?units.map(u=>({u,x:u.x,y:u.y
  settleMoraleDowns();
  const beasts=units.filter(u=>u.transformed&&u.hp>0);
  const goldActive=goldContesting(),goldOnly=goldActive&&!alive[0]&&!alive[1]&&!beasts.length;
- const factions=Number(alive[0])+Number(alive[1])+beasts.length+Number(goldActive);
+ const resident=units.find(u=>u.homeSuma&&u.hp>0);
+ const factions=Number(alive[0])+Number(alive[1])+beasts.length+Number(goldActive)+Number(!!resident);
  const trioDefeated=factions<=1&&currentTerrain()==='eclipse'&&[0,1].some(side=>
   !alive[side]&&dragonHeads.every(h=>units.some(u=>u.side===side&&u.type===h.type&&u.hp<=0)));
  if(trioDefeated||(factions<=1&&!trains.length&&!grenades.length&&!blades.length&&!units.some(u=>u.hp>0&&u.ambush))||time>=180){state='done';for(const u of units)clearOrder(u);finishElapsed=0;if($('teamPanel').open)$('teamPanel').close();if($('unitPanel').open)$('unitPanel').close();
  // A transformed Kuro fights alone but wins for the original team.
- const winner=!goldOnly&&factions===1?(beasts[0]?.originalSide??(alive[0]?0:1)):null;
-const message=goldOnly?'黄金のハムセル像の勝利・引き分け':winner===0?'青チームの勝利':winner===1?'赤チームの勝利':factions?'時間切れ・引き分け':'相討ち・引き分け';
+ const winner=!goldOnly&&factions===1?(resident?.side??beasts[0]?.originalSide??(alive[0]?0:1)):null;
+const message=goldOnly?'黄金のハムセル像の勝利・引き分け':winner===2?team(resident)+'の勝利':winner===0?'青チームの勝利':winner===1?'赤チームの勝利':factions?'時間切れ・引き分け':'相討ち・引き分け';
 for(const u of units)if(u.erasedStars){
  const gain=Math.min(u.rageNow,u.erasedStars*2);
  u.rageNow-=gain;
@@ -6880,6 +6895,7 @@ function gridFrame(pose,seconds){
 // Keep visual timing out of the simulation. Only the finishing poses continue after victory.
 const gridClips=new WeakMap();
 function updateBattleFrame(dt){
+ if(state==='running'&&sumaEntrance){advanceSumaEntrance(dt);return}
  if(state==='running'&&fortune&&fortune.age<fortuneDuration){fortune.age+=dt;return}
  const speed=battleSpeed();
  if(state!=='running'&&state!=='done')return;
@@ -6889,6 +6905,7 @@ function updateBattleFrame(dt){
   acc+=elapsed;
   while(acc>=.05&&state==='running'){
    tick(.05);acc-=.05;
+   if(sumaEntrance)break;
   }
   uiTime+=dt;
   if(uiTime>.3){updateUI();renderEditor();uiTime=0}
@@ -7944,7 +7961,8 @@ function draw(){
  let c=ctx;
  prepareSurface($('field'),c,1200,600);
  c.clearRect(0,0,1200,600);c.fillStyle='#101c2a';c.fillRect(0,0,1200,600);
- let list=(state==='setup'?roster:units).filter(u=>!u.leftBattle).sort((a,b)=>a.y-b.y||a.id-b.id);
+ const entrance=(state==='running'||state==='paused')&&sumaEntrance;
+ let list=(state==='setup'?roster:units).filter(u=>!u.leftBattle&&u!==entrance?.unit).sort((a,b)=>a.y-b.y||a.id-b.id);
  const map=battleMaps[currentTerrain()],heads=dragonHeadFrames(list);
  if(map===battleMaps.eclipse)drawEclipse(c,map,heads);
  else if(map.art.naturalWidth)c.drawImage(map.art,0,0,1200,600);
@@ -8052,7 +8070,7 @@ function draw(){
   let p=projectUnit(u),s=u.s||derive(u),dead=state!=='setup'&&u.hp<=0;if(u.monument)p.scale=goldScale(p);if(onPedestal(u))p.y-=goldLift*p.scale;c.save();c.translate(p.x,p.y);c.scale(p.scale,p.scale);c.globalAlpha=dead?.3:1;
  c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(3,3,u.winterCast?.kind==='sleigh'?70:u.type==='snowGiant'?54:u.type==='nikolaus'?47:u.type==='viznar'?15:29,u.type==='viznar'?5:10,0,0,Math.PI*2);c.fill();
  if(!dead&&u.burnTurns>0)drawBurn(c,u);
- let col=u.transformed?'#df8cff':u.side?'#ff86ac':'#63d8ff';c.strokeStyle=u.id===selected?'#ffffff':col;c.lineWidth=u.id===selected?3:1.5;c.beginPath();c.ellipse(0,0,u.type==='viznar'?17:25,u.type==='viznar'?6:8,0,0,Math.PI*2);c.stroke();
+ let col=u.homeSuma?'#ffdb79':u.transformed?'#df8cff':u.side?'#ff86ac':'#63d8ff';c.strokeStyle=u.id===selected?'#ffffff':col;c.lineWidth=u.id===selected?3:1.5;c.beginPath();c.ellipse(0,0,u.type==='viznar'?17:25,u.type==='viznar'?6:8,0,0,Math.PI*2);c.stroke();
  const lift=u.eruptionFlight&&!dead?eruptionHeight(u):0;
  if(lift)c.translate(0,-lift);
  let atlas=unitAtlas(u);let custom=atlas.complete&&atlas.naturalWidth;
@@ -8156,6 +8174,7 @@ function draw(){
   c.restore();
  }
  drawOrderOverlay(c);
+ if(entrance)drawSumaEntrance(c,entrance,map.art);
  drawFortune(c);
 }
 bindOrderControls($('field'));

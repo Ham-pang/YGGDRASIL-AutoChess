@@ -2062,13 +2062,12 @@ const ydfRelicLines={
  scout:'「俺の脈が速いって？　お前が抵抗してくれりゃ、もっと上がるぜ？」',
  luck:'「奇数なら押収、偶数なら俺が預かる。ほら、好きな目ぇ出してみな」',
 };
-function ydfStopIds(){
+function ydfStopIds(taromanCost){
+ const {low,high}=enemyStarPools(taromanCost);
  const ydf=i=>hasAffiliation(templates[i],'YDF');
- const others=pcs.filter(i=>i!==byKey.aiou&&ydf(i));
- const guards=basics.filter(ydf);
+ const others=high.filter(i=>i!==byKey.aiou&&ydf(i));
  const ids=[byKey.aiou,...sample(others,2+F(rng()*3))];
- while(ids.length<10)ids.push(pick(guards));
- return ids;
+ return drawMembers(low.filter(ydf),10,ids);
 }
 function renderYdfStop(el,replay=false){
  const ev=replay?{line:0,relic:'box'}:run.event;

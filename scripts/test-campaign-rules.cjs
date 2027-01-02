@@ -197,6 +197,48 @@ async function main(){
   });
   console.log('Taroman ally/enemy costs, stage transition, zero stars, guide, combat and rewards OK');
   await p.evaluate(()=>{
+   const original=rng,t=byKey.taroman;
+   let seed=1367;
+   rng=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+   setupParty('suma');
+   for(let cost=0;cost<=5;cost++){
+    const low=cost<=2;
+    run.taroman={level:1,ally:5-cost,enemy:cost};
+    run.level=1;
+    const seen=new Set();
+    function found(ids){
+     check(ids.filter(i=>i===t).length<=1,'never duplicate Taroman');
+     return ids.includes(t);
+    }
+    for(let n=0;n<100;n++){
+     for(const stage of encounterOptions(1)){
+      check(stage.taromanCost===cost,'same stage roll on every route');
+      if(found(stage.ids))seen.add('early');
+     }
+     for(const stage of encounterOptions(3,cost)){
+      const highCount=stage.ids.filter(i=>deploymentCost(templates[i],cost)>=3).length;
+      check(highCount<=1,'single high slot in mixed formation');
+      if(found(stage.ids)&&highCount)seen.add('mixed');
+     }
+     const ydf=tuneEncounter({name:'YDF軍団',ids:[],taromanCost:cost},6);
+     check(enemyStarTotal(ydf)>=10&&enemyStarTotal(ydf)<=12,'YDF budget including Taroman');
+     if(found(ydf.ids))seen.add('YDF');
+     const stop=ydfStopIds(cost);
+     check(stop.length===10,'YDF event team size');
+     if(found(stop))seen.add('stop');
+     const elite=tuneEncounter({name:eliteEncounter,ids:[],taromanCost:cost},9);
+     check(enemyStarTotal(elite)>=20&&enemyStarTotal(elite)<=25,'elite budget');
+     if(found(elite.ids))seen.add('elite');
+    }
+    check(seen.has('early')===low&&seen.has('YDF')===low&&seen.has('elite')===!low,'star pools '+cost+' '+[...seen]);
+    check(seen.has('mixed')&&seen.has('stop'),'mixed and YDF event '+cost);
+    const luna=tuneEncounter({name:'LUNA隊',ids:[],taromanCost:cost},8);
+    check(found(luna.ids),'fixed LUNA member '+cost);
+   }
+   rng=original;
+  });
+  console.log('Taroman rolls choose early, mixed, YDF and elite slots without duplicates OK');
+  await p.evaluate(()=>{
    setupParty('ydf','blaster','ydf','blaster');
    run.stage.ids=[byKey.ydf,byKey.blaster,byKey.snowGolem];
    const [repeat,once]=shopCandidates().pickup;
@@ -452,6 +494,37 @@ async function main(){
    }
   });
   console.log('Unlimited shop and event hires, pending saves and voluntary dismissal OK');
+  await p.evaluate(()=>{
+   const previous=rng,lines=new Set();
+   function hire(type,shopKind,method){
+    setupParty('mohawk');
+    run.phase='shop';run.stage.shopKind=shopKind;run.stage.ids=[byKey[type]];
+    run.sharedFactor=10;showRun();
+    document.querySelector('.shopTabs [data-page=hire]').click();
+    const random=method==='randomHire',pool=shopCandidates(random).all[1];
+    const index=(pool.indexOf(byKey[type])+.5)/pool.length;
+    const rolls=random?[0,index]:method==='pickup'?[0,0,0]:[.99,0,index];
+    rng=()=>rolls.shift()??.49;
+    document.querySelector('[data-shop-key='+(random?method:'hire')+']').click();
+    rng=previous;
+    const unit=templates[byKey[type]];
+    check(run.owned.at(-1)===byKey[type]&&document.querySelector('.shopReceipt').textContent.includes(unit.name+' が加入'),'hire receipt '+type);
+    return document.querySelector('.shopDialog p').textContent;
+   }
+   for(const i of pcs.filter(i=>templates[i].squad==='LUNA隊')){
+    const type=templates[i].type;
+    for(const method of ['pickup','hire','randomHire']){
+     const text=hire(type,'niji',method);
+     check(nijiLines['luna_'+type]?.includes(text),'Niji teammate '+type+' '+method);
+     lines.add(text);
+    }
+   }
+   check(lines.size===5,'one distinctive comment per teammate');
+   check(nijiLines.pickup.includes(hire('jiro','niji','pickup')),'all affiliations is not a teammate');
+   check(nijiLines.hire.includes(hire('suma','niji','randomHire')),'ordinary Niji hire');
+   check(shopLines.pickup.includes(hire('salt','regular','pickup'))&&clinicLines.hire.includes(hire('viznar','clinic','randomHire')),'other shops unchanged');
+  });
+  console.log('Niji LUNA hiring dialogue, pickup, regular and random hires OK');
   await p.evaluate(()=>{
    setupParty('girl','officer','soboro');
    const checks=node('select'),pp=nextDeployment(2).pp;
@@ -808,7 +881,7 @@ async function main(){
    check(run.funds===9&&run.sharedFactor===3,'withdraw partial amount');
    setAmount(2);
    check(fundButton('give-custom').disabled&&!fundButton('return-custom').disabled,'custom amount respects headroom');
-   for(const [count,price,left] of [[0,5,5],[4,5,1],[5,6,6],[10,6,1],[11,7,7],[17,7,1],[18,8,8]]){
+   for(const [count,price,left] of [[0,5,3],[1,5,2],[2,5,1],[3,6,3],[4,6,2],[5,6,1],[6,7,3],[8,7,1],[9,8,3],[18,11,3]]){
     run.relicPurchases=count;
     check(relicPrice()===price&&relicPricing().remaining===left,'relic price at '+count);
    }
@@ -849,7 +922,7 @@ async function main(){
       if(name===mohawkEncounter)check(level===5&&tag('世紀末覇者')&&stars>=8&&stars<=12,'raiders');
       if(name==='YDF軍団')check(tag('YDF')&&ids.includes(byKey.blaster)&&ids.includes(byKey.ydf)&&stars>=10&&stars<=12,'YDF');
       if(name==='ロボット軍団')check(tag('ロボット')&&stars>=10&&stars<=12,'robots');
-      if([mohawkEncounter,'YDF軍団','ロボット軍団'].includes(name))check(ids.every(i=>basics.includes(i)&&!templates[i].eventOnly),'repeatable pool');
+      if([mohawkEncounter,'YDF軍団','ロボット軍団'].includes(name))check(ids.every(i=>deploymentCost(templates[i],stage.taromanCost)<=2&&!templates[i].eventOnly),'low-cost pool');
       if(name===ratEncounter){run.stage=stage;check(level===6&&dischargeTerritory(),'rat territory follows stage');}
       if(taggedFive[name]){
        check(ids.length===5&&ids.every(i=>(pcs.includes(i)||basics.includes(i))&&!templates[i].eventOnly),'five regular units');
@@ -860,7 +933,7 @@ async function main(){
        }else check(tag(taggedFive[name]),'actual tag '+key);
       }
       if(level===9){
-       check(stars>=20&&stars<=25&&ids.every(i=>pcs.includes(i)&&uniqueMember(i)),'elite star budget');
+       check(stars>=20&&stars<=25&&ids.every(i=>pcs.includes(i)&&deploymentCost(templates[i],stage.taromanCost)>=3),'elite star budget');
        starTotals.add(stars);
       }
      }
@@ -1599,7 +1672,8 @@ async function main(){
    check(run.shop.requests.every(j=>j.duration===1),'standard requests');
    check(requestBoard[0].length===7&&requestBoard[0].every(j=>j[2]===10)&&
     requestBoard[0].some(([name,skill,need])=>name==='…あいつどこ行った？'&&skill==='幸運'&&need===10)&&
-    requestBoard[1].every(j=>j[2]===16)&&requestBoard[2].every(j=>j[2]===40),'updated request board');
+    requestBoard[1].every(([,skill,base])=>base===(skill==='耐久'?13:16))&&
+    requestBoard[2].every(([,skill,base])=>base===(skill==='耐久'?32:40)),'updated request board');
    run.shop.stock.push('speed');
    check(!buyRelic('speed'),'broker no sales');
    run.shop.stock=[];
@@ -1671,17 +1745,23 @@ async function main(){
    check(run.sharedFactor===20&&availableSlots().length===4&&run.returnReport.includes('失敗')&&run.returnReport.includes('倍差成功'),'failure returns, shared double bonus once');
    returnDispatches([]);
    check(run.sharedFactor===20&&nRolls===7,'no second reward or roll');
-   for(const [roll,expected] of [[0,'8,12,30'],[.5,'10,16,40'],[.999,'12,20,50']]){
-    rng=()=>roll;
-    check(newRequests().map(j=>j.need).join()===expected,'request target bounds '+roll);
-   }
    check(requestTarget(8,0,0)===8,'minimum request target');
-   const spread=[new Set(),new Set(),new Set()];
-   for(let i=0;i<315;i++){
-    rng=()=>(i+.5)/315;
-    newRequests().forEach((job,tier)=>spread[tier].add(job.need));
+   for(const stamina of [false,true]){
+    const spread=[new Set(),new Set(),new Set()];
+    for(let i=0;i<315;i++){
+     const rolls=requestBoard.flatMap(pool=>{
+      const pick=stamina?pool.findIndex(([,skill])=>skill==='耐久'):0;
+      return [(i+.5)/315,(Math.max(0,pick)+.5)/pool.length,.5,.5];
+     });
+     rng=()=>rolls.shift();
+     newRequests().forEach((job,tier)=>{
+      check((job.skill==='耐久')===(stamina&&tier>0)&&job.reward===[3,6,9][tier],'stamina job selection and pay');
+      spread[tier].add(job.need);
+     });
+    }
+    const bounds=spread.map(values=>[Math.min(...values),Math.max(...values),values.size].join()).join('/');
+    check(bounds===(stamina?'8,12,5/9,17,9/22,42,21':'8,12,5/12,20,9/30,50,21'),'all request target values '+bounds);
    }
-   check(spread.map(values=>values.size).join()==='5,9,21','all integer targets appear');
    rng=()=>.01;
    for(const [level,max,prices] of [[6,3,'6,10,14'],[7,2,'4,7,10'],[8,1,'2,4,6']]){
     run.level=level;
@@ -1702,7 +1782,7 @@ async function main(){
    run.level=8;run.phase='shop';run.clearPay={level:8,base:10};run.stage.shopKind='regular';
    showRun();
    const targets=run.shop.requests.map(j=>j.need);
-   check(targets.join()==='12,20,50','randomized targets on board');
+   check(targets.join()==='12,20,42','randomized targets on board');
    rng=()=>.01;
    run=readRun();showRun();
    check(run.shop.requests.map(j=>j.need).join()===targets.join(),'posted targets survive resume');
@@ -2816,6 +2896,74 @@ async function main(){
    }finally{({rng,die,taroPoint,rollCheck}=saved)}
   });
   console.log('Dragon areas, fixed gambles, half-HP malice, round armor and spike counters OK');
+  await p.evaluate(()=>{
+   const saved=rng;
+   mode='rogue';
+   function beginHome(blue='mohawk',red='mohawk',terrain='sumaHome'){
+    rng=saved;
+    setupParty(blue);
+    run.party=[0];
+    Object.assign(run.stage,{terrain,ids:[byKey[red]],balanceRevision:118});
+    prepareRoster();start();
+    for(const u of units)u.cd=999;
+   }
+   function boundary(t,roll){
+    rng=()=>roll;time=t-.01;tick(.01);rng=saved;
+   }
+   const arrivals=()=>units.filter(u=>u.side===2);
+   try{
+    check(standardTerrains.includes('sumaHome')&&$('terrain').querySelector('option[value="sumaHome"]'),'Suma home in both modes');
+    beginHome();
+    rng=()=>.01;tick(.05);
+    check(!arrivals().length&&!sumaEntrance,'no immediate invasion');
+    boundary(5,.15);check(!arrivals().length,'15 percent upper bound');
+    boundary(10,.149);
+    const suma=arrivals()[0];
+    check(suma?.type==='suma'&&suma.side===2&&suma.foreshock,'arrival with foreshock');
+    check(units.every(u=>attackCandidates(u).length===2),'three hostile factions');
+    check(sumaEntrance?.unit===suma&&sumaEntrance.age===0,'entrance starts at the roll');
+    const startTime=time,oldSpeed=$('speed').value;
+    $('speed').value='4';
+    updateBattleFrame(.1);
+    state='paused';updateBattleFrame(.1);
+    check(sumaEntrance.age===.1,'entrance pauses');
+    state='running';
+    for(let i=0;i<12;i++)updateBattleFrame(.1);
+    check(sumaEntrance&&time===startTime,'entrance holds battle time at 4x');
+    updateBattleFrame(.1);
+    check(!sumaEntrance&&effects.some(e=>e.text==='須磨 乱入！'),'announcement follows the descent');
+    $('speed').value=oldSpeed;
+    const m=battleMorale[2],pp=suma.pp,rageBefore=suma.rageNow;
+    check(m.base===100&&moralePercent(m)===100&&railSpeed(suma)===5,'arrival morale and initiative');
+    check(moraleRate(suma,.5)===.75,'arrival AE chance');
+    changeMorale(2,-20);
+    check(moralePercent(m)===100&&declareAE(suma,'回避コンセLv3',3),'fixed morale ignores loss');
+    check(moralePercent(m)===100&&suma.pp===pp&&suma.rageNow===rageBefore+3,'fixed morale pays AE and still raises rage');
+    inspectUnit(suma.id,false);
+    check($('unitTitle').textContent.startsWith('第3陣営'),'third faction inspector');
+    suma.hp=0;
+    boundary(15,.01);check(arrivals().length===1,'no second invasion');
+    for(const side of [0,1,2]){
+     beginHome();boundary(5,.01);
+     units[side===1?0:1].hp=0;tick(.01);
+     check(state==='running','Suma still contests the battle');
+     for(const u of units)if(u.side!==side)u.hp=0;
+     tick(.01);
+     check(state==='done'&&run.won===(side===0)&&run.losses===Number(side!==0),'winner '+side);
+     if(side===2)check($('result').textContent.includes('須磨'),'Suma victory');
+    }
+    for(const args of [['suma'],['mohawk','suma'],['mohawk','mohawk','city']]){
+     beginHome(...args);boundary(5,.01);
+     check(!arrivals().length&&!battleMorale[2]&&!sumaEntrance,'no invasion or leftover morale or entrance '+args);
+     for(const u of units)if(u.type==='suma'){
+      const team=battleMorale[u.side],before=moralePercent(team);
+      changeMorale(u.side,-5);
+      check(moralePercent(team)===before-5,'deployed Suma still uses team morale');
+     }
+    }
+   }finally{rng=saved}
+  });
+  console.log('Suma home timing, exclusions, no respawn and all three winners OK');
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 }

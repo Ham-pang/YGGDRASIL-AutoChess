@@ -211,7 +211,7 @@ const battleHistory=(()=>{
   pending=null;
   // v2 の reward.level はステージ分の獲得Rd。ステージ番号は record.level に残す。
   const pay=mode==='rogue'&&winner===0?run.clearPay:null;
-  Object.assign(record,{seconds:round(time),result:winner===0?'win':winner===1?'loss':'draw',
+  Object.assign(record,{seconds:round(time),result:winner===0?'win':winner===null?'draw':'loss',
    triggered:[...spentRelics],ending:mode==='rogue'?runEnding():null,
    closingFunds:battleFunds.slice(),reward:pay?{level:pay.base??pay.level,...(pay.loot?{loot:pay.loot}:{}),...(pay.lootRd?{lootRd:pay.lootRd}:{})}:null});
   if(mode==='rogue'){
@@ -318,7 +318,7 @@ const battleHistory=(()=>{
   box.append(node('p','所持レリック　'+(r.relics.map(relicName).join('、')||'なし')));
   const split=hasDamageBreakdown(r.members[0]);
   const list=table(box,['陣営','ユニット','終了時','HP','PP',...(split?['与ダメージ（敵）','味方へのダメージ','自傷']:['ダメージ（旧集計）']),'回復','行動']);
-  const show=(m,extra)=>line(list,[m.side===2?'中立':(m.side?'敵':'味方')+(extra?'・増援':''),memberLabel(m,names),
+  const show=(m,extra)=>line(list,[m.side===2?(m.key==='suma/'?'第3陣営':'中立'):(m.side?'敵':'味方')+(extra?'・増援':''),memberLabel(m,names),
    statusName(m),m.hp+' → '+m.hpEnd,m.unlimitedPP?'∞':m.pp+' → '+m.ppEnd,m.damage+(m.transformedDamage?'（変貌後 ＋'+m.transformedDamage+'）':''),
    ...(split?[m.friendlyDamage,m.selfDamage]:[]),m.healing,m.actions??'—']);
   r.members.forEach(m=>show(m,false));

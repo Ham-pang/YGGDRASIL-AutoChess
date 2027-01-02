@@ -49,7 +49,7 @@ function moraleLinks(starters){
  return {affiliation:affiliation/100,affiliationName,affiliationSize,relationships};
 }
 function moraleBreakdown(m){
- if(m.dragonFixed)return 'ビシュナ竜3首のみ　士気50％固定';
+ if(m.fixedPercent!=null)return (m.dragonFixed?'ビシュナ竜3首のみ':'須磨の乱入')+'　士気'+m.fixedPercent+'％固定';
  if(m.charisma)return 'カリスマ　士気基準値100％固定';
  const percent=n=>(n>0?'＋':'')+Number((n/m.size).toFixed(1))+'％';
  return 'HP・PP消耗 −'+m.fatigueLoss+'％ ／ 所属関係 '+percent(m.affiliation)+(m.affiliationName?'（'+m.affiliationName+'・'+m.affiliationSize+'体）':'')+' ／ 人間関係 '+percent(m.relationships)
@@ -59,6 +59,7 @@ function moraleBreakdown(m){
 function startingMorale(side,members,preview=false){
  const starters=members.filter(v=>v.side===side&&!v.summoned&&unitCategory(v)!=='summon');
  const dragonFixed=starters.length===dragonHeads.length&&dragonHeads.every(h=>starters.some(v=>v.type===h.type));
+ const fixedPercent=dragonFixed?50:starters.some(u=>u.homeSuma)?100:null;
  const size=Math.max(1,starters.length);
  const campaign=side===0&&mode==='rogue'&&run;
  const missing=(value,max)=>max>0&&Number.isFinite(max)?Math.min(1,Math.max(0,1-value/max)):0;
@@ -88,13 +89,13 @@ function startingMorale(side,members,preview=false){
  const taroBonus=hasTaro&&!preview?damage([10,0]):0;
  const beforeSkills=(afterFatigue+taroBonus)*size+links.affiliation+links.relationships;
  const leaders=starters.filter(v=>v.type==='doe');
- return setOpeningSkillBonus({size,fatigueLoss,beforeSkills,taroPending,taroBonus,...links,starters:new Set(starters),leaders,dragonFixed},skillBonus);
+ return setOpeningSkillBonus({size,fatigueLoss,beforeSkills,taroPending,taroBonus,...links,starters:new Set(starters),leaders,dragonFixed,fixedPercent},skillBonus);
 }
 // 緋色の研究で開戦時に取得した帝王も、出撃時の消耗・人数を固定したまま合算する。
 function setOpeningSkillBonus(m,bonus){
  m.skillBonus=bonus;
  m.charisma=m.leaders.some(activeCharisma);
- const normal=m.dragonFixed?50*m.size:Math.max(0,Math.min(100*m.size,m.beforeSkills+bonus*m.size));
+ const normal=m.fixedPercent!=null?m.fixedPercent*m.size:Math.max(0,Math.min(100*m.size,m.beforeSkills+bonus*m.size));
  m.normalBase=normal/m.size;
  m.points=m.charisma?100*m.size:normal;
  m.base=m.charisma?100:m.normalBase;
@@ -109,6 +110,7 @@ function registerMoraleCost(u){
  m.totalCost+=cost;
 }
 function startMorale(){
+ battleMorale.length=0; // 前戦で乱入した第3陣営の士気も破棄。
  moraleSecond=0;
  pendingMoraleDowns.clear();
  for(const side of [0,1]){
@@ -126,7 +128,7 @@ function moraleAgility(m){
 // 撃破・スキルなどの増減はすべて表示上の百分率で指定する。
 function changeMorale(side,delta){
  const m=battleMorale[side];
- if(!m||m.dragonFixed||!Number.isFinite(delta))return;
+ if(!m||m.fixedPercent!=null||!Number.isFinite(delta))return;
  m.points=Math.min(m.size*100,Math.max(0,m.points+delta*m.size));
 }
 // カリスマの喪失・復帰は戻り先だけを変える。AEに使った士気は補充しない。
@@ -425,9 +427,9 @@ function declareAE(u,label,cost,rate=1,estimate,dice,fixed){
  const m=battleMorale[u.side],price=ppCost(u,cost);
  let paid='';
  if(price>0&&m&&m.points+1e-9>=price){
-  if(!m.dragonFixed)m.points=Math.max(0,m.points-price);
+  if(m.fixedPercent==null)m.points=Math.max(0,m.points-price);
   rage(u,price);
-  paid=m.dragonFixed?'（士気固定）':'（士気−'+Number((price/m.size).toFixed(2))+'％）';
+  paid=m.fixedPercent!=null?'（士気固定）':'（士気−'+Number((price/m.size).toFixed(2))+'％）';
  }else if(price>0){
   if(!activationReady(u,cost))return false;
   spendPP(u,cost);
