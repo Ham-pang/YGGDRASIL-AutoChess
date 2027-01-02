@@ -1,23 +1,32 @@
 'use strict';
 
-// 名前・判定項目・目標達成値。各段から1件ずつ掲示して店を出るまで固定する。
+// 名前・判定項目・目標値の基準。各段から1件ずつ掲示して店を出るまで固定する。
 const requestBoard=[
  [
-  ['港の荷下ろし','力技',8],['巡回代行','察知',8],['街角の聞き込み','話術',8],
-  ['速達便','俊敏',8],['写真の照合','観察眼',8],['廃品の仕分け','知識',8],
+  ['港の荷下ろし','力技',10],['巡回代行','察知',10],['街角の聞き込み','話術',10],
+  ['速達便','俊敏',10],['写真の照合','観察眼',10],['廃品の仕分け','知識',10],
   ['…あいつどこ行った？','幸運',10]
  ],
  [
-  ['密売人の尾行','隠密',14],['盗聴器の修理','技術',14],['証人の護衛','耐久',14],
-  ['取引現場の威嚇','威圧',14],['偽証の見極め','読心',14],['暗号文の解読','閃き',14]
+  ['密売人の尾行','隠密',16],['盗聴器の修理','技術',16],['証人の護衛','耐久',16],
+  ['取引現場の威嚇','威圧',16],['偽証の見極め','読心',16],['暗号文の解読','閃き',16]
  ],
  [
-  ['瓦礫の撤去','力技',30],['地下道の一斉捜索','察知',30],['区画の停電復旧','技術',30],
-  ['逃走車の追跡','俊敏',30],['資料庫の復元','知識',30],['倉庫街の夜警','耐久',30]
+  ['瓦礫の撤去','力技',40],['地下道の一斉捜索','察知',40],['区画の停電復旧','技術',40],
+  ['逃走車の追跡','俊敏',40],['資料庫の復元','知識',40],['倉庫街の夜警','耐久',40]
  ]
 ];
 function dispatchOf(slot){return run.conditions?.[slot]?.dispatch}
 function availableSlots(){return run.owned.map((_,i)=>i).filter(i=>!dispatchOf(i))}
+// 表示用のスロットだけを分け、派遣や所持データの添字は維持する。
+function reserveGroups(){
+ const reserves=[],away=[];
+ for(const slot of run.owned.keys()){
+  if(!run.party.includes(slot))(dispatchOf(slot)?away:reserves).push(slot);
+ }
+ return {reserves,away};
+}
+function dispatchLabel(job){return 'ステージ'+job.until+'クリアで帰還'}
 function presentUnit(id){return run.owned.some((v,i)=>v===id&&!dispatchOf(i))}
 function requestEstimate(slot,skill,eligible){
  const unit=ownedUnit(slot);
@@ -33,15 +42,24 @@ const lastRequestReturn=9;
 function requestReward(tier,duration){
  return [3,6,9][tier]+(duration-1)*[2,3,4][tier];
 }
+function requestTarget(base,tier,roll){
+ const spread=[2,4,10][tier],low=Math.max(8,base-spread);
+ return low+F(roll*(base+spread-low+1));
+}
 function newRequests(){
  if(run.level>=lastRequestReturn)return [];
  const slots=availableSlots();
  return requestBoard.map((pool,tier)=>{
-  const ready=tier===0?pool.filter(([,skill,need])=>slots.some(i=>requestEstimate(i,skill)?.score>=need)):[];
-  const [name,skill,need]=pick(ready.length?ready:pool);
+  // 目標を先に抽選し、初級はその値に届きそうな技能を優先する。
+  const targetRoll=rng();
+  const candidates=pool.map(([name,skill,base])=>[name,skill,requestTarget(base,tier,targetRoll)]);
+  const ready=tier===0?candidates.filter(([,skill,need])=>slots.some(i=>requestEstimate(i,skill)?.score>=need)):[];
+  const [name,skill,need]=pick(ready.length?ready:candidates);
   const roll=rng();
   const duration=Math.min(lastRequestReturn-run.level,roll<.03?3:roll<.18?2:1);
-  const reward=requestReward(tier,duration);
+  // 掲示時の金額を保存し、再表示や帰還時には抽選し直さない。
+  const spread=tier+1;
+  const reward=requestReward(tier,duration)+F(rng()*(spread*2+1))-spread;
   return {name,skill,need,reward,duration,team:tier===2};
  });
 }

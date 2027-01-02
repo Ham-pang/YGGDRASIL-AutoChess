@@ -1,12 +1,22 @@
 'use strict';
 
-function hasBurstAccess(unit){return unitCategory(unit)!=='boss'&&unit.type!=='goldHam'&&unit.type!=='hyaku'&&unit.type!=='beckoningCat'&&unit.type!=='snowGolem'&&!(unit.summoned&&unitCategory(unit)==='generic')}
+// 戦闘中のみ。編成・ショップのHPBとPPBは★を問わず予算で利用できる。
+function hasBurstAccess(unit){
+ return !unit.summoned&&unitCategory(unit)!=='boss'&&battleStars(unit)>=3;
+}
 // 総消費を復活させる場合は 5 に戻す。戦闘処理とキーワードで共用。
 const ppPerFactor=0;
+const fundLimit=10;
+function distributableFunds(){return Math.min(run.sharedFactor,fundLimit-(run.funds??0))}
 // sharedFactor は旧セーブとの互換性のため、予算の保存名として残す。
 function prepareFunds(){
  run.sharedFactor??=0;
  run.funds??=0;
+ // 旧セーブの超過分は、初回の読み込み時に予算へ戻す。
+ if(run.funds>fundLimit){
+  run.sharedFactor+=run.funds-fundLimit;
+  run.funds=fundLimit;
+ }
  for(const c of Object.values(run.conditions??{})){
   if(!c)continue;
   if(Number.isSafeInteger(c.factor)&&c.factor>0)run.sharedFactor+=c.factor;
@@ -17,7 +27,7 @@ function prepareFunds(){
 function allocateFunds(amount){
  if(!['shop','prep'].includes(run.phase)||!Number.isSafeInteger(amount)||!amount)return false;
  const budget=run.sharedFactor-amount,funds=(run.funds??0)+amount;
- if(!Number.isSafeInteger(budget)||budget<0||!Number.isSafeInteger(funds)||funds<0)return false;
+ if(!Number.isSafeInteger(budget)||budget<0||!Number.isSafeInteger(funds)||funds<0||funds>fundLimit)return false;
  run.sharedFactor=budget;
  run.funds=funds;
  battleHistory.step('allocate',{delta:amount});
@@ -35,7 +45,7 @@ function fundControls(onChange){
  input.type='number';input.inputMode='numeric';input.min='1';input.step='1';input.value='1';
  input.setAttribute('aria-label','移動するRd');
  label.append(input,' Rd');
- const available=()=>direction.value==='1'?run.sharedFactor:run.funds??0;
+ const available=()=>direction.value==='1'?distributableFunds():run.funds??0;
  const max=button('全額',()=>{input.value=String(available());update()});
  const apply=button('配分する',()=>{
   if(!panel.isConnected||!input.validity.valid||!allocateFunds(Number(direction.value)*input.valueAsNumber))return;
@@ -43,6 +53,7 @@ function fundControls(onChange){
  });
  function update(){
   input.max=String(available());
+  max.textContent=direction.value==='1'&&available()<run.sharedFactor?'上限まで':'全額';
   input.disabled=max.disabled=available()<1;
   apply.textContent=direction.value==='1'?'配分する':'引き上げる';
   apply.disabled=input.disabled||!input.value||!input.validity.valid;
@@ -59,12 +70,12 @@ function enemyStarTotal(stage){
  return enemyEntries(stage).reduce((sum,[i,count])=>{
   const unit=templates[i],kind=unitCategory(unit);
   // 開戦前の★を使う。カイルは参戦後の★３ではなく単独で★５。
-  const stars=kind==='boss'?5:kind==='summon'?1:unitStars(unit);
+  const stars=kind==='boss'?5:kind==='summon'?1:deploymentCost(unit,stage.taromanCost);
   return sum+count*stars;
  },0);
 }
 function stageClearReward(stage){
- return run?.level!==10&&stage?.ids?enemyStarTotal(stage):0;
+ return run?.level!==10&&stage?.ids?enemyStarTotal(stage)+(run?.level??0):0;
 }
 function collectorReward(slots){
  if(run?.level===10||!owns('collector'))return 0;
@@ -75,7 +86,7 @@ function collectorReward(slots){
 function clearRewardPreview(stage,slots){
  if(run.level===10)return '';
  const extra=collectorReward(slots);
- return 'クリア報酬 ＋'+(stageClearReward(stage)+extra)+'Rd'+(extra?'（取り立て人＋'+extra+'Rd含む）':'');
+ return 'クリア報酬 ＋'+(stageClearReward(stage)+extra)+'Rd'+'（ステージ＋'+run.level+'Rd'+(extra?'・取り立て人＋'+extra+'Rd':'')+'含む）';
 }
 function settleFactors(deployed,won,omikuji=0){
  // 前ステージの報酬を最終戦の戦績に残さない。
@@ -83,7 +94,7 @@ function settleFactors(deployed,won,omikuji=0){
  if(!won)return;
  const base=stageClearReward(run.stage);
  const collector=collectorReward(deployed);
- run.clearPay={level:run.level,base:base+omikuji+collector,omikuji,collector};
+ run.clearPay={level:run.level,levelBonus:run.level,base:base+omikuji+collector,omikuji,collector};
  // 戦闘後に抽選するため、獲得した取り立て人などは次戦から有効。
  const spoils=run.stage?.enemyRelics;
  if(spoils?.length){
@@ -104,7 +115,7 @@ function relicLootText(){
 }
 function clearPayText(){
  if(!run.clearPay)return '';
- // 旧セーブで精算済みの報酬だけは当時の内訳を表示する。
+ // 精算済みの旧セーブには、当時の内訳をそのまま表示する。
  const {level,levelBonus,base=level,halo,overflow,sharedAwards,omikuji,collector}=run.clearPay;
  const extras=[levelBonus&&'ステージ＋'+levelBonus+'Rd',collector&&'取り立て人＋'+collector+'Rd',omikuji&&'おみくじ＋'+omikuji+'Rd',run.clearPay.lootRd&&'敵レリック重複＋'+run.clearPay.lootRd+'Rd'].filter(Boolean);
  return 'クリア報酬 ＋'+base+'Rd'+(extras.length?'（'+extras.join('・')+'含む）':'')+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'')+(sharedAwards?(collector===undefined?'　★１・★２分 ＋':'　蘇生失敗時の返却 ＋')+sharedAwards+'Rd':'')+(run.clearPay.loot?'　'+relicLootText():'');
@@ -202,16 +213,35 @@ function relicPricing(){
  return {price,remaining:price-bought};
 }
 function relicPrice(){return relicPricing().price}
-const starUpgradePrice=5,maxPartyStars=30,deploymentLimit=15;
-function canExpandParty(){return partyStarLimit()<maxPartyStars}
-function expandParty(){
- if(run.phase!=='shop'||run.shop?.pendingHire||run.sharedFactor<starUpgradePrice||!canExpandParty())return false;
+const starUpgradePrice=5,maxPartyStars=30,deploymentLimit=10;
+const investmentDelay=2,investmentStars=2;
+function reservedStars(){
+ return Object.values(run.starInvestments??{}).reduce((sum,n)=>sum+n,0);
+}
+function canExpandParty(invest=false){
+ const space=maxPartyStars-partyStarLimit()-reservedStars();
+ return invest?run.level+investmentDelay<10&&space>=investmentStars:space>=1;
+}
+function expandParty(invest=false){
+ if(run.phase!=='shop'||run.shop?.pendingHire||run.sharedFactor<starUpgradePrice||!canExpandParty(invest))return false;
  run.sharedFactor-=starUpgradePrice;
- run.starUpgrades=(run.starUpgrades??0)+1;
- // v2の購入記録ではレリック以外の商品は空欄にし、商品キーと購入後の上限を残す。
- battleHistory.step('buy',{key:'starUpgrade',relic:'',amount:partyStarLimit(),cost:starUpgradePrice});
+ if(invest){
+  const due=run.level+investmentDelay,orders=run.starInvestments??={};
+  orders[due]=(orders[due]??0)+investmentStars;
+ }else run.starUpgrades=(run.starUpgrades??0)+1;
+ battleHistory.step('buy',{key:invest?'starInvestment':'starUpgrade',relic:'',amount:invest?investmentStars:partyStarLimit(),cost:starUpgradePrice});
  sound.play('reward');
  return true;
+}
+function settleStarInvestments(report){
+ const stars=run.starInvestments?.[run.level];
+ if(!stars)return;
+ delete run.starInvestments[run.level];
+ const before=partyStarLimit();
+ run.starUpgrades=(run.starUpgrades??0)+stars;
+ const message='先行投資で出撃枠を拡張　★'+before+' → ★'+partyStarLimit();
+ run.clearPay.expansion=message;
+ report.push(message);
 }
 function buyRelic(key){
  const price=relicPrice();
@@ -247,6 +277,7 @@ const clinicLines={
  treat:['……もういい。ゆっくり立ってみろ。','……少し歩いてみろ。もう痛むまい。','……今夜は休め。無理をするな。'],
  hire:['……待たせてある。連れていけ。'],
  pickup:['……知った顔のようだな。'],
+ invest:['……二戦先だ。無事に戻ってこい。'],
  expand:['……もう一人、肩を貸せるな。'],
  transfer:['……備えはしておけ。']
 };
@@ -256,6 +287,7 @@ const nijiLines={
  relic:['まいどっす！　オイラ、このチャリンって音がたまらなく好きなんすよねぇ。','圧倒的お買い得！　……オイラの仕入れ値？　それは黙秘するっす。'],
  hire:['紹介料、確かにいただいたっす！'],
  pickup:['さっきの敵が今度は味方！　お金の力って圧倒的っすねぇ。'],
+ invest:['今のうちに押さえれば、同じ値段で枠が倍っすよ！'],
  expand:['枠が増えたら雇用も増える。オイラも嬉しいっす！'],
  boost:['これでもうひと稼ぎできるっすね！'],
  treat:['健康はお金で買えるっす。領収書は出ないっすけど。'],
@@ -269,6 +301,7 @@ const shopLines={
   '事情はいい。俺が聞いてんのは、アンタがいくら出せるかだ。'
  ],
  short:['……懐が寂しいなら、掲示板を見ていけ。報酬は仕事が済んでからだ。'],
+ invest:['……二戦しのげ。そんときゃ倍の枠を用意しとく。'],
  expand:['……枠は空けた。そいつを埋める人手は別勘定だ。','通行証は用意した。……誰を連れてくかは、アンタが決めな。'],
  hire:[
   '腕は保証する。……忠義は別勘定だ。',
@@ -297,7 +330,7 @@ function sharedFactorDisplay(){
  const box=node('div',undefined,'sharedFactor');
  const value=node('strong',run.sharedFactor+'Rd');
  if(run.phase!=='event')value.id='sharedBalance';
- const funds=node('strong',(run.funds??0)+'Rd','fundBalance');
+ const funds=node('strong',(run.funds??0)+'/'+fundLimit+'Rd','fundBalance');
  box.append(ui.icon('factor'),node('span','予算'),value,node('span','軍資'),funds);
  box.setAttribute('aria-live','polite');
  return box;
@@ -402,7 +435,7 @@ function renderShop(el){
   storeRun();
   updateRunIcons();
   $('sharedBalance').textContent=run.sharedFactor+'Rd';
-  header.querySelector('.fundBalance').textContent=run.funds+'Rd';
+  header.querySelector('.fundBalance').textContent=run.funds+'/'+fundLimit+'Rd';
   speak(kind,message,icon);
   refresh();
  }
@@ -455,7 +488,7 @@ function renderShop(el){
  }
 
  function allocation(){
-  const budget=run.sharedFactor,funds=run.funds??0;
+  const budget=distributableFunds(),funds=run.funds??0;
   function transfer(amount){
    if(allocateFunds(amount)){
     const message=(amount>0?'予算 → 軍資':'軍資 → 予算')+'　'+Math.abs(amount)+'Rd';
@@ -465,11 +498,12 @@ function renderShop(el){
   function quickRow(direction,title,source,available,icon){
    const row=node('article',undefined,'shopRow shopAllocation'+(direction>0?' shopHire':''));
    const info=node('div',undefined,'shopInfo'),buttons=node('div',undefined,'shopControls');
-   info.append(node('strong',title),node('p',source+'残高　'+available+'Rd'));
+   info.append(node('strong',title),node('p',source+'残高　'+(direction>0?run.sharedFactor:funds)+'Rd'));
    for(const key of [1,5,'all']){
     const all=key==='all',amount=all?available:key;
-    const b=control((direction>0?'give-':'return-')+key,all?'全額':amount+'Rd',0,
-     amount>0&&amount<=available,title+'　'+(all?'全額 ':'')+amount+'Rd',()=>transfer(direction*amount));
+    const maxLabel=direction>0&&available<run.sharedFactor?'上限まで':'全額';
+    const b=control((direction>0?'give-':'return-')+key,all?maxLabel:amount+'Rd',0,
+     amount>0&&amount<=available,title+'　'+(all?maxLabel+' ':'')+amount+'Rd',()=>transfer(direction*amount));
     if(all)b.append(node('small',available+'Rd'));
     buttons.append(b);
    }
@@ -493,16 +527,26 @@ function renderShop(el){
   };
   buttons.append(give,take);
   custom.append(label,buttons);
-  list.append(custom,node('p','軍資は戦闘中に味方全員で使います。勝利後も残額を持ち越せます。','shopHelp'));
+  list.append(custom,node('p','軍資は最大'+fundLimit+'Rd。戦闘中に味方全員で使います。勝利後も残額を持ち越せます。','shopHelp'));
  }
  function formation(){
   const offer=node('article',undefined,'shopRow shopHire'),info=node('div',undefined,'shopInfo');
-  const limit=partyStarLimit(),available=canExpandParty();
-  info.append(node('strong','出撃枠の拡張'),node('p','このランの星上限　'+limit+(available?' → '+(limit+1):'（最大）')+' ／ 出撃は最大'+deploymentLimit+'体'));
-  const buy=control('expand',available?'★＋1':'最大',available?starUpgradePrice:0,available,'出撃枠を星1個分拡張',()=>{
+  const limit=partyStarLimit(),available=canExpandParty(),due=run.level+investmentDelay;
+  const space=maxPartyStars-limit-reservedStars();
+  info.append(node('strong','出撃枠の拡張'),node('p','現在 ★'+limit+' ／ 上限 ★'+maxPartyStars+'（最大'+deploymentLimit+'体）'));
+  if(!available)info.append(node('p',reservedStars()?'予約分を含めて上限です。':'上限に達しました。'));
+  const buttons=node('div',undefined,'shopControls');
+  buttons.append(control('expand','即時 ★＋1',starUpgradePrice,available,'出撃枠を今すぐ★＋1',()=>{
    if(expandParty())complete('expand','出撃枠を拡張　★ '+limit+' → '+partyStarLimit(),ui.icon('units'));
-  });
-  offer.append(ui.icon('units'),info,buy);
+  }));
+  if(due<10){
+   if(available)info.append(node('p',space<investmentStars?'先行投資には空きが★2必要です。':'先行投資はステージ'+due+'クリア時に反映。'));
+   buttons.append(control('invest','先行投資 ★＋'+investmentStars,starUpgradePrice,canExpandParty(true),'ステージ'+due+'クリア時に出撃枠を★＋'+investmentStars,()=>{
+    if(expandParty(true))complete('invest','ステージ'+due+'クリア時に★＋'+run.starInvestments[due]+'（予約合計）',ui.icon('units'));
+   }));
+  }
+  offer.classList.add('starOffer');
+  offer.append(ui.icon('units'),info,buttons);
   const grid=node('section',undefined,'formation');
   partyEditor(grid,()=>{
    storeRun();

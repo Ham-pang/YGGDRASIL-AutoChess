@@ -10,10 +10,16 @@ function trainingTotal(){
 function trainingPool(category){
  return indices.filter(i=>unitGroup(templates[i])===category&&!templates[i].companionOnly);
 }
-function validTrainingRoster(list){
- if(!Array.isArray(list)||list.length>deploymentLimit*2)return false;
+function validTrainingRoster(list,limit=deploymentLimit){
+ if(!Array.isArray(list)||list.length>limit*2)return false;
  const counts=[0,0];
- return list.every(u=>(u?.side===0||u?.side===1)&&++counts[u.side]<=deploymentLimit);
+ return list.every(u=>(u?.side===0||u?.side===1)&&++counts[u.side]<=limit);
+}
+// 旧版は各陣営15体まで保存可能。読み込み時だけ先頭の出撃上限までに絞る。
+function loadTrainingRoster(list){
+ if(!validTrainingRoster(list,15))throw Error('invalid training roster');
+ const counts=[0,0];
+ return list.filter(u=>++counts[u.side]<=deploymentLimit);
 }
 function trainingAllies(){
  if(mode!=='training'||state!=='setup')return;
@@ -42,6 +48,8 @@ function syncTrainingPicker(key){
  const category=current.value;
  const picker=$('preset'+key),previous=picker.value;
  const matches=trainingPool(category);
+ // 手動追加にだけ全コストのタローマンを並べる。自動編成は図鑑の★5枠のみ。
+ if(/^star[0-4]$/.test(category))matches.push(byKey.taroman);
  picker.replaceChildren(...matches.map(i=>new Option(templates[i].name,String(i))));
  if(previous!==''&&matches.includes(Number(previous)))picker.value=previous;
  else if(matches.length)picker.value=String(matches[0]);

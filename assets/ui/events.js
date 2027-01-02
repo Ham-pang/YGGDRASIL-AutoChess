@@ -379,6 +379,27 @@ const factoryMissed=[
  cartMissed[3]
 ];
 
+const eventDeathRule='HP0以下で★2以下は蘇生判定、失敗でロスト。★3以上か、出撃できる最後の1人はHP1で復帰';
+function eventDamageResult(unit,slot,hp,loss,replay,joining=false){
+ const remaining=hp-loss,low=unitStars(unit)<=2;
+ const report='HP '+hp+' → ';
+ if(replay)return report+(remaining>0?remaining:low?'0（本編では蘇生判定）':'1（HP1で復帰）');
+ const {maxHP,c}=nextDeployment(slot);
+ c.hpMissing=maxHP-Math.max(1,remaining);
+ if(remaining>0)return report+remaining;
+ if(!low)return report+'1（HP1で復帰）';
+ // 担当者は控えからも選べる。蘇生と支援に参加するのは担当者以外の出撃者だけ。
+ const field=run.party.filter(i=>i!==slot&&!dispatchOf(i)).map(i=>({...runMember(i),hp:nextDeployment(i).hp}));
+ field.push({...unit,slot,hp:remaining});
+ const details=new Map(),saved=resolveRescues(field,details).get(slot);
+ const r=details.get(slot);
+ const check=r?r.medic+'の'+r.skill+' '+r.total+'／目標'+r.target+'（'+r.tries+'回目）':'蘇生役なし';
+ if(saved)return report+'1（'+check+'・蘇生成功）';
+ if(!joining&&availableSlots().length===1)return report+'1（出撃可能な最後の1人のためHP1で復帰）';
+ removeLostSlots([slot]);
+ if(!run.party.length&&availableSlots().length)run.party.push(availableSlots()[0]);
+ return report+'0（'+check+'・蘇生失敗、ロスト）';
+}
 function renderCartEvent(el,replay=false){
  // A saved result may itself have just recruited Hamcel. Let that ending play out.
  if(!replay&&this.canStart&&!run.event.result&&!this.canStart())return finishInterlude();
@@ -399,7 +420,7 @@ function renderCartEvent(el,replay=false){
  el.append(scene);
  const pool=replay?[...basics,...pcs]:run.owned;
  const rescueEffect=district?'ハムセル・デュシャンが加入。':factory?'次戦の敵にモヒカン（火炎放射器）1体を追加。':'予算＋3Rd。';
- const blockEffect='必ず救出。'+impactDice+'D6ダメージ（防御適用・HPは最低1）。'+rescueEffect;
+ const blockEffect='必ず救出。'+impactDice+'D6ダメージ（防御適用）。'+eventDeathRule+'。'+rescueEffect;
  const missedEffect=district?'女の子だけが助かり、ハムセルは加入しない。':'救出できず、報酬なし。';
  const attackEffect={success:rescueEffect,failure:missedEffect};
  const skipEffect=district?missedEffect:'報酬なし。続きのトロッコイベントは発生しない。';
@@ -422,9 +443,9 @@ function renderCartEvent(el,replay=false){
     const total=rolls.reduce((a,b)=>a+b,0),formula=rolls.join('＋');
     success=true;
     const loss=Math.max(0,total-def-wish);
-    const left=Math.max(1,hp-loss);
-    if(!replay)unitCondition(slot).hpMissing=nextDeployment(slot).maxHP-left;
-    report=unit.name+' が受け止めた！　（'+formula+'）− 防御'+def+(wish?' − '+apostleCamps[unit.type].passive+wish:'')+' → '+loss+'ダメージ。HP '+hp+' → '+left+(loss>=hp?'（HP1で復活）':'');
+    const joining=district&&!replay&&!run.owned.includes(byKey.hamcel);
+    const result=eventDamageResult(unit,slot,hp,loss,replay,joining);
+    report=unit.name+' が受け止めた！　（'+formula+'）− 防御'+def+(wish?' − '+apostleCamps[unit.type].passive+wish:'')+' → '+loss+'ダメージ。'+result;
    }else{
     const {total,formula}=rollEventSkill(slot,'ダメージ',replay?unit:null,cartHP,false,ev);
     success=total>=cartHP;
@@ -455,11 +476,11 @@ function renderCartEvent(el,replay=false){
   else pool.forEach((_,slot)=>{
    if(!replay&&dispatchOf(slot))return;
    const {unit,hp,def,wish}=candidate(slot);
-   const stat='HP '+hp+' ／ 防御 '+def+(wish?' ／ 被ダメージ−'+wish:'');
+   const stat='★'+unitStars(unit)+' ／ HP '+hp+' ／ 防御 '+def+(wish?' ／ 被ダメージ−'+wish:'');
    select.add(new Option((slot+1)+'. '+unit.name+'　'+stat,slot));
   });
   panel.classList.add('cartSelect');
-  panel.append(node('b',block?impactDice+'D6ダメージ（防御適用・戦闘不能時はHP1で復活）':'トロッコのHPは'+cartHP+'。攻撃は1回だけ！'),select,
+  panel.append(node('b',block?impactDice+'D6ダメージ（防御適用）。'+eventDeathRule+'。':'トロッコのHPは'+cartHP+'。攻撃は1回だけ！'),select,
    button('戻る',()=>{delete ev.action;update()}),
    eventOption(block?'受け止める':'攻撃する',block?'必ず救出。'+rescueEffect:attackEffect,()=>resolve(ev.action,Number(select.value)),'primary'));
  }
@@ -715,12 +736,19 @@ const eventSkillBoosts={
  soboro:[{skills:['俊敏','隠密','話術','幸運'],pp:6,extraDice:3}],
  tomi:tomiSkills.map(p=>({...p,bonus:9})),
  seer:[{skills:['観察眼','察知'],pp:3,bonus:8}],
- kagami:[{skills:['力技','俊敏'],pp:5,bonus:12}],
+ kagami:[
+  {skills:['力技','俊敏'],pp:5,bonus:12},
+  {skills:['閃き'],bonus:8,retry:'スフィンクスの叡智',retries:2}
+ ],
+ jill:[
+  {skills:['威圧','隠密'],bonus:4,retry:'恐怖は新時代の鐘を鳴らす',retries:1},
+  {skills:['察知','俊敏'],pp:3,bonus:2,extraDice:1}
+ ],
  suma:[{skills:['俊敏'],pp:3,bonus:3,extraDice:1}],
  shunya:[{skills:['力技','威圧','俊敏'],pp:2,bonus:10}],
  gaston:[{skills:['力技','威圧'],pp:3,bonus:6}],
  marina:[{skills:['幸運','閃き'],pp:3,bonus:6}],
- omerta:[{skills:['威圧','話術'],bonus:8,retry:'本職のスゴ味',retries:2}],
+ omerta:[{skills:['威圧'],bonus:8,retry:'本職のスゴ味',retries:2}],
  ushiro:[{skills:['観察眼'],expert:true,bonus:8}],
  hakurato:[{skills:['力技','察知'],expert:true,bonus:4}]
 };
@@ -1059,7 +1087,7 @@ function renderBeauty(el,replay=false){
  const ev=replay?{line:0}:run.event;
  const rescue=skill=>({
   success:'少女を救出。名前を付けて仲間にできる。',
-  failure:skill==='俊敏'?'力技かダメージ判定で撃退を試みる。':'担当者に3D6＋2ダメージ（HPは最低1）。少女は加入しない。'
+  failure:skill==='俊敏'?'力技かダメージ判定で撃退を試みる。':'担当者に3D6＋2ダメージ。'+eventDeathRule+'。少女は加入しない。'
  });
  const pool=replay?[...basics,...pcs]:run.owned;
  const actor=slot=>replay?templates[pool[slot]]:ownedUnit(slot);
@@ -1091,11 +1119,11 @@ function renderBeauty(el,replay=false){
    ['「グボオオオオ！！！！」','angry','ロボット'],['ロボットは憤慨し、その巨大な腕を振り上げる。','angry']],
   escape:[['少女の手を引き逃げ出した。','chase'],['後ろでロボットが叫んでいるが追いつけないようだ。','solo run']],
   retry:[['少女の手を引き逃げ出した。','chase'],['しかしロボットはしつこく追いかけてくる。','chase'],['対処するしかないようだ。','angry']],
-  lost:[['ロボットは攻撃をものともせず乱暴に腕を振るってきた。','angry'],
+  get lost(){return [['ロボットは攻撃をものともせず乱暴に腕を振るってきた。','angry'],
    ['あなたは吹き飛ばされた。','angry impact'],[ev.damage,'angry','被害'],
    ['「きゃあああああ！！」','catch shock','少女'],['あなたが怯んでいる隙にロボットは少女を掴んだ。','catch shock'],
    ['直後、ロボットから大量の蒸気が噴き出す。','catch vent'],...smoke('catch'),
-   ['煙が晴れた時、既にロボットと少女の姿はなかった。','empty'],['……助けられなかった。','empty']],
+   ['煙が晴れた時、既にロボットと少女の姿はなかった。','empty'],['……助けられなかった。','empty']]},
   repel:[['「グボオオオオ！！」','broken','ロボット'],['ロボットはあなたの攻撃に大きくよろめいた。','broken'],
    ['損傷したロボットは蒸気を大量に吹き出します。','broken vent'],...smoke('broken'),
    ['煙が晴れた時、既にロボットの姿はなかった。','solo shy']],
@@ -1119,9 +1147,7 @@ function renderBeauty(el,replay=false){
   if(!success){
    sound.play('dice');
    const loss=Math.max(0,damage([3,2])-eventWish(unit,replay)),hp=replay?derive(unit).hp:nextDeployment(slot).hp;
-   const left=Math.max(1,hp-loss);
-   if(!replay)unitCondition(slot).hpMissing=nextDeployment(slot).maxHP-left;
-   ev.damage=unit.name+' に3D6＋2で'+loss+'ダメージ　HP '+hp+' → '+left+(loss>=hp?'（HP1で復帰）':'');
+   ev.damage=unit.name+' に3D6＋2で'+loss+'ダメージ　'+eventDamageResult(unit,slot,hp,loss,replay);
   }
   go(success?'repel':'lost',report);
  }

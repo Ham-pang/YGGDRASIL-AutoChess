@@ -4,7 +4,7 @@ const sumMoves={
  tremor:['直震',4,'触れた部位を振動させ防御無視'],
  windCut:['震空波',1,'風の刃を飛ばす'],
  resonanceTouch:['共不震',9,'暴走70％以上。防御無視・攻撃力＋9'],
- quakeField:['爆震地',9,'暴走70％以上で敵が複数なら優先。攻撃力＋9。自身を含む味方へのダメージはさらに半減する。'],
+ quakeField:['爆震地',9,'暴走70％以上で敵が複数なら優先。攻撃力＋9。自身は対象外。味方へのダメージはさらに半減する。'],
  foreshock:['予震',2,'開戦時に設置。近づいた敵に一度だけ手番外で能力攻撃']
 };
 function sumaSheet(u,section,add,live){
@@ -71,7 +71,7 @@ function sumaTurn(u,t,enemies,dt,replyTo){
    spendPP(u,cost);
    if(u.hp>0){
     sumaCast(u,t,kind);
-    const targets=kind==='quakeField'?units.filter(v=>v.hp>0&&v!==u).concat(u):[t];
+    const targets=kind==='quakeField'?units.filter(v=>v.hp>0&&v!==u):[t];
     const strike=kind==='quakeField'?prepareAreaAttack(u,true,kind,{counters:chain}):v=>attack(u,v,true,kind,0,false,[],null,chain);
     for(const v of targets)if(v.hp>0)strike(v);
    }

@@ -38,6 +38,8 @@ function jillSheet(u,live,section,addAction){
  addAction('適応の極限点','開戦時は回避判定＋18。1R（'+roundSeconds+'秒）ごとにLvが1上がり、回避補正が3減り、命中判定と行動値がそれぞれ3増える。最大Lv3。'+(live?'現在'+adaptationStatus(u)+'。':'開戦時の補正は回避の表示値に反映済み。'));
  addAction('状態異常／出血',dotInterval+'秒ごとに3ダメージ。');
  addAction('革命への狼煙',revolutionDescription);
+ addAction('恐怖は新時代の鐘を鳴らす','威圧・隠密判定＋4。失敗時、各判定を1回まで振り直す。',{range:'探索'});
+ addAction('我こそは新人類','察知・俊敏判定＋2＋1D6。',{pp:3,range:'探索'});
  section('SPE／カルマ');
  addAction('瞬動','攻撃終了時、50％で即時再行動。');
  addAction('越境者','戦闘中に1回、最初の臨界ロールを自動成功させ、超活性を発動。'+(u.crossedLimit?'（使用済み）':''));

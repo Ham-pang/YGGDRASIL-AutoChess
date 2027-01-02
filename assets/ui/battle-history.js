@@ -395,6 +395,7 @@ const battleHistory=(()=>{
      emit('雇用 '+r.hirePrice+'Rd ／ ピックアップ候補　'+(r.pickup.map(name).join('、')||'なし'));break;
     case 'buy':
      if(r.key==='starUpgrade')emit('出撃枠の拡張　星上限 '+r.amount+pay);
+     else if(r.key==='starInvestment')emit('出撃枠の先行投資　ステージ'+(r.level+2)+'クリアで★＋'+r.amount+pay);
      else emit('購入　'+relicName(r.relic)+pay+(r.nextPrice!==r.cost?'　次は '+r.nextPrice+'Rd':''));
      break;
     case 'hire':emit((r.random?'ランダム雇用':'勧誘')+(r.pickup?'（ピックアップ）':'')+'　'+(unit||name(r.key))+(r.pending?'　入替待ち':' が加入')+pay);break;

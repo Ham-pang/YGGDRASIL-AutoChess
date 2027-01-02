@@ -77,6 +77,7 @@ async function main(){
    $('guide').close();
    setupParty();
    for(const look of memberLooks)gainUnit(byKey.frontMember,look);
+   run.stage.balanceRevision=118; // Keep the eight test members without a random ninth enemy.
    run.stage.ids=memberLooks.map(()=>byKey.frontMember);
    run.stage.frontMemberLooks=memberLooks.slice().reverse();
    showRun();run=readRun();
@@ -113,8 +114,8 @@ async function main(){
    };
    const keysAt=cost=>trainingPool('star'+cost).map(i=>templates[i].weapon||templates[i].type).sort().join();
    check(keysAt(2)==='blaster,clap,ydf','cost 2');
-   check(keysAt(3)==='badassElectroRat,carol,girl,workBot,zeed','cost 3');
-   check(keysAt(5)==='aaron,ham,kyle,luster,shunya'&&pcs.every(i=>unitStars(templates[i])===([byKey.aaron,byKey.ham,byKey.kyle,byKey.luster,byKey.shunya].includes(i)?5:[byKey.zeed,byKey.badassElectroRat].includes(i)?3:4)),'cost 4 and 5');
+   check(keysAt(3)==='badassElectroRat,carol,girl,suma,workBot,zeed','cost 3');
+   check(keysAt(5)==='aaron,ham,kyle,luster,shunya,taroman'&&pcs.every(i=>unitStars(templates[i])===([byKey.aaron,byKey.ham,byKey.kyle,byKey.luster,byKey.shunya,byKey.taroman].includes(i)?5:[byKey.zeed,byKey.badassElectroRat,byKey.suma].includes(i)?3:4)),'cost 4 and 5');
    check(basics.every(i=>unitStars(templates[i])===([byKey.ydf,byKey.blaster,byKey.clap].includes(i)?2:1)),'repeatable costs');
    setupParty('kyle','hamcel','luster','soboro','apostle');
    run.party=[0,1,2,3,4]; // Old save, including a fourth full-price PC.
@@ -143,33 +144,69 @@ async function main(){
      run.stage.terrain=terrain;
      prepareRoster();
      const team=roster.filter(u=>u.side===0);
-     check(team.length===Math.min(15,count)&&team.every(u=>inDeployment(u,0)&&team.every(v=>v===u||distance(u,v)>.6)),terrain+' '+count);
+     check(team.length===Math.min(10,count)&&team.every(u=>inDeployment(u,0)&&team.every(v=>v===u||distance(u,v)>.6)),terrain+' '+count);
      rememberPositions();
     }
    }
    check(!canExpandParty(),'deployment limit is independent of ownership');
    run.party=run.owned.slice(0,30).map((_,i)=>i);
    showRun();
-   check(partyStarLimit()===30&&run.party.length===15&&run.owned.length===34,'trim legacy lineups, keep reserves');
+   check(partyStarLimit()===30&&run.party.length===10&&run.owned.length===34,'trim legacy lineups, keep reserves');
    select(15);
-   check(run.party.length===15&&!run.party.includes(15)&&document.querySelector('.swapHint').textContent.includes('15体'),'full team waits for swap');
+   check(run.party.length===10&&!run.party.includes(15)&&document.querySelector('.swapHint').textContent.includes('10体'),'full team waits for swap');
    select(1);
-   check(run.party.length===15&&run.party.includes(15)&&!run.party.includes(1),'swap at unit cap with stars left');
+   check(run.party.length===10&&run.party.includes(15)&&!run.party.includes(1),'swap at unit cap with stars left');
    gainUnit(byKey.cherry);
-   check(run.owned.length===35&&run.party.length===15,'new hire goes to reserves at cap');
+   check(run.owned.length===35&&run.party.length===10,'new hire goes to reserves at cap');
   });
-  console.log('Star limit, 15 deployed, old saves, full-team swaps and uncapped reserves OK');
+  console.log('Star limit, 10 deployed, old saves, full-team swaps and uncapped reserves OK');
+  await p.evaluate(()=>{
+   const original=rng;
+   setupParty('taroman','suma','ham','mohawk');
+   run.party=[0,1,2,3];run.relics=['collector'];
+   const costs=[0,5];
+   rng=()=>costs.length?(costs.shift()+.5)/6:.42;
+   nextLevel();
+   check(run.phase==='route'&&run.taroman.ally===0&&run.taroman.enemy===5&&partyStars()===9,'draw on route entry, not prep');
+   check(run.party.length===4&&$('journey').textContent.includes('出撃コスト　★0'),'visible free cost');
+   check(collectorReward([0])===5&&uniqueMember(byKey.taroman)&&!canJoinLineup(byKey.taroman,run.owned),'collector and uniqueness use five stars');
+   check(unitGroup(templates[byKey.taroman])==='star5'&&unitGroup(templates[byKey.suma])==='star3','guide stars');
+   chooseRoute(0);
+   check(document.querySelector('.lineupCard[data-slot="0"] .unitStars').textContent==='★0','zero star marker');
+   const taro=deployTest().find(u=>u.type==='taroman'&&u.side===0);
+   check(deploymentCost(taro)===0&&battleStars(taro)===5&&hasBurstAccess(taro),'combat is always five');
+   run=readRun();run.phase='route';run.losses=1;showRun();chooseRoute(1);
+   check(run.taroman.ally===0&&run.taroman.enemy===5&&partyStars()===9,'stable redraw, retry and reload');
+   run.level++;costs.push(5,0);nextLevel();
+   check(run.party.join()==='0,1,3'&&partyStars()===9,'new cost keeps party order and skips an oversized unit');
+   run.routes[0].ids=[byKey.taroman,byKey.suma];showRun();
+   check(enemyStarTotal(run.routes[0])===3&&stageClearReward(run.routes[0])===6,'enemy zero cost and Suma reward');
+   check(document.querySelector('.enemyEntry').textContent.includes('タローマン ★0'),'enemy draw shown on route');
+   chooseRoute(0);
+   const foe=deployTest().find(u=>u.type==='taroman'&&u.side===1);
+   check(deploymentCost(foe)===0&&battleStars(foe)===5,'enemy combat is five');
+   for(let cost=0;cost<=5;cost++){
+    const finish=rollsFor(cost+1,6-cost);
+    run.level++;stageCosts();stageCosts();finish();
+    check(run.taroman.ally===cost&&run.taroman.enemy===5-cost,'independent draws '+cost);
+    rng=()=>0;
+    const ids=drawStarBudget([byKey.taroman,byKey.mohawk],8,8,cost);
+    check(ids[0]===byKey.taroman&&ids.length===9-cost&&enemyStarTotal({ids,taromanCost:cost})===8,'count enemy star budget '+cost);
+   }
+   rng=original;
+  });
+  console.log('Taroman ally/enemy costs, stage transition, zero stars, guide, combat and rewards OK');
   await p.evaluate(()=>{
    setupParty('ydf','blaster','ydf','blaster');
    run.stage.ids=[byKey.ydf,byKey.blaster,byKey.snowGolem];
    const [repeat,once]=shopCandidates().pickup;
    check(partyStars()===8&&run.party.length===4,'two stars each, duplicates deploy');
    check(repeat.length===2&&repeat.includes(byKey.ydf)&&repeat.includes(byKey.blaster)&&!once.length,'guards still in repeat pool');
-   check(stageClearReward(run.stage)===5,'two two-star guards and one summon');
+   check(enemyStarTotal(run.stage)===5&&stageClearReward(run.stage)===7,'two two-star guards, one summon and stage 2');
    check(enemyStarTotal({ids:['mohawk','clap','zeed','mina','kyle'].map(k=>byKey[k])})===15,'pre-battle stars only, no Kyle companions');
    check(enemyStarTotal({ids:[byKey.vishnul,byKey.brahmal,byKey.vishival]})===15,'three bosses at five stars each');
    const team=deployTest().filter(u=>u.side===0);
-   check(team.map(u=>u.hp).join()==='36,28,36,28'&&team.every(hasBurstAccess)&&battleFunds[0]===0,'guard HP and no star grants');
+   check(team.map(u=>u.hp).join()==='36,28,36,28'&&team.every(u=>!hasBurstAccess(u))&&battleFunds[0]===0,'guard HP and no star grants');
    for(const u of team)u.hp=0;
    check(resolveRescues(team).size===4,'both guards get rescue checks');
    check(unitGroup(templates[byKey.snowGolem])==='summon'&&!basics.includes(byKey.snowGolem)&&!pcs.includes(byKey.snowGolem),'snow golem summons only');
@@ -204,18 +241,57 @@ async function main(){
    startChristmasTrio(settings());
    const helper=summonedUnit({...templates[byKey.ham],side:0},settings());
    check(battleFunds.join()==='5,2'&&units.filter(isTrio).length===3,'no companion or boss grants');
-   check(canSpendBurst(helper,5)&&!canSpendBurst(helper,6),'summon cannot borrow');
+   check(!canSpendBurst(helper,1)&&!canRevive(helper),'summoned five-star has no combat bursts');
+   helper.pp=0;recoverOnPPFailure(helper);
+   hurt(helper,helper.hp+50);
+   check(!helper.pp&&!helper.hp&&battleFunds[0]===5,'summon spends no funds');
    afterBattle(0);
    check(run.clearPay.collector===5,'collector uses deployed Kyle, not trio battle cost');
    mode='training';
    roster=['mohawk','ydf','zeed','mina','kyle'].map((key,i)=>({...templates[byKey[key]],id:nextId++,side:i%2,x:i+1,y:1}));
    $('trainingFundsL').value=8;$('trainingFundsR').value=4;
-   startingUnits(settings());
+   units=startingUnits(settings());
    check(battleFunds.join()==='8,4','training funds on both sides');
+   const small=units.filter(u=>battleStars(u)<=2);
+   check(small.length===2&&units.filter(u=>battleStars(u)>=3).every(hasBurstAccess),'combat burst star threshold');
+   for(const v of small){
+    v.hp=1;v.pp=0;
+    tryRecoveryB(v);applyRecoveryB(v,'hp');recoverOnPPFailure(v);
+    check(!hasBurstAccess(v)&&!canRevive(v)&&!canSpendBurst(v,1)&&v.hp===1&&!v.pp,'no recovery or PP fallback '+v.name);
+    hurt(v,100);
+    check(!v.hp&&!v.reviveUsed&&!v.burstDebt&&battleFunds.join()==='8,4','no revival or fund use '+v.name);
+   }
+   setupParty('mohawk','ydf');run.sharedFactor=2;
+   unitCondition(0).hpMissing=7;unitCondition(1).ppMissing=7;
+   check(recoverBeforeStage(0,'hpMissing')===5,'one-star prep HPB');
+   run.phase='shop';
+   check(recoverBeforeStage(1,'ppMissing')===5&&run.sharedFactor===0,'two-star shop PPB');
    $('trainingFundsL').value=$('trainingFundsR').value=0;
    mode='rogue';
   });
   console.log('Budget migration, collector, carry, allocation and exclusions OK');
+  await p.evaluate(()=>{
+   setupParty('hamcel','suma');
+   run.funds=14;run.sharedFactor=6;
+   showRun();run=readRun();showRun();
+   check(run.funds===10&&run.sharedFactor===10,'return excess from old save once');
+   check(allocateFunds(-1),'withdraw at limit');
+   showRun();
+   const panel=document.querySelector('.fundControls'),[max,apply]=panel.querySelectorAll('button');
+   max.click();
+   check(panel.querySelector('input').value==='1','only space up to limit available');
+   apply.click();
+   check(run.funds===10&&run.sharedFactor===10,'prep maximum transfer');
+   const team=deployTest(),hero=team[0],foe=team.find(u=>u.side===1);
+   gainBattleFunds(hero,1,'test');
+   check(hero.earnedRd===0&&battleFunds[0]===10&&hero.haloFunds===2,'full shared funds, private reserve separate');
+   gainBattleFunds(foe,12,'test');
+   check(foe.earnedRd===8&&battleFunds[1]===10,'partial income only counts actual gain');
+   battleFunds[0]--;
+   gainBattleFunds(hero,1,'test');
+   check(hero.earnedRd===1&&battleFunds[0]===10,'earn again after spending');
+  });
+  console.log('Shared fund cap, migration, prep and both battle sides OK');
   await p.evaluate(()=>{
    const previous=rng,collector=journeyEvents.find(e=>e.id==='collector');
    for(const [limit,skill,payout] of [[10,null,5],[15,'威圧',7],[16,null,8],[15,'話術',0]]){
@@ -243,8 +319,8 @@ async function main(){
   await p.evaluate(()=>{
    setupParty('omerta','mohawk');
    const actor=ownedUnit(0),ev={silent:true};
-   for(const skill of ['威圧','話術']){
-    const info=eventSkillInfo(actor,skill,false,0);
+   {
+    const skill='威圧',info=eventSkillInfo(actor,skill,false,0);
     check(info.bonus===8&&info.label.includes('本職のスゴ味')&&!info.pp,'Omerta passive '+skill);
     const goal=info.value+8+4;
     let done=rollsFor(2,3,4);
@@ -255,12 +331,46 @@ async function main(){
     done=rollsFor(4,2);check(resolveEventSkill(0,skill,null,goal-1,true,ev).total===goal-2,'below-target reroll');done();
     done=rollsFor(2,2,2);check(resolveEventSkill(0,skill,null,99,false,ev).total<99,'stop after two retries');done();
    }
-   check(!eventSkillInfo(actor,'技術',false,0).bonus,'Omerta bonus only for two skills');
+   const speech=eventSkillInfo(actor,'話術',false,0);
+   const one=rollsFor(2);
+   check(!speech.bonus&&!speech.retry&&resolveEventSkill(0,'話術',null,99,false,ev).total===speech.value+2,'Omerta speech has no bonus or retry');
+   one();
    const need=eventSkillInfo(actor,'威圧',false,0).value+8+eventSkillInfo(ownedUnit(1),'威圧',false,1).value+7;
    const done=rollsFor(2,3,3,4);
    const result=settleRequest({name:'test',skill:'威圧',need,reward:8},[0,1]);
    done();
    check(result.total===need&&result.paid===8&&result.rolls[0].split('本職のスゴ味').length===3,'reroll only the acting member’s share on team failure');
+   setupParty('kagami','jill');
+   for(const [slot,skill,bonus,tries,label] of [
+    [0,'閃き',8,2,'スフィンクスの叡智'],
+    [1,'威圧',4,1,'恐怖は新時代の鐘を鳴らす'],
+    [1,'隠密',4,1,'恐怖は新時代の鐘を鳴らす']
+   ]){
+    const unit=ownedUnit(slot),base=derive(unit).exploration.checks[skill];
+    const info=eventSkillEstimate(unit,skill,false,slot,ev);
+    check(info.score===base+bonus+3.5&&info.label.includes(label),'preview '+skill);
+    const stop=rollsFor(...Array(tries).fill(2),4);
+    const r=resolveEventSkill(slot,skill,null,base+bonus+4,false,ev);
+    stop();
+    check(r.total===base+bonus+4&&r.detail.split(label).length===tries+1,'retry '+skill);
+    const fail=rollsFor(...Array(tries+1).fill(2));
+    resolveEventSkill(slot,skill,null,99,false,ev);fail();
+   }
+   check(eventSkillInfo(ownedUnit(0),'俊敏',false,0).bonus===12,'Kagami retains paid boost');
+   for(const skill of ['察知','俊敏']){
+    const unit=ownedUnit(1),base=derive(unit).exploration.checks[skill],status=nextDeployment(1);
+    status.c.ppMissing=status.maxPP-3;
+    const info=eventSkillEstimate(unit,skill,false,1,ev);
+    check(info.score===base+2+7&&info.dice===2&&nextDeployment(1).pp===3,'Jill preview '+skill);
+    const pay=rollsFor(3,4);
+    const job=settleRequest({skill,need:base+9,reward:4},[1]);
+    pay();
+    check(job.paid===4&&job.total===base+9&&nextDeployment(1).pp===0,'Jill request '+skill);
+    status.c.ppMissing=status.maxPP-2;
+    const skip=rollsFor(3);
+    check(resolveEventSkill(1,skill,null,99,false,ev).total===base+3&&nextDeployment(1).pp===2,'Jill insufficient PP '+skill);
+    skip();
+   }
    for(const id of ['cart','factoryCart','districtCart']){
     setupParty('officer','ham','mohawk','officer');
     run.phase='event';run.event={id,line:99,target:'girl',action:'attack'};
@@ -270,7 +380,52 @@ async function main(){
     check([...list.options].map(o=>o.value).join()==='1,0,3,2'&&list.options[0].text.includes('増強アンプル'),'expected damage order '+id);
    }
   });
-  console.log('Omerta checks, group retries and expected damage order on all carts OK');
+  console.log('Kagami, Jill and Omerta exploration, costs, group retries and expected damage order on all carts OK');
+  await p.evaluate(()=>{
+   setupParty('ydf','totori');
+   let finish=rollsFor(1,3);
+   const hit=()=>eventDamageResult(ownedUnit(0),0,nextDeployment(0).hp,nextDeployment(0).hp,false);
+   check(hit().includes('蘇生成功')&&unitCondition(0).rescues===1&&nextDeployment(0).hp===1,'event rescue at zero');
+   finish();
+   finish=rollsFor(3);
+   check(eventDamageResult(ownedUnit(0),0,1,21,false).includes('目標20')&&run.owned.join()===String(byKey.totori),'severe damage once, rising target, remove slot');
+   finish();
+   setupParty('mohawk','totori');
+   unitCondition(1).dispatch={name:'test',until:3};run.party=[0];
+   check(hit().includes('最後の1人')&&nextDeployment(0).hp===1&&!unitCondition(0).rescues,'protect last available member');
+   setupParty('taroman');run.taroman={level:run.level,ally:0,enemy:1};
+   check(hit().includes('HP1で復帰')&&!unitCondition(0).rescues,'free Taroman keeps high-star protection');
+   setupParty('mohawk','totori');
+   const before=JSON.stringify(run);
+   eventDamageResult(ownedUnit(0),0,1,8,true);
+   check(before===JSON.stringify(run),'event gallery leaves roster intact');
+   for(const id of ['cart','factoryCart','districtCart','beauty']){
+    setupParty('mohawk','totori');
+    run.party=[0];run.phase='event';run.event={id,line:99,target:'girl',action:'block',part:'retry',method:'力技'};
+    unitCondition(0).hpMissing=nextDeployment(0).maxHP-1;
+    const host=node('div');
+    journeyEvents.find(e=>e.id===id).render(host);
+    host.querySelector('select').value='0';
+    const attempt=id==='beauty'?[1,6]:[]; // 8 + 1 - 6 fails the rescue attempt.
+    rng=()=>attempt.length?(attempt.shift()-.5)/6:.49;
+    host.querySelector('.eventOption.primary').click();
+    if(id==='beauty')for(let n=0;n<3;n++)host.querySelector('.alleyLine').click();
+    check(host.textContent.includes('蘇生失敗、ロスト'),'show event result on first play '+id);
+    const report=run.event.result?.report||run.event.damage;
+    check(report?.includes('蘇生失敗、ロスト')&&run.owned.join()===String(byKey.totori)&&run.party.join()==='0','event loss, bench cannot help '+id);
+    run=readRun();check(run.owned.length===1,'persist result '+id);
+   }
+   setupParty('mohawk');
+   run.phase='event';run.event={id:'districtCart',target:'girl',line:99,action:'block'};
+   unitCondition(0).hpMissing=nextDeployment(0).maxHP-1;
+   const district=node('div');
+   journeyEvents.find(e=>e.id==='districtCart').render(district);
+   district.querySelector('.eventOption.primary').click();
+   check(!run.owned.length&&run.event.invite?.id===byKey.hamcel,'incoming ally prevents last member exception');
+   finishInterlude();
+   check(run.owned.join()===String(byKey.hamcel)&&run.party.join()==='0','newcomer can deploy');
+  });
+  console.log('Event rescue, severe injuries, lost slots, last fighter and all four event choices OK');
   await p.evaluate(()=>{
    setupParty(...Array(10).fill('mohawk'));
    run.phase='shop';showRun();
@@ -365,11 +520,11 @@ async function main(){
   });
   console.log('Kagami shot return, hit timing, resisted stop, melee and thrown attacks OK');
   await p.evaluate(()=>{
-   setupParty('kyle','hamcel','apostle');
+   setupParty('kyle','hamcel','zeed');run.starUpgrades=2;run.party=[0,1,2];
    allocateFunds(3);prepareRoster();
    units=startingUnits(settings());
    startChristmasTrio(settings());
-   const [kyle,hamcel,generic,enemy]=units,tony=units.find(u=>u.type==='tony');
+   const [kyle,hamcel,zeed,enemy]=units,tony=units.find(u=>u.type==='tony');
    rng=()=>0;
    check(battleFunds.join()==='3,2'&&hamcel.haloFunds===3,'team funds and private reserve');
    const startRage=kyle.rageNow;
@@ -381,14 +536,12 @@ async function main(){
    check(battleFunds[0]===1&&tony.pp===10&&!canSpendBurst(tony,2),'no borrowing on additional entry');
    hamcel.hp=5;tryRecoveryB(hamcel);
    check(hamcel.hp===15&&hamcel.haloFunds===2&&battleFunds[0]===0&&!hamcel.burstDebt,'common 1 then private 1');
-   generic.hp=1;generic.pp=generic.s.pp;tryRecoveryB(generic);
-   check(generic.hp===6&&battleFunds[0]===-1&&generic.burstDebt===1&&hamcel.haloFunds===2,'one-star cannot take private funds');
-   hurt(generic,generic.hp);
-   check(generic.hp===Math.ceil(generic.s.hp/2)&&battleFunds[0]===-4&&generic.burstDebt===4&&generic.reviveUsed,'one-star revival');
+   hurt(zeed,zeed.hp+20);
+   check(zeed.hp===Math.ceil(zeed.s.hp/2)&&battleFunds[0]===-4&&zeed.burstDebt===4&&zeed.reviveUsed&&hamcel.haloFunds===2,'three-star revival cannot take private funds');
    tryRecoveryB(hamcel);
    check(battleFunds[0]===-4&&hamcel.haloFunds===0&&!hamcel.burstDebt,'private funds before borrowing');
    critical(kyle,100);
-   check(battleFunds[0]===-3&&generic.burstDebt===4,'income does not erase penalty');
+   check(battleFunds[0]===-3&&zeed.burstDebt===4,'income does not erase penalty');
    kyle.pp=0;applyRecoveryB(kyle,'pp');
    check(kyle.burstDebt===2&&battleFunds[0]===-5&&!canSpendBurst(hamcel,1),'floor shared by team');
    hurt(enemy,enemy.hp);
@@ -481,8 +634,8 @@ async function main(){
   });
   console.log('Both teams: revival at 0, -19, -20, below -20, faint, armor OK');
   await p.evaluate(()=>{
-   // Test end-of-battle rescues after the one-use revival burst has been spent.
-   const fallenParty=()=>deployTest().map(u=>{if(unitCategory(u)==='generic')u.reviveUsed=true;return u});
+   // Low-star units proceed directly to the post-battle rescue check.
+   const fallenParty=deployTest;
    setupParty('apostle','apostle','totori');
    run.positions[2]={x:2,y:3};
    const first=unitCondition(0),second=unitCondition(1);
@@ -598,7 +751,35 @@ async function main(){
    check(run.shop.page==='party'&&partyStarLimit()===12&&partyStars()===12,'shop resume');
    run.phase='prep';showRun();
    check(partyStars()===12&&run.party.length===5,'deployment capacity retained');
-   setupParty('kyle');check(partyStarLimit()===10,'new run');
+   setupParty('zeed');run.phase='shop';run.level=6;run.sharedFactor=40;run.stage.shopKind='niji';
+   run.clearPay={level:6,base:0};showRun();
+   const partyTab=()=>document.querySelector('.shopTabs [data-page=party]').click();
+   const invest=()=>document.querySelector('[data-shop-key=invest]');
+   partyTab();invest().click();buy().click();invest().click();
+   check(run.sharedFactor===25&&partyStarLimit()===11&&reservedStars()===4&&run.relicPurchases===0,'repeated investments and instant expansion');
+   run=readRun();showRun();
+   check(run.starInvestments[8]===4&&document.querySelector('.starSchedule').textContent.includes('ステージ8クリアで★＋4'),'reservation saved');
+   const win=level=>{
+    run.level=level;delete run.shop;run.stage.shopKind='clinic';deployTest();afterBattle(0);enterRewards();partyTab();
+   };
+   win(7);
+   check(partyStarLimit()===11&&!invest().disabled,'first win, last eligible shop');
+   invest().click();
+   check(run.starInvestments[9]===2&&reservedStars()===6,'overlapping investments');
+   run.level=8;delete run.shop;deployTest();afterBattle(1);
+   check(partyStarLimit()===11&&reservedStars()===6,'loss does not mature investments');
+   win(8);
+   check(!invest()&&partyStarLimit()===15&&reservedStars()===2&&document.querySelector('.rescueSummary').textContent.includes('★11 → ★15'),'payout after second clear');
+   run=readRun();showRun();
+   check(partyStarLimit()===15&&!expandParty(true),'no duplicate payout or late orders');
+   win(9);
+   check(!invest()&&partyStarLimit()===17&&!reservedStars()&&expandParty(),'last payout before final battle, instant still available');
+   setupParty('zeed');run.phase='shop';run.starUpgrades=17;run.sharedFactor=21;run.clearPay={level:2,base:0};showRun();
+   partyTab();invest().click();
+   check(invest().disabled&&!expandParty(true)&&canExpandParty()&&run.sharedFactor===16,'one star left after reservation');
+   buy().click();
+   check(!expandParty()&&buy().disabled&&partyStarLimit()+reservedStars()===30&&run.sharedFactor===11,'reservation counts for cap');
+   setupParty('kyle');check(partyStarLimit()===10&&!reservedStars(),'new run');
    setupParty('mohawk','ydf','zeed');run.phase='shop';run.party=[0,1];run.sharedFactor=12;run.clearPay={level:run.level,base:0};
    showRun();
    document.querySelector('.shopTabs [data-page=give]').click();
@@ -621,9 +802,12 @@ async function main(){
    fundButton('give-5').click();
    check(run.funds===5&&run.sharedFactor===7,'quick allocation');
    fundButton('give-all').click();
-   check(run.sharedFactor===0&&fundButton('give-all').disabled&&!fundButton('return-1').disabled,'withdraw even with no budget');
+   check(run.funds===10&&run.sharedFactor===2&&fundButton('give-all').disabled&&!fundButton('return-1').disabled,'shop caps transfer and leaves excess in budget');
+   check(!allocateFunds(1),'direct transfer cannot exceed cap');
    fundButton('return-1').click();
-   check(run.funds===11&&run.sharedFactor===1,'withdraw partial amount');
+   check(run.funds===9&&run.sharedFactor===3,'withdraw partial amount');
+   setAmount(2);
+   check(fundButton('give-custom').disabled&&!fundButton('return-custom').disabled,'custom amount respects headroom');
    for(const [count,price,left] of [[0,5,5],[4,5,1],[5,6,6],[10,6,1],[11,7,7],[17,7,1],[18,8,8]]){
     run.relicPurchases=count;
     check(relicPrice()===price&&relicPricing().remaining===left,'relic price at '+count);
@@ -796,8 +980,7 @@ async function main(){
    const {pp,rageNow}=zeed;
    const margin=value=>(dice=0,con=0)=>value+dice*3.5+con;
    check(boost(zeed,'命中',margin(0))===1&&blue.points===147&&zeed.pp===pp&&zeed.rageNow===rageNow+3,'AE paid in morale raises rage without PP use');
-   hurt(guard,guard.hp+50);settleMoraleDowns();
-   check(guard.hp>0&&guard.burstDebt===4&&blue.points===147,'two-star immediate revival costs four, no morale loss');
+   check(!canSpendBurst(guard,1),'two-star cannot borrow');
    hurt(guard,guard.hp+50);settleMoraleDowns();updateMoraleBars();
    const checkLoss=cost=>Math.abs(moralePercent(blue)-(49-20*cost/14))<1e-8&&Math.abs(moralePercent(red)-(50+20*cost/14))<1e-8;
    check(blue.totalCost===14&&blue.costs.size===5&&checkLoss(2)&&$('blueMorale').getAttribute('aria-valuenow')==='46.1','weighted loss and kill');
@@ -1299,35 +1482,51 @@ async function main(){
    let seed=472;
    rng=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296};
    for(const key of ['L','R']){
-    check([...$('size'+key).options].filter(o=>!o.disabled).at(-1).value==='15','training size options');
-    for(const kind of ['star1','star2','star3','star4','star5','boss',...(key==='R'?['summon']:[])]){
+    check([...$('size'+key).options].filter(o=>!o.disabled).at(-1).value==='10','training size options');
+    for(const kind of ['star0','star1','star2','star3','star4','star5','boss',...(key==='R'?['summon']:[])]){
      document.querySelector('input[name="category'+key+'"][value="'+kind+'"]').click();
      const options=[...$('preset'+key).options];
-     check(options.length>0&&options.every(o=>unitGroup(templates[+o.value])===kind),'picker '+key+kind);
+     const star=kind.startsWith('star');
+     check(options.length>0&&options.every(o=>unitGroup(templates[+o.value])===kind||star&&+o.value===byKey.taroman),'picker '+key+kind);
+     check(options.filter(o=>+o.value===byKey.taroman).length===Number(star),'manual Taroman '+kind);
+     if(star){
+      $('preset'+key).value=String(byKey.taroman);
+      $('add'+key).click();
+      const u=roster.find(v=>v.id===selected);
+      check(u.type==='taroman'&&deploymentCost(u)===+kind.slice(4)&&battleStars(u)===5,'manual cost '+kind);
+      $('remove'+key).click();
+     }
     }
    }
    const set=(id,n)=>{$(id).value=String(n);$(id).dispatchEvent(new Event('change'))};
-   set('autoStar2',15);$('autoAlly').click();
-   check(roster.filter(u=>u.side===0&&unitStars(u)===2).length===15,'repeatable training two-star units');
-   set('autoGeneric',15);set('autoStar2',2);set('autoStar3',3);set('autoStar4',3);set('autoStar5',1);
-   check(trainingTotal()===15&&Number($('autoGeneric').value)===6,'limit auto selection');
+   set('autoStar2',10);$('autoAlly').click();
+   check(roster.filter(u=>u.side===0&&unitStars(u)===2).length===10,'repeatable training two-star units');
+   set('autoGeneric',10);set('autoStar2',2);set('autoStar3',3);set('autoStar4',3);set('autoStar5',1);
+   check(trainingTotal()===10&&Number($('autoGeneric').value)===1,'limit auto selection');
    for(const terrain of ['city','plant']){
     $('terrain').value=terrain;
-    $('autoAlly').click();set('autoSize',15);$('autoEnemy').click();
+    $('autoAlly').click();set('autoSize',10);$('autoEnemy').click();
     const blue=roster.filter(u=>u.side===0);
-    check([1,2,3,4,5].map(n=>blue.filter(u=>unitStars(u)===n).length).join()==='6,2,3,3,1','auto star split');
-    check(roster.length===30&&validTrainingRoster(roster)&&roster.every((u,i)=>roster.slice(0,i).every(v=>distance(v,u)>.6)),'15 vs 15 '+terrain);
+    check([1,2,3,4,5].map(n=>blue.filter(u=>unitStars(u)===n).length).join()==='1,2,3,3,1','auto star split');
+    check(roster.length===20&&validTrainingRoster(roster)&&roster.every((u,i)=>roster.slice(0,i).every(v=>distance(v,u)>.6)),'10 vs 10 '+terrain);
     check($('addL').disabled&&$('addR').disabled,'manual add disabled');
     check(!validTrainingRoster([...blue,blue[0]]),'per-team validation');
    }
    $('save').click();set('sizeL',1);set('sizeR',1);
    check(roster.length===2,'reduce teams');
    $('load').click();
-   check(roster.length===30&&validTrainingRoster(roster),'save and load 15 per side');
+   check(roster.length===20&&validTrainingRoster(roster),'save and load 10 per side');
+   const old=JSON.parse(localStorage.getItem('yggBattleV1'));
+   const ids=roster.map(u=>u.id).join();
+   for(const side of [0,1])for(let i=0;i<5;i++)old.roster.push({...roster.find(u=>u.side===side),id:nextId++});
+   localStorage.setItem('yggBattleV1',JSON.stringify(old));
+   set('sizeL',1);set('sizeR',1);$('load').click();
+   check(roster.map(u=>u.id).join()===ids&&$('result').textContent.includes('10体'),'trim both sides of legacy training saves');
+   check(JSON.parse(localStorage.getItem('yggBattleV1')).roster.length===30,'reading old save does not overwrite it');
    start();
-   check(state==='running'&&battleMorale.every(m=>m.size===15),'full training teams start');
+   check(state==='running'&&battleMorale.every(m=>m.size===10),'full training teams start');
   });
-  console.log('Training star filters, auto formation, 15 per side and save / load OK');
+  console.log('Training star filters, auto formation, 10 per side and save / load OK');
   const waitForSpectra=n=>p.waitForFunction(count=>visibleSpectra.size===count,n,{polling:25,timeout:3000});
   await waitForSpectra(2);
   await p.setViewportSize({width:320,height:720});
@@ -1392,15 +1591,15 @@ async function main(){
    rng=()=>.99;assignRouteShops(routes,1);
    check(routes.every(isNiji),'duplicate shops can occur');
    rng=()=>.4;
-   setupParty('officer','ham','zeed','mohawk');
+   setupParty('officer','ham','zeed','mohawk');run.party=[0,1,2]; // Keep a reserve after both dispatched slots.
    run.stage.shopKind='regular';run.phase='shop';run.clearPay={level:2,base:5};run.sharedFactor=12;
    showRun();
    const tab=key=>document.querySelector('.shopTabs [data-page='+key+']');
    check(tab('requests')&&!tab('goods')&&run.shop.requests.length===3,'request shop');
    check(run.shop.requests.every(j=>j.duration===1),'standard requests');
-   check(requestBoard[0].length===7&&requestBoard[0].filter(j=>j[2]===8).length===6&&
+   check(requestBoard[0].length===7&&requestBoard[0].every(j=>j[2]===10)&&
     requestBoard[0].some(([name,skill,need])=>name==='…あいつどこ行った？'&&skill==='幸運'&&need===10)&&
-    requestBoard[1].every(j=>j[2]===14)&&requestBoard[2].every(j=>j[2]===30),'updated request board');
+    requestBoard[1].every(j=>j[2]===16)&&requestBoard[2].every(j=>j[2]===40),'updated request board');
    run.shop.stock.push('speed');
    check(!buyRelic('speed'),'broker no sales');
    run.shop.stock=[];
@@ -1420,12 +1619,18 @@ async function main(){
    check(!dismissUnit(1)&&!treatAtShop(1)&&!recoverBeforeStage(1,'hpMissing'),'away members protected');
    tab('care').click();check(document.querySelectorAll('.shopMember').length===2,'care candidates');
    tab('party').click();check(document.querySelector('.lineupCard[data-slot="1"] .unitSelect').disabled,'cannot add away');
+   const iconSlots=()=>[...document.querySelectorAll('#runIcons .unitIcon')].map(b=>b.dataset.slot).join();
+   check(iconSlots()==='0,3,1,2'&&document.querySelectorAll('#runIcons .onRequest').length===2,'deployed, reserves, then away icons');
+   const away=document.querySelector('.shopList .dispatched');
+   check(away.children.length===2&&away.textContent.includes('ステージ4クリアで帰還')&&away.textContent.includes(job.name),'dispatches have a separate group and due date');
+   check(away.previousElementSibling.textContent.includes('出撃不可')&&away.previousElementSibling.previousElementSibling.children.length===1,'reserve count excludes dispatches');
    check(dismissUnit(0)&&dispatchOf(0).until===4&&dispatchOf(1).until===4&&run.party.join()==='2','dismissal preserves jobs');
    check(!dismissUnit(2),'keep last available member');
    const list=node('select');addSkillOptions(list,run.owned,'力技',false);
    check(list.options.length===1&&list.value==='2'&&!rollEventSkill(0,'力技',null,10),'only present actors');
    delete run.shop;run.phase='prep';run.level=3;run.party=[0,1,2];showRun();
-   check(run.party.join()==='2','deployment filter');
+   check(run.party.join()==='2'&&iconSlots()==='2,0,1','deployment filter and order');
+   check(document.querySelectorAll('.dispatched .unitSelect:disabled').length===2&&!document.querySelector('.dispatched .factorRecovery'),'no controls for away members');
    openDeployment();start();
    check(!units.some(u=>u.side===0&&[0,1].includes(u.slot)),'absent from battle');
    afterBattle(1);
@@ -1450,6 +1655,7 @@ async function main(){
    run=readRun();showRun();
    check(!document.querySelector('#journey .returning')&&document.querySelector('#journey .rescueSummary').textContent.includes('13Rd'),'return animation once, summary persists');
    check(run.sharedFactor===settled&&!dispatchOf(0)&&run.requestResults.length===1,'return saved once before entering shop');
+   check(!document.querySelector('#runIcons .onRequest'),'remove away indicators on return');
    setupParty('kagami','officer','officer','mohawk');
    run.phase='shop';run.clearPay={level:2,base:10};run.sharedFactor=10;run.relics=['socrates'];
    showRun();
@@ -1465,12 +1671,28 @@ async function main(){
    check(run.sharedFactor===20&&availableSlots().length===4&&run.returnReport.includes('失敗')&&run.returnReport.includes('倍差成功'),'failure returns, shared double bonus once');
    returnDispatches([]);
    check(run.sharedFactor===20&&nRolls===7,'no second reward or roll');
+   for(const [roll,expected] of [[0,'8,12,30'],[.5,'10,16,40'],[.999,'12,20,50']]){
+    rng=()=>roll;
+    check(newRequests().map(j=>j.need).join()===expected,'request target bounds '+roll);
+   }
+   check(requestTarget(8,0,0)===8,'minimum request target');
+   const spread=[new Set(),new Set(),new Set()];
+   for(let i=0;i<315;i++){
+    rng=()=>(i+.5)/315;
+    newRequests().forEach((job,tier)=>spread[tier].add(job.need));
+   }
+   check(spread.map(values=>values.size).join()==='5,9,21','all integer targets appear');
    rng=()=>.01;
-   for(const [level,max,prices] of [[6,3,'7,12,17'],[7,2,'5,9,13'],[8,1,'3,6,9']]){
+   for(const [level,max,prices] of [[6,3,'6,10,14'],[7,2,'4,7,10'],[8,1,'2,4,6']]){
     run.level=level;
     const board=newRequests();
     check(board.length===3&&board.every(j=>j.duration===max)&&board.map(j=>j.reward).join()===prices,'last return and reward '+level);
    }
+   for(const [roll,prices] of [[.5,'3,6,9'],[.999,'4,8,12']]){
+    rng=()=>roll;
+    check(newRequests().map(j=>j.reward).join()===prices,'request reward spread '+roll);
+   }
+   rng=()=>.01;
    run.level=9;check(!newRequests().length,'no jobs after stage nine');
    assignRouteShops(routes,9);
    check(routes.every(isClinic),'stage nine lower draw');
@@ -1479,13 +1701,19 @@ async function main(){
    setupParty('officer','ham');
    run.level=8;run.phase='shop';run.clearPay={level:8,base:10};run.stage.shopKind='regular';
    showRun();
+   const targets=run.shop.requests.map(j=>j.need);
+   check(targets.join()==='12,20,50','randomized targets on board');
+   rng=()=>.01;
+   run=readRun();showRun();
+   check(run.shop.requests.map(j=>j.need).join()===targets.join(),'posted targets survive resume');
+   check(run.shop.requests.map(j=>j.reward).join()==='4,8,12','posted amounts survive resume');
    const last=run.shop.requests[0];
    Object.assign(last,{skill:'力技',need:1,duration:2,reward:5});
    check(!dispatchRequest(last,[0]),'reject stale two-battle job at stage eight');
    storeRun();run=readRun();showRun();
    const shortened=run.shop.requests[0];
    check(shortened.duration===1&&shortened.reward===3&&dispatchRequest(shortened,[0]),'saved board shortened before dispatch');
-   check(dispatchOf(0).until===9,'last job due before final preparation');
+   check(dispatchOf(0).until===9&&dispatchOf(0).need===shortened.need,'last job keeps its target until return');
    run.party=[1];delete run.shop;run.level=9;nextLevel();
    run.routes[0].shopKind='regular';run.routes[1].shopKind='clinic';run.routes[2].shopKind='niji';
    storeRun();run=readRun();showRun();
@@ -2216,9 +2444,9 @@ async function main(){
      check(run.stage===run.routes[0]&&activeRelics(1).join()===keys.join(),'enemy loadout saved');
      deployTest();
      const base=stageClearReward(run.stage);
-     check(base===3&&clearRewardPreview(run.stage,run.party)==='クリア報酬 ＋3Rd','preview uses enemy stars only');
+     check(base===3+level&&clearRewardPreview(run.stage,run.party)==='クリア報酬 ＋'+base+'Rd（ステージ＋'+level+'Rd含む）','preview includes stage bonus');
      afterBattle(0);
-     check(!('levelBonus' in run.clearPay)&&!clearPayText().includes('ステージ＋'),'no stage bonus in report');
+     check(run.clearPay.levelBonus===level&&clearPayText().includes('ステージ＋'+level+'Rd'),'stage bonus in report');
      const snapshot=JSON.stringify(run);
      afterBattle(0);
      check(JSON.stringify(run)===snapshot&&run.relicPurchases===3,'settle once without advancing price');
@@ -2368,6 +2596,42 @@ async function main(){
      startMorale();
      return units;
     }
+    {
+     const [u,a,b]=setup('suma'),ally=make('suma',4,0,3.2);
+     units.push(ally);ally.hp=ally.s.hp=500;ally.rageNow=70;u.rageNow=70;
+     startMorale();
+     const before=battleMorale[0].points;
+     sumaTurn(u,a,[a,b],.01);
+     check(u.weaponPose==='quakeField'&&rolls.join()==='1,2,3,4','quake field: one aim, both enemies and other ally dodge '+rolls);
+     check(u.hp===500&&u.pp===41&&u.rageNow===79&&battleMorale[0].points===before,'quake field: no self damage or extra AE cost');
+     check(a.hp<500&&b.hp<500&&ally.hp<500,'quake field: other allies still affected');
+    }
+    for(const [key,kind] of [['viznar','rocket'],['taroman','myth']]){
+     for(const selfFirst of [true,false]){
+      const [u,enemy,ally]=setup(key);
+      ally.side=0;
+      u.miracle=1;u.s.evade=u.s.ss=100;
+      const strike=prepareAreaAttack(u,kind==='myth',kind,{mods:['areaCast']});
+      const selfStrike=()=>{
+       strike(u);
+       if(kind==='myth')check(logs.at(-1)?.includes('自動命中で混乱'),'myth self-hit log');
+      };
+      if(selfFirst)selfStrike();
+      strike(enemy);
+      if(!selfFirst)selfStrike();
+      strike(ally);
+      check(rolls.join()==='1,2,3'&&u.miracle===1,kind+' self auto hit, shared aim and two independent defenses '+rolls);
+      if(kind==='myth')check(u.confused&&u.hp===500,kind+' self confusion only');
+      else check(u.hp<500&&u.selfDamage===500-u.hp,kind+' self damage');
+     }
+    }
+    for(const mark of [50,70]){
+     const [u]=setup('suma');
+     u.caution=0;u.rageNow=mark-1;
+     const before=battleMorale[0].points;
+     die=()=>1;rage(u,1);die=()=>3;
+     check(u.hp<500&&u.rageNow===mark&&u.pp===50&&battleMorale[0].points===before&&!rolls.length,'rage self damage without evasion at '+mark);
+    }
     for(const key of ['cherry','kyle','grigori','mina','eggra','snowGiant','salt','vishival','taroman']){
      const [u,a,b]=setup(key);
      let expected='1,2,3';
@@ -2420,6 +2684,15 @@ async function main(){
     die=()=>3;rng=()=>.95;attackPower=()=>30;
     rollCheck=(actor,n,lucky,record)=>{if(record)record.total=0;return 0};
     opposedInputs=(...args)=>({...original.opposedInputs(...args),hit:50,targetHit:0,evade:args[1].id===2?36:3});
+    {
+     const u=make('viznar',1,0),friend=make('mohawk',2,0),foe=make('mohawk',3,1);
+     units=[u,friend,foe];iceWalls=[];drums=[];effects=[];time=2;
+     for(const v of units){v.hp=v.s.hp=500;v.s.def=7;v.rageNow=20}
+     startMorale();
+     const strike=prepareAreaAttack(u,false,'rocket',{mods:['areaCast']});
+     strike(friend);strike(u);strike(foe);
+     check(500-u.hp===23&&500-friend.hp===11&&500-foe.hp===23,'rocket self full, ally normal, enemy double after armor');
+    }
     for(const [key,kind,ability,mods,expected] of [
      ['snowGiant','avalanche',false,[],[11,23]],
      ['suma','quakeField',true,[],[11,23]],

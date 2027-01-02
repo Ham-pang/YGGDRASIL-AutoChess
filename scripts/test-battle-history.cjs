@@ -53,14 +53,14 @@ async function main(){
   assert(!(await find('.historyPage').innerText()).includes('自動対戦'));
   const training=(await read()).training;
   assert.equal(training.length,2);
-  assert.deepEqual(training.at(-1).openingFunds,[7,11]);
+  assert.deepEqual(training.at(-1).openingFunds,[7,10]);
   assert(!JSON.stringify(training).includes('SecretPlayerName'));
   const dev=await b.newPage({offline:true});
   await dev.addInitScript(()=>{window.yggBenchmark=true;window.requestAnimationFrame=()=>0});
   await dev.goto(url);
   const config={input:training.at(-1),repeats:3,compare:'hitDie',seed:10};
   const sim=await dev.evaluate(simulate,config);
-  assert.deepEqual(await dev.evaluate(()=>[0,1].map(openingFunds)),[7,11]);
+  assert.deepEqual(await dev.evaluate(()=>[0,1].map(openingFunds)),[7,10]);
   assert.equal(sim.trials.length,3);assert.equal(sim.trials[0].fights.length,2);
   assert.deepEqual(sim,await dev.evaluate(simulate,config));
   const checked=await dev.evaluate(()=>{
@@ -144,8 +144,8 @@ async function main(){
   assert.deepEqual(rules.rates,[50,50,15,30]);
   assert.deepEqual(rules.fallback,[0,2]);
   assert.deepEqual(rules.agi,[14,10]);
-  assert.deepEqual(rules.rewards,[8,11,12,5]);
-  assert.equal(rules.balance,13);
+  assert.deepEqual(rules.rewards,[8,11,12,5].map(stars=>stars+7));
+  assert.equal(rules.balance,13+7);
   assert.deepEqual(rules.invalid,[false,false,false]);
   assert.deepEqual(rules.tooShort,[undefined,undefined,1]);
   await dev.close();await close();
@@ -201,6 +201,7 @@ async function main(){
    buyRelic(stock[1]);buyRelic(stock[2]);
    document.querySelector('.shopTabs [data-page="party"]').click();
    document.querySelector('[data-shop-key="expand"]').click();
+   document.querySelector('[data-shop-key="invest"]').click();
    document.querySelector('.shopTabs [data-page="give"]').click();
    for(const amount of [1,3,-2]){
     const input=document.querySelector('.shopCustom input');
@@ -258,7 +259,7 @@ async function main(){
   assert(fights[1].after.relics.includes('speed')&&!expected.stock.includes('speed'));
   assert.deepEqual(stage.enemyRelics,['speed']);
   assert.equal(fights[2].reward.lootRd,5);
-  assert.equal(fights[2].reward.level,stageStars+extraReward+5);
+  assert.equal(fights[2].reward.level,stageStars+fights[2].level+extraReward+5);
   assert.equal(await p.evaluate(r=>yggHistoryFormat.forCloud(r).reward.level,fights[2]),fights[2].reward.level);
   assert.equal(expected.hasMvp,false);
   const trio=[...fights[1].members,...fights[1].reinforcements].filter(m=>['kyle/','tony/','rain/'].includes(m.key)&&m.side===0);
@@ -278,11 +279,14 @@ async function main(){
   await find('.historyShopStats>summary').click();
   assert((await find('.historyShopStats').innerText()).includes('5.0Rd'));
   assert.deepEqual(of('buy').filter(r=>r.relic).map(r=>r.relic),expected.stock);
-  assert.deepEqual(of('buy').map(r=>r.cost),[5,5,5,5]);
+  assert.deepEqual(of('buy').map(r=>r.cost),[5,5,5,5,5]);
   assert.equal(of('buy')[2].balance,expected.balance-15);
   const upgrade=await p.evaluate(r=>yggHistoryFormat.forCloud(r),of('buy')[3]);
   assert.equal(upgrade.key,'starUpgrade');assert.equal(upgrade.amount,11);
   assert.equal(upgrade.balance,expected.balance-20);
+  const investment=await p.evaluate(r=>yggHistoryFormat.forCloud(r),of('buy')[4]);
+  assert.equal(investment.key,'starInvestment');assert.equal(investment.amount,2);
+  assert.equal(investment.balance,expected.balance-25);
   assert.equal(of('shop')[0].roster[3].factor,undefined);
   assert.deepEqual(of('allocate').map(r=>r.delta),[1,3,-2]);
   assert.equal(of('allocate')[1].funds,of('shop')[0].funds+4);
@@ -297,7 +301,7 @@ async function main(){
   assert.equal(of('hireDecision').length,0);
   assert.equal(of('leave')[0].roster.length,11);
   const joinBonus=of('hire').reduce((n,r)=>n+(r.key==='kyle/'?5:['zeed/','saki/','girl/','carol/','workBot/'].includes(r.key)?3:0),0);
-  assert.equal(of('leave')[0].balance,expected.balance-20-2-2-10-6+joinBonus);
+  assert.equal(of('leave')[0].balance,expected.balance-25-2-2-10-6+joinBonus);
   assert.deepEqual(of('leave')[0].relics,['speed',...expected.stock]);
   assert.equal(of('dismiss')[0].unit.member,fights[1].members[2].member);
   assert.equal(fights[2].members[2].member,fights[1].members[3].member);

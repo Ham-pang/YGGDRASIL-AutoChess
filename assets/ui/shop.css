@@ -70,6 +70,13 @@ body[data-screen=run]:has(#journey[data-phase=shop] .clinicShop)::before{
 .shopRack{height:var(--shop-height);display:flex;flex-direction:column;gap:9px;padding:12px;background:linear-gradient(#332137,#1d1527)}
 .shopTabs{display:grid;grid-template-columns:1fr .72fr 1.2fr 1.2fr .72fr;gap:3px}
 .shopList[data-page=party]>*{flex-shrink:0}
+.shopList .starOffer .shopPrice{padding-inline:10px;white-space:nowrap}
+.formation>p.starSchedule{color:#96efcf;background:#102c35;padding:6px 10px;border-left:3px solid #61d7bd;font-size:14px;margin:0 0 8px}
+.shopList[data-page=party]{container-type:inline-size}
+@container (max-width:560px){
+ .shopList .starOffer .shopControls{grid-column:1/-1}
+ .shopList .starOffer .shopPrice{flex:1}
+}
 .shopList .formation h3{margin:7px 0 8px}
 .shopList .formation>p{font-size:14px;line-height:1.5;margin:10px 0}
 .shopList .lineup{gap:6px}
@@ -290,7 +297,20 @@ body[data-screen=run]:has(#journey[data-phase=shop] .nijiShop)::before{
 .requestMembers b{color:#ffdc8f;font-size:15px}
 .requestMembers [aria-pressed=true]{--metal:#275058;outline:2px solid #74eed4;outline-offset:-3px}
 .requestMembers [aria-pressed=true] small::after{content:'　✓ 選択中';color:#9affe8}
-.unitIcon.onRequest::after{content:'派遣';position:absolute;inset:auto 0 0;background:#241731e6;color:#ffda94;font-size:11px;pointer-events:none}
+#runIcons .unitIcon:not(.onRequest)+.onRequest{margin-left:9px}
+#runIcons .unitIcon.onRequest,.lineupCard.onRequest .unitSelect{
+ --frame:#ae8750;--lip:#ffd78e;--edge-dark:#685138;--base:#181826;
+ --metal:repeating-linear-gradient(135deg,#342d34 0 6px,#2b2630 6px 12px)
+}
+.onRequest img{filter:grayscale(1) brightness(.74)}
+#runIcons .onRequest :is(.icon,.iconHP){display:none}
+#runIcons .unitIcon.onRequest::after{
+ content:'派遣中';position:absolute;inset:auto 0 2px;z-index:1;pointer-events:none;
+ color:#ffdf98;background:#241c25f5;text-align:center;font-size:10px;line-height:14px;letter-spacing:0;white-space:nowrap
+}
+.lineupCard.onRequest .unitSelect{opacity:1;filter:none;color:#dad6df;grid-template-rows:1fr auto;cursor:not-allowed}
+.lineupCard.onRequest .dispatchDue{grid-column:1/-1;text-align:center;background:#211c26;color:#ffdf98;font-weight:700;padding:4px 0}
+.lineupCard.onRequest .unitIdentity small{color:#c4bac6}
 @media(max-width:580px){
  .requestHead{gap:4px;padding:5px}
  .requestHead button{padding-inline:6px;font-size:13px}
