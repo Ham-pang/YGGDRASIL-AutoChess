@@ -124,7 +124,7 @@ function summonDiarySister(u,dt){
   if(selected===fallen.id)selected=u.id;
  }
  const cfg=settings(),pos=openPosition(u.side,units.filter(v=>v.hp>0));
- const member=summonedUnit({...sisterTemplate,...pos,side:u.side,id:nextId++,diaryOwner:u.id},cfg);
+ const member=summonedUnit({...sisterTemplate,...pos,side:u.side,id:nextId++,diaryOwner:u.id},cfg,u);
  applyServantBonus(member,cfg);
  units.push(member);
  u.readAt=time;
@@ -159,7 +159,7 @@ function diaryAction(u,t,enemies){
 }
 function diaryShotPoint(u,from,t){
  t=shotTarget(u,t,from);
- const wall=attackWall(u,t,from);
+ const wall=shotWall(u,t,from);
  if(!wall)return {x:t.x,y:t.y};
  return {x:wall.x,y:from.y+(t.y-from.y)*(wall.x-from.x)/(t.x-from.x)};
 }

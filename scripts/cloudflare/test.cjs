@@ -80,7 +80,7 @@ async function main(){
    mode='rogue';beginRun();run.sharedFactor=25;run.options[0]=byKey.hamcel;showRun();
    document.querySelector('.unitChoice').click();
    unitCondition(0).givenName='DO_NOT_COLLECT';
-   const regular=run.routes.findIndex(s=>!isClinic(s));
+   const regular=1;run.routes[regular].shopKind='niji';
    run.routes[regular].terrain='duchamp';chooseRoute(regular);allocateFunds(4);allocateFunds(-2);openDeployment();start();
    const hero=units[0];
    if(hero.haloFunds!==1)throw Error('Expected a single hero reserve');

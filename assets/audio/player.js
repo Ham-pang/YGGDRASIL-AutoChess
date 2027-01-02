@@ -18,7 +18,7 @@ function createGameAudio($) {
     // 通常戦。戦場のキーをそのまま曲名の代わりに使う。
     roof:      song('BGM-184', -3.7, 873240, 17278435), // 闇夜に駆ける
     city:      song('BGM-113', -6.7, 3962384, 9254443),  // 気分上々ジャズ
-    factory:   song('BGM-168', -5.6, 3142126, 9139727),  // Attack of the Cyborg Legion
+    factory:   song('BGM-196', -7.5, 3075985, 8720771), // Archnemesis
     abandoned: song('CT-NV-23', -3.0, 0, 10084608),      // Concecutive Battle
     plant:     song('BGM-045', -4.3, 0, 4360320),        // Edge of the galaxy
     duchamp:   song('BGM-052', -4.9, 27964, 3580788),    // The entrance of Queen of fate
@@ -26,7 +26,7 @@ function createGameAudio($) {
 
     // ボス戦
     sessrumnir:      song('PKPK-008', -1.1, 732049, 2546542), // MusMus Quest ～戦闘～
-    sanFimon:        song('BGM-196', -7.5, 3075985, 8720771), // Archnemesis
+    sanFimon:        song('BGM-168', -5.6, 3142126, 9139727),  // Attack of the Cyborg Legion
     eclipse:         song('BGM-171', -7.3, 3124474, 5140423), // Fateful Encounter
     carolSummit:     song('BGM-069', -6.0, 998854, 7172846),   // ハクギン
     wastelandSummit: song('BGM-121', -6.8, 509358, 6122957),  // ロケンロー
@@ -43,7 +43,7 @@ function createGameAudio($) {
     'fullbox', 'zeed', 'stomp', 'forcePunch', 'hit', 'grenade', 'rocket', 'pod',
     'revenge', 'blaze', 'incinerate', 'flamer', 'gas', 'icicle', 'blizzard',
     'lightBeam', 'lightRush', 'drugGun', 'blaster', 'baton', 'blade', 'metalBurst',
-    'train', 'railHit', 'mental', 'stun', 'strike', 'miss', 'dice'
+    'train', 'railHit', 'mental', 'stun', 'strike', 'miss', 'dice', 'reportStamp'
   ]);
   const levels = {music: 32, fx: 55, mute: false};
   try {

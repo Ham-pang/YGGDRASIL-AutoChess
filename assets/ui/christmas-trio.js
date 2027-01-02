@@ -76,7 +76,7 @@ function tickChristmasLight(){
 }
 
 function trioBlastCount(u,aim){
- return units.filter(v=>v.side!==u.side&&onBattlefield(v)&&distance(v,aim)<=2&&!attackWall(u,v)).length;
+ return units.filter(v=>v.side!==u.side&&onBattlefield(v)&&distance(v,aim)<=2&&!attackWall(u,v,aim)).length;
 }
 
 // Respect a focus order. Otherwise look for a group even if the nearest enemy is alone.
@@ -85,7 +85,7 @@ function trioGrenadeTarget(u,t,enemies){
  const focus=orderedEnemy(u,enemies);
  let best=null,count=1;
  for(const aim of focus?[focus]:enemies){
-  if(!directlyTargetable(aim)||distance(u,aim)>u.srange||attackWall(u,aim))continue;
+  if(!directlyTargetable(aim)||distance(u,aim)>u.srange||shotWall(u,aim))continue;
   const n=trioBlastCount(u,aim);
   if(n>count||n===count&&best&&aim===t){best=aim;count=n}
  }

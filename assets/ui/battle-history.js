@@ -144,7 +144,7 @@ const battleHistory=(()=>{
     break;
    case 'shop':{
     const pool=shopCandidates();
-    step('shop',{...camp(),stock:run.shop.stock.slice(),price:isClinic()?null:relicPrice(),purchases:run.relicPurchases,
+    step('shop',{...camp(),stock:run.shop.stock.slice(),shopKind:run.stage?.shopKind,price:isNiji()?relicPrice():null,purchases:run.relicPurchases,
      pickup:pool.pickup.flat().map(key),available:pool.all.flat().map(key),hirePrice:hireRules.price,treatPrice:treatmentPrice(),boostPrice:1});
     break;
    }
@@ -214,7 +214,10 @@ const battleHistory=(()=>{
   Object.assign(record,{seconds:round(time),result:winner===0?'win':winner===1?'loss':'draw',
    triggered:[...spentRelics],ending:mode==='rogue'?runEnding():null,
    closingFunds:battleFunds.slice(),reward:pay?{level:pay.base??pay.level,...(pay.loot?{loot:pay.loot}:{}),...(pay.lootRd?{lootRd:pay.lootRd}:{})}:null});
-  if(mode==='rogue')record.after=camp();
+  if(mode==='rogue'){
+   record.after=camp();
+   if(winner===0&&run.requestResults?.length)record.requestResults=run.requestResults;
+  }
   const end=(m,u)=>Object.assign(m,{
    hpEnd:Math.max(0,u.hp),ppEnd:u.pp,rageEnd:u.rageNow,burstDebt:u.burstDebt,haloFundsEnd:u.haloFunds,
    hpBurstRd:u.hpBurstRd,ppBurstRd:u.ppBurstRd,reviveBurstRd:u.reviveBurstRd,earnedRd:u.earnedRd,
@@ -333,6 +336,9 @@ const battleHistory=(()=>{
    }
    if(!usage.children.length)usage.closest('.historyTable').remove();
   }
+  if(Array.isArray(r.requestResults))for(const job of r.requestResults){
+   if(job?.name)box.append(node('p','依頼「'+job.name+'」 '+job.detail+' ／ 予算＋'+job.paid+'Rd'));
+  }
   if(r.after)showCamp(box,r.after,names,'精算後の仲間と所持品');
   host.append(box);
  }
@@ -348,7 +354,7 @@ const battleHistory=(()=>{
  function showStage(box,entries,names){
   const name=k=>names.get(k)||k;
   const label=i=>['A','B','C'][i]||'—';
-  const routeTitle=s=>[encounterName(s.name),mapName(s.terrain),deploymentLabel(s),s.shopKind&&(isClinic(s)?'死神の宿':'通常ショップ')].filter(Boolean).join(' ／ ');
+  const routeTitle=s=>[encounterName(s.name),mapName(s.terrain),deploymentLabel(s),s.shopKind&&shopName(s)].filter(Boolean).join(' ／ ');
   const enemies=keys=>Array.from(new Set(keys),k=>name(k)+(keys.indexOf(k)!==keys.lastIndexOf(k)?' ×'+keys.filter(x=>x===k).length:'')).join('、');
   const emit=(text,cls)=>box.append(node('p',text,cls));
   let choices=false;
@@ -384,8 +390,8 @@ const battleHistory=(()=>{
      emit('出撃　'+r.members.filter(m=>!m.side).map(m=>memberLabel(m,names)+'（'+statusName(m)+(hasDamageBreakdown(m)?'・対敵 ':'・旧集計 ')+m.damage+'）').join('、'));
      battleDetails(box,r,names);choices=false;break;
     case 'shop':
-     emit((r.treatPrice===2?'死神の宿':'ショップ')+'　入店時 '+r.balance+'Rd','historyAccent');
-     emit(r.treatPrice===2?'治療 2Rd ／ レリック販売なし':'入店時の価格 '+r.price+'Rd　'+(r.stock.map(relicName).join('、')||'売り切れ'));
+     emit((r.shopKind?shopName(r):r.treatPrice===2?'死神の宿':'ショップ')+'　入店時 '+r.balance+'Rd','historyAccent');
+     emit(r.shopKind==='regular'?'依頼受付 ／ 治療 '+r.treatPrice+'Rd':r.treatPrice===2?'治療 2Rd ／ レリック販売なし':'入店時の価格 '+r.price+'Rd　'+(r.stock.map(relicName).join('、')||'売り切れ'));
      emit('雇用 '+r.hirePrice+'Rd ／ ピックアップ候補　'+(r.pickup.map(name).join('、')||'なし'));break;
     case 'buy':
      if(r.key==='starUpgrade')emit('出撃枠の拡張　星上限 '+r.amount+pay);
@@ -398,7 +404,11 @@ const battleHistory=(()=>{
     case 'allocate':emit((r.delta>0?'軍資に＋'+r.delta+'Rd配分':'軍資から'+(-r.delta)+'Rd引き上げ')+'　予算 '+r.balance+'Rd ／ 軍資 '+r.funds+'Rd');break;
     case 'dismiss':emit(unit+' を解雇'+(r.unit.factor!=null?'　返却 '+r.unit.factor+'Rd':'')+' ／ 予算 '+r.balance+'Rd');break;
     case 'treat':emit(unit+'　治療　HP＋'+r.hp+' ／ PP＋'+r.pp+' ／ 深度−'+r.depth+pay);break;
-    case 'leave':showCamp(box,r,names,'退店時の仲間と所持品');break;
+    case 'leave':
+     if(Array.isArray(r.requests))for(const job of r.requests)if(Array.isArray(job?.accepted)){
+      emit('依頼「'+job.name+'」　'+job.accepted.map(name).join('、')+' ／ '+job.duration+'戦 ／ 帰還時の報酬 '+job.reward+'Rd');
+     }
+     showCamp(box,r,names,'退店時の仲間と所持品');break;
     case 'event':emit('イベント　'+event(),'historyAccent');break;
     case 'check':{
      // 「猫ちゃん、こっちおいで！」の旧記録は5未満で成功。

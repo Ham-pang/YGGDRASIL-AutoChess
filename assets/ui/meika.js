@@ -76,7 +76,7 @@ function meikaTurn(u,t,enemies,dt){
    spendPP(u,cost);
    const kind=cost===1?'fireSwim':'fireShow';
    beginAttackPose(u,t,kind);
-   effects.push({waterJet:true,from:{x:u.x,y:u.y},to:attackWall(u,t)||t,ttl:.65});
+   effects.push({waterJet:true,from:{x:u.x,y:u.y},to:shotWall(u,t)||t,ttl:.65});
    attack(u,t,true,kind,0,false,cost===7?['fireRing']:[]);
   }
  }

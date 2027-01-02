@@ -158,8 +158,9 @@ async function main(){
    showRun();document.querySelector('.unitChoice').click();
    run.beautyRescued=true;recruitGirl('SecretPlayerName');
    gainUnit(byKey.mohawk);gainUnit(byKey.mohawk);
-   // このテストでは再挑戦で勝つルートを通常店にして購入履歴を検証する。
-   const regular=isClinic(run.routes[1])?2:1;
+   // このテストでは再挑戦で勝つルートを左沢の店にして購入履歴を検証する。
+   const regular=1;
+   run.routes[regular].shopKind='niji';
    run.routes[0].terrain='duchamp';run.routes[0].enemyRelics=[];
    run.routes[regular].enemyRelics=['speed'];
    const routes=run.routes.map(r=>r.ids.map(i=>unitKey(templates[i])));

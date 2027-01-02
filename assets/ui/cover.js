@@ -11,13 +11,65 @@ function coverableShot(u,kind,mods=[]){
  return singleProjectiles.has(kind);
 }
 
+// 飛翔中の弾や扇状の射撃は味方の壁を通る。着弾後の爆風などは両軍の壁で遮る。
+const shotFans=new Set(['hayatoFan','metalBurst','tiger','eggFire','eggIce','superStrike','inkWave','eruption']);
+function rayWall(u,t,origin,kind,mods,profile=attackProfile(u,kind,mods)){
+ const shot=shotFans.has(kind)||(profile?.tags.includes('遠隔')&&!profile.checks?.includes('範囲'));
+ return shot?shotWall(u,t,origin):attackWall(u,t,origin);
+}
+
+// 射手は射程内で一方的に撃てる場所を維持。近接役は標的に近づく経由点だけを使う。
+function coverPosition(u,target,range,melee,enemies){
+ if(!iceWalls.length||u.order||u.controlled||target.side==null||target.side===u.side||
+    (tacticOf(u)??'auto')!=='auto'||u.counterQueue?.length||soboroFleeing(u))return;
+ if(!iceWalls.some(w=>w.ownerSide===u.side))return;
+ const gap=distance(u,target);
+ if(melee){
+  if(gap<=range+.45||u.wallTarget&&iceWalls.includes(u.wallTarget))return;
+ }else if(gap>range+2||!hasRangedAttack(u)||equipped(target,'wallMaster'))return;
+
+ // 接近時は敵の射手を基準に選ぶ。敵の壁はその射手を遮らない。
+ let threat=target;
+ if(melee){
+  let bestDistance=Infinity;
+  for(const v of enemies){
+   const d=distance(u,v);
+   if(d>=bestDistance||!hasRangedAttack(v)||equipped(v,'wallMaster'))continue;
+   threat=v;bestDistance=d;
+  }
+  if(bestDistance===Infinity)return;
+ }
+ if(!melee&&gap<=range&&!shotWall(u,target)&&shotWall(threat,u)?.ownerSide===u.side)return u;
+ let best,score=Infinity;
+ for(const wall of iceWalls){
+  if(wall.ownerSide!==u.side||Math.abs(u.x-wall.x)>2.5)continue;
+  const dir=Math.sign(threat.x-wall.x);
+  if(!dir||dir*(u.x-wall.x)>=0)continue;
+  const x=wall.x-dir*.46;
+  // 接近中は壁際に着いたら通常の迂回に戻す。壁の両端にも射撃位置を設ける。
+  if(melee&&Math.abs(u.x-wall.x)<.55)continue;
+  const lo=wall.lo+.18,hi=wall.hi-.18;
+  for(const y of [Math.max(lo,Math.min(hi,u.y)),wall.y,lo,hi]){
+   const p={x,y},walk=distance(u,p),remaining=distance(p,target);
+   if(walk>2||!inField(p)||!clearFooting(u,p)||blockedWall(u,p))continue;
+   if(melee){
+    if(remaining>gap-.3||walk+remaining>gap+.65)continue;
+   }else if(remaining>range||shotWall(u,target,p))continue;
+   if(shotWall(threat,p)!==wall||units.some(v=>v!==u&&onBattlefield(v)&&distance(v,p)<.55))continue;
+   const cost=melee?walk+remaining:walk;
+   if(cost<score){best=p;score=cost}
+  }
+ }
+ return best;
+}
+
 function onBattlefield(u){return u.hp>0&&!u.ambush&&!u.faint&&!u.venomPending}
 const shotRadius=.34;
 function shotTarget(u,target,from=u){
  if(target.side===u.side)return target;
  const dx=target.x-from.x,dy=target.y-from.y,len2=dx*dx+dy*dy;
  if(!len2)return target;
- const wall=attackWall(u,target,from);
+ const wall=shotWall(u,target,from);
  let first=target,limit=wall?(wall.x-from.x)/dx:1;
  for(const v of units){
   if(v===target||v.side===u.side||!onBattlefield(v))continue;

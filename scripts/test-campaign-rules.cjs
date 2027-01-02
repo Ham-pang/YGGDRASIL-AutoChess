@@ -166,8 +166,8 @@ async function main(){
    check(partyStars()===8&&run.party.length===4,'two stars each, duplicates deploy');
    check(repeat.length===2&&repeat.includes(byKey.ydf)&&repeat.includes(byKey.blaster)&&!once.length,'guards still in repeat pool');
    check(stageClearReward(run.stage)===5,'two two-star guards and one summon');
-   check(stageClearReward({ids:['mohawk','clap','zeed','mina','kyle'].map(k=>byKey[k])})===15,'pre-battle stars only, no Kyle companions');
-   check(stageClearReward({ids:[byKey.vishnul,byKey.brahmal,byKey.vishival]})===15,'three bosses at five stars each');
+   check(enemyStarTotal({ids:['mohawk','clap','zeed','mina','kyle'].map(k=>byKey[k])})===15,'pre-battle stars only, no Kyle companions');
+   check(enemyStarTotal({ids:[byKey.vishnul,byKey.brahmal,byKey.vishival]})===15,'three bosses at five stars each');
    const team=deployTest().filter(u=>u.side===0);
    check(team.map(u=>u.hp).join()==='36,28,36,28'&&team.every(hasBurstAccess)&&battleFunds[0]===0,'guard HP and no star grants');
    for(const u of team)u.hp=0;
@@ -217,6 +217,61 @@ async function main(){
   });
   console.log('Budget migration, collector, carry, allocation and exclusions OK');
   await p.evaluate(()=>{
+   const previous=rng,collector=journeyEvents.find(e=>e.id==='collector');
+   for(const [limit,skill,payout] of [[10,null,5],[15,'威圧',7],[16,null,8],[15,'話術',0]]){
+    setupParty('omerta',...(skill?[skill==='話術'?'ushiro':'mohawk']:[]));
+    run.starUpgrades=limit-initialPartyStars;
+    run.phase='event';run.sharedFactor=1;
+    run.event={id:collector.id,line:99,helping:!!skill,skill};
+    rng=()=>.7;
+    const host=node('div');
+    collector.render(host);
+    if(skill){
+     const list=host.querySelector('select');
+     check(list.length===1&&list.value==='1'&&!list.textContent.includes('オメルタ'),'collector excludes Omerta '+skill);
+     check(!resolveEventSkill(0,skill,null,15,false,run.event),'collector cannot roll for Omerta');
+    }else check(host.querySelectorAll('.eventOption')[1].disabled,'only watch when alone');
+    const action=host.querySelector(skill?'.eventOption.primary':'.eventOption');
+    check(action.textContent.includes('予算＋'+F(limit/2)+'Rd'),'collector preview '+limit);
+    action.click();
+    check(run.sharedFactor===1+payout&&readRun().sharedFactor===1+payout,'collector budget '+limit+' '+skill);
+    check(run.relics.includes('collector')===(skill==='話術'),'collector relic only on success');
+   }
+   rng=previous;
+  });
+  console.log('Collector event uses half the star limit on failure or refusal OK');
+  await p.evaluate(()=>{
+   setupParty('omerta','mohawk');
+   const actor=ownedUnit(0),ev={silent:true};
+   for(const skill of ['威圧','話術']){
+    const info=eventSkillInfo(actor,skill,false,0);
+    check(info.bonus===8&&info.label.includes('本職のスゴ味')&&!info.pp,'Omerta passive '+skill);
+    const goal=info.value+8+4;
+    let done=rollsFor(2,3,4);
+    const r=resolveEventSkill(0,skill,null,goal,false,ev);
+    done();
+    check(r.total===goal&&r.detail.split('本職のスゴ味').length===3,'two retries '+skill);
+    done=rollsFor(4);check(resolveEventSkill(0,skill,null,goal,false,ev).total===goal,'stop on first success');done();
+    done=rollsFor(4,2);check(resolveEventSkill(0,skill,null,goal-1,true,ev).total===goal-2,'below-target reroll');done();
+    done=rollsFor(2,2,2);check(resolveEventSkill(0,skill,null,99,false,ev).total<99,'stop after two retries');done();
+   }
+   check(!eventSkillInfo(actor,'技術',false,0).bonus,'Omerta bonus only for two skills');
+   const need=eventSkillInfo(actor,'威圧',false,0).value+8+eventSkillInfo(ownedUnit(1),'威圧',false,1).value+7;
+   const done=rollsFor(2,3,3,4);
+   const result=settleRequest({name:'test',skill:'威圧',need,reward:8},[0,1]);
+   done();
+   check(result.total===need&&result.paid===8&&result.rolls[0].split('本職のスゴ味').length===3,'reroll only the acting member’s share on team failure');
+   for(const id of ['cart','factoryCart','districtCart']){
+    setupParty('officer','ham','mohawk','officer');
+    run.phase='event';run.event={id,line:99,target:'girl',action:'attack'};
+    const host=node('div');
+    journeyEvents.find(e=>e.id===id).render(host);
+    const list=host.querySelector('select');
+    check([...list.options].map(o=>o.value).join()==='1,0,3,2'&&list.options[0].text.includes('増強アンプル'),'expected damage order '+id);
+   }
+  });
+  console.log('Omerta checks, group retries and expected damage order on all carts OK');
+  await p.evaluate(()=>{
    setupParty(...Array(10).fill('mohawk'));
    run.phase='shop';showRun();
    run.sharedFactor=4;
@@ -243,6 +298,13 @@ async function main(){
   });
   console.log('Unlimited shop and event hires, pending saves and voluntary dismissal OK');
   await p.evaluate(()=>{
+   setupParty('girl','officer','soboro');
+   const checks=node('select'),pp=nextDeployment(2).pp;
+   addSkillOptions(checks,run.owned,'俊敏',false);
+   check([...checks.options].map(o=>o.value).join()==='2,1,0'&&nextDeployment(2).pp===pp,'rank by skill dice and support without payment');
+   const support=node('select');
+   addSkillOptions(support,run.owned,'察知',false);
+   check(support.value==='1','2+3D6 beats 6+1D6');
    setupParty('ham','mohawk','mohawk');
    run.phase='event';run.event={id:'lostCat',line:0};showRun();
    document.querySelector('.skipEvent').click();
@@ -280,7 +342,7 @@ async function main(){
   });
   console.log('Hakurato at 8 and 9, magic support, Kagami skills and initiative OK');
   await p.evaluate(()=>{
-   rng=()=>.49; // Keep the trap contest reproducible.
+   rng=()=>.49;iceWalls=[];effects=[]; // Keep previous random battles out of the trap contest.
    function duel(type,kind,guard=false){
     setupParty('kagami');run.stage.ids=[byKey[type]];
     const [k,u]=deployTest();
@@ -435,8 +497,13 @@ async function main(){
    check(run.owned.length===2&&unitCondition(0)===second&&!first.rescues&&second.rescues===1,'same-name patients');
    check(run.party.join()==='0,1'&&run.positions[1].y===3&&nextDeployment(0).hp===5,'slot migration');
    check(run.rescueReport.includes('蘇生成功')&&run.rescueReport.includes('ロスト'),'result');
-   enterRewards();
-   check(document.querySelector('#journey .rescueSummary').textContent===run.rescueReport,'shop result');
+   check(!document.querySelector('.resuscitation')&&run.pendingRescues.length===2,'rescue results wait for the shop');
+   run=readRun();enterRewards();
+   const box=document.querySelector('#journey .returnReports');
+   check(box.querySelectorAll('.resuscitation svg').length===2&&box.textContent.includes('蘇生成功')&&box.textContent.includes('蘇生失敗'),'shop renders both rescue outcomes after resume');
+   check(!document.querySelector('#journey .rescueSummary'),'no duplicate rescue summary');
+   run=readRun();showRun();
+   check(!document.querySelector('.resuscitation')&&document.querySelector('#journey .rescueSummary').textContent===run.rescueReport,'summary only after reload');
    run=readRun();
    check(unitCondition(0).rescues===1,'rescue count saved');
    [a]=fallenParty();hurt(a,a.hp);
@@ -483,7 +550,23 @@ async function main(){
    finish=rollsFor(3);afterBattle(0);finish();
    check(runEnding()==='lost'&&!run.owned.length,'no surviving owned unit');
    enterRewards();
-   check(run.phase==='lost'&&document.querySelector('#journey .rescueSummary').textContent.includes('ロスト'),'loss report');
+   check(run.phase==='lost'&&document.querySelector('#journey .resuscitation').textContent.includes('ロスト'),'loss report');
+   for(const kind of ['regular','niji','clinic','clear']){
+    setupParty('mohawk','totori','officer');
+    run.party=[0,1];run.stage.shopKind=kind;run.level=kind==='clear'?10:3;
+    if(kind!=='clear')unitCondition(2).dispatch={name:'巡回代行',skill:'察知',need:8,reward:3,start:2,until:3};
+    [a]=fallenParty();hurt(a,a.hp+20);
+    rng=()=>.3;
+    afterBattle(0);
+    const paid=run.sharedFactor;
+    run=readRun();enterRewards();
+    const notices=document.querySelectorAll('#journey .returnReports .fieldReport');
+    check(run.phase===(kind==='clear'?'clear':'shop')&&notices.length===(kind==='clear'?1:2),'entry reports '+kind);
+    check(notices[0].classList.contains('resuscitation')&&notices[0].textContent.includes('モヒカン')&&notices[0].textContent.includes('ロスト'),'keep lost patient after slot changes');
+    if(kind!=='clear')check(notices[1].classList.contains('returning')&&notices[1].title.includes('YDF')&&notices[1].style.getPropertyValue('--cue')==='0.12s','stagger combined outcomes');
+    run=readRun();showRun();
+    check(!document.querySelector('.fieldReport')&&run.sharedFactor===paid,'no repeat or re-roll '+kind);
+   }
    for(const winner of [1,null,0]){
     setupParty('mohawk','totori');
     [a]=deployTest();a.hp=0;
@@ -560,7 +643,7 @@ async function main(){
      check(routes.length===3,'three routes');
      if(level>=6&&level<=8)check(new Set(routes.map(s=>s.name)).size===3,'different encounters');
      for(const stage of routes){
-      const {ids,name}=stage,stars=stageClearReward(stage);
+      const {ids,name}=stage,stars=enemyStarTotal(stage);
       const key=level+' '+name;
       seen.add(key);examples.set(name,stage);
       const tag=t=>ids.every(i=>categoryTags(templates[i],[]).has(t));
@@ -620,7 +703,7 @@ async function main(){
    tuneEncounter(prior,7);tuneEncounter(prior,7);
    check(prior.ids.length===7,'old dolls receive one extra only once');
    const repeated={ids:[byKey.viznar],reinforcement:'unagi'};
-   check(!reinforcementCount(repeated)&&stageClearReward(repeated)===4,'one Viznar');
+   check(!reinforcementCount(repeated)&&enemyStarTotal(repeated)===4,'one Viznar');
    setupParty('aaron');run.stage.ids=[byKey.aaron];
    check([false,true].every(random=>!shopCandidates(random).all[1].includes(byKey.aaron))&&!shopCandidates().pickup[1].length,'owned unique excluded');
    const money=run.sharedFactor;
@@ -633,7 +716,7 @@ async function main(){
    run.routes=[run.stage];storeRun();
    const old=readRun();
    check(old.stage.name==='★３以上の部隊'&&encounterName('★２以上の部隊')===old.stage.name&&old.routes[0].name===old.stage.name,'legacy encounter name');
-   check(stageClearReward(tuneEncounter(old.stage,9))>=20&&stageClearReward(old.stage)<=25,'retain legacy encounter upgrade');
+   check(enemyStarTotal(tuneEncounter(old.stage,9))>=20&&enemyStarTotal(old.stage)<=25,'retain legacy encounter upgrade');
 
    const original=templates.map(unitKey).join();
    discoveries.units=templates.map(unitKey);
@@ -777,6 +860,24 @@ async function main(){
    battleFunds[0]=-4;zeed.hp=1;applyRecoveryB(zeed,'hp');
    const cappedHP=zeed.hp;applyRecoveryB(zeed,'hp');
    check(battleFunds[0]===-5&&zeed.hp===cappedHP&&cappedHP>1,'HPB floor');
+  });
+  await p.evaluate(()=>{
+   setupParty('kyle','mohawk','officer');run.party=[0,1];
+   unitCondition(2).ppMissing=999;
+   for(const [slot,loss] of [[0,20],[1,4]]){
+    for(const i of run.party)unitCondition(i).ppMissing=i===slot?nextDeployment(i).maxPP:0;
+    const live=deployTest();
+    const preview=startingMorale(0,roster,true),opening=startingMorale(0,live);
+    check(preview.base===50-loss&&opening.base===preview.base&&opening.size===2,'fatigue by deployed stars, not headcount');
+   }
+   const [heavy,light]=units.filter(v=>v.side===0);
+   heavy.hp=heavy.s.hp/2;light.pp=light.s.pp/2;
+   check(startingMorale(0,units).fatigueLoss===12,'sum weighted HP and PP before flooring');
+   heavy.hp=heavy.s.hp;
+   check(startingMorale(0,units).fatigueLoss===2,'low-cost PP loss');
+   heavy.hp=1;heavy.s.hp=10;light.pp=light.s.pp;
+   check(startingMorale(0,units).fatigueLoss===18,'high-cost HP loss');
+   check(startingMorale(0,[]).base===50,'no fatigue for empty side');
   });
   await p.evaluate(()=>{
    setupParty('zeed','apostle');run.level=1;run.party=[0];rng=()=>.45;
@@ -1023,6 +1124,9 @@ async function main(){
     return [...item.querySelectorAll('.skillMeta span')].map(tag=>tag.textContent);
    };
    check(skillInfo(ham,'粉砕の一撃').includes('射程 3')&&skillInfo({...ham,hammerBreakAt:-1},'粉砕の一撃').includes('射程 2'),'skill reach follows hammer and navigation');
+   const rat=navUnit('electroRat');
+   check(templates[byKey.electroRat].range===5&&rat.range===6&&skillInfo(rat,'でんきショック').includes('射程 6'),'thunder shock 5 plus navigation');
+   check(navUnit('badassElectroRat').range===7&&rat.srange===4,'leader lightning and rush unchanged');
    const debrisInfo=skillInfo(ham,'殲滅の一撃');
    check(debrisInfo.includes('消費なし')&&debrisInfo.includes('射程 7')&&debrisInfo.includes('半径 3'),'navigation changes reach only');
    check(skillInfo(navUnit('hamcel'),upkeepSkills.hamcel.name).includes('3PP／1R'),'discounted upkeep cost');
@@ -1085,14 +1189,17 @@ async function main(){
     }
    }
    check(!boostLevels(make('mom',0),'命中').length&&!boostLevels(make('tomi',0),'回避').length,'no spillover to MoM or Tomi');
-   for(const u of [cage,gaston]){
+   const hamcel=make('hamcel',0),sheetHamcel=node('div');
+   showUnitSheet(hamcel,sheetHamcel,hamcel.s,true,true);
+   check(['命中ブーストLv1','命中ブーストLv2','カバーリング'].every(key=>sheetHamcel.textContent.includes(key)),'Hamcel aim and cover');
+   for(const u of [cage,gaston,hamcel]){
     units=[u,target];startMorale();
     for(const [roll,level] of [[.1,1],[.4,2],[.49,3],[.5,0]]){
      rng=()=>roll;
      battleMorale[0].points=50;
      const pp=u.pp;
      check(!boost(u,'回避',margin(0))&&boost(u,'命中',margin(0))===level,'shared aim-only odds '+level);
-     check(u.pp===pp&&battleMorale[0].points===50-3*level,'pay once for level '+level);
+     check(u.pp===pp&&battleMorale[0].points===50-ppCost(u,3*level),'pay once for level '+level);
     }
    }
    const levels=[1,2,3];
@@ -1279,16 +1386,140 @@ async function main(){
   });
   console.log('Round upkeep, activation, PP burst and reactivation OK');
   await p.evaluate(()=>{
+   mode='rogue';
+   const prev=rng;
+   const routes=[{},{},{}];
+   rng=()=>.99;assignRouteShops(routes,1);
+   check(routes.every(isNiji),'duplicate shops can occur');
+   rng=()=>.4;
+   setupParty('officer','ham','zeed','mohawk');
+   run.stage.shopKind='regular';run.phase='shop';run.clearPay={level:2,base:5};run.sharedFactor=12;
+   showRun();
+   const tab=key=>document.querySelector('.shopTabs [data-page='+key+']');
+   check(tab('requests')&&!tab('goods')&&run.shop.requests.length===3,'request shop');
+   check(run.shop.requests.every(j=>j.duration===1),'standard requests');
+   check(requestBoard[0].length===7&&requestBoard[0].filter(j=>j[2]===8).length===6&&
+    requestBoard[0].some(([name,skill,need])=>name==='…あいつどこ行った？'&&skill==='幸運'&&need===10)&&
+    requestBoard[1].every(j=>j[2]===14)&&requestBoard[2].every(j=>j[2]===30),'updated request board');
+   run.shop.stock.push('speed');
+   check(!buyRelic('speed'),'broker no sales');
+   run.shop.stock=[];
+   const job=run.shop.requests[2];
+   Object.assign(job,{skill:'力技',need:22,duration:2,reward:13});
+   check(!dispatchRequest(job,[1])&&!dispatchRequest(job,[1,1])&&!dispatchRequest(job,[0,1,2,3]),'team request restrictions');
+   const balance=run.sharedFactor;
+   document.querySelectorAll('.requestRow button')[2].click();
+   const pick=i=>document.querySelector('.requestMembers [data-slot="'+i+'"]').click();
+   pick(1);check(document.querySelector('.requestHead .shopPrice').disabled,'requires two');
+   pick(2);document.querySelector('.requestHead .shopPrice').click();
+   check(run.sharedFactor===balance&&run.party.every(i=>![1,2].includes(i))&&run.party.length,'no advance payment and benched');
+   check(!dispatchRequest(job,[0,3])&&readRun().sharedFactor===balance,'no repeat and immediate save');
+   run=readRun();showRun();
+   check(dispatchOf(2).until===4&&document.querySelectorAll('.requestRow button')[2].disabled,'resume board');
+   Object.assign(unitCondition(1),{hpMissing:12,ppMissing:5,bonus:20});
+   check(!dismissUnit(1)&&!treatAtShop(1)&&!recoverBeforeStage(1,'hpMissing'),'away members protected');
+   tab('care').click();check(document.querySelectorAll('.shopMember').length===2,'care candidates');
+   tab('party').click();check(document.querySelector('.lineupCard[data-slot="1"] .unitSelect').disabled,'cannot add away');
+   check(dismissUnit(0)&&dispatchOf(0).until===4&&dispatchOf(1).until===4&&run.party.join()==='2','dismissal preserves jobs');
+   check(!dismissUnit(2),'keep last available member');
+   const list=node('select');addSkillOptions(list,run.owned,'力技',false);
+   check(list.options.length===1&&list.value==='2'&&!rollEventSkill(0,'力技',null,10),'only present actors');
+   delete run.shop;run.phase='prep';run.level=3;run.party=[0,1,2];showRun();
+   check(run.party.join()==='2','deployment filter');
+   openDeployment();start();
+   check(!units.some(u=>u.side===0&&[0,1].includes(u.slot)),'absent from battle');
+   afterBattle(1);
+   check(dispatchOf(0).until===4&&unitCondition(0).hpMissing===12,'retry does not advance job');
+   run.phase='prep';openDeployment();start();afterBattle(0);
+   const unrested=()=>{const c=unitCondition(0);return c.hpMissing===12&&c.ppMissing===5&&c.bonus===20};
+   check(dispatchOf(0)&&unrested()&&!run.restReport.includes('控えの睡眠回復'),'no sleep or sleep report during dispatch');
+   const reserve=gainUnit(byKey.officer);
+   Object.assign(unitCondition(reserve),{hpMissing:12,ppMissing:5,bonus:20});
+   run.party=[2];run.phase='prep';run.level=4;openDeployment();start();
+   const beforeReturn=run.sharedFactor;
+   afterBattle(0);
+   check(run.requestResults.length===1&&run.requestResults[0].paid===13&&run.sharedFactor===beforeReturn+run.clearPay.base+13,'single payment on return');
+   check(unrested(),'no sleep on return battle');
+   check(!document.querySelector('.returning'),'request result waits for shop');
+   const rested=unitCondition(reserve);
+   check(rested.hpMissing<12&&rested.ppMissing<5&&rested.bonus<20&&run.restReport.includes('控えの睡眠回復'),'other reserves still sleep');
+   check(!dispatchOf(0)&&!dispatchOf(1)&&availableSlots().length===4&&run.returnReport.includes('達成値')&&run.restReport.some(t=>t.includes('依頼「')&&t.includes(ownedUnit(0).name)),'return after second win');
+   const settled=run.sharedFactor;
+   run=readRun();enterRewards();
+   check(document.querySelector('#journey .returning .reportGauge')&&document.querySelector('#journey .returning .reportStamp').textContent.includes('13Rd'),'actual reward in shop return animation');
+   run=readRun();showRun();
+   check(!document.querySelector('#journey .returning')&&document.querySelector('#journey .rescueSummary').textContent.includes('13Rd'),'return animation once, summary persists');
+   check(run.sharedFactor===settled&&!dispatchOf(0)&&run.requestResults.length===1,'return saved once before entering shop');
+   setupParty('kagami','officer','officer','mohawk');
+   run.phase='shop';run.clearPay={level:2,base:10};run.sharedFactor=10;run.relics=['socrates'];
+   showRun();
+   const [solo,,team]=run.shop.requests;
+   Object.assign(solo,{skill:'力技',need:99,duration:1});
+   Object.assign(team,{skill:'知識',need:4,reward:9,duration:1});
+   const pp=nextDeployment(0).pp;
+   check(dispatchRequest(solo,[0])&&dispatchRequest(team,[1,2])&&nextDeployment(0).pp===pp,'no PP at dispatch');
+   const details=[];run.level=3;
+   let nRolls=0;rng=()=>{nRolls++;return .4};
+   returnDispatches(details);
+   check(nRolls===7&&nextDeployment(0).pp===pp-5,'normal relic dice, PP at return');
+   check(run.sharedFactor===20&&availableSlots().length===4&&run.returnReport.includes('失敗')&&run.returnReport.includes('倍差成功'),'failure returns, shared double bonus once');
+   returnDispatches([]);
+   check(run.sharedFactor===20&&nRolls===7,'no second reward or roll');
+   rng=()=>.01;
+   for(const [level,max,prices] of [[6,3,'7,12,17'],[7,2,'5,9,13'],[8,1,'3,6,9']]){
+    run.level=level;
+    const board=newRequests();
+    check(board.length===3&&board.every(j=>j.duration===max)&&board.map(j=>j.reward).join()===prices,'last return and reward '+level);
+   }
+   run.level=9;check(!newRequests().length,'no jobs after stage nine');
+   assignRouteShops(routes,9);
+   check(routes.every(isClinic),'stage nine lower draw');
+   rng=()=>.99;assignRouteShops(routes,9);
+   check(routes.every(isNiji),'stage nine upper draw');
+   setupParty('officer','ham');
+   run.level=8;run.phase='shop';run.clearPay={level:8,base:10};run.stage.shopKind='regular';
+   showRun();
+   const last=run.shop.requests[0];
+   Object.assign(last,{skill:'力技',need:1,duration:2,reward:5});
+   check(!dispatchRequest(last,[0]),'reject stale two-battle job at stage eight');
+   storeRun();run=readRun();showRun();
+   const shortened=run.shop.requests[0];
+   check(shortened.duration===1&&shortened.reward===3&&dispatchRequest(shortened,[0]),'saved board shortened before dispatch');
+   check(dispatchOf(0).until===9,'last job due before final preparation');
+   run.party=[1];delete run.shop;run.level=9;nextLevel();
+   run.routes[0].shopKind='regular';run.routes[1].shopKind='clinic';run.routes[2].shopKind='niji';
+   storeRun();run=readRun();showRun();
+   check(run.routes.every(s=>!offersRequests(s))&&isClinic(run.routes[1])&&isNiji(run.routes[2]),'old routes keep both valid shops');
+   chooseRoute(1);openDeployment();start();rng=()=>.4;afterBattle(0);enterRewards();
+   check(run.phase==='shop'&&!tab('requests')&&!dispatchOf(0)&&run.requestResults[0].paid>=3&&document.querySelector('.returnReports .reportStamp'),'usable stage eight reward before stage ten');
+   run.stage.shopKind='regular';run.shop={stock:[],requests:[],page:'requests'};
+   unitCondition(0).dispatch={name:'旧依頼',start:8,until:10,skill:'力技',need:1,reward:9};
+   const prior=run.sharedFactor;
+   storeRun();run=readRun();showRun();
+   const received=run.sharedFactor;
+   check(isClinic()&&!dispatchOf(0)&&!tab('requests')&&received>=prior+9&&run.requestResults.length===2,'old stage nine shop pays overdue job without losing previous result');
+   run=readRun();showRun();check(run.sharedFactor===received,'old dispatch paid once');
+   setupParty('officer','ham');run.phase='shop';run.clearPay={level:2,base:0};run.stage.shopKind='regular';
+   run.shop={stock:['speed'],page:'goods'};showRun();
+   check(isNiji()&&run.shop.stock.join()==='speed'&&tab('goods'),'old stock migrated intact');
+   rng=prev;
+  });
+  console.log('Independent shops, team requests, locked slots, save, retry, recovery and return OK');
+  await p.evaluate(()=>{
    mode='rogue';setupParty('officer');run.party=[0];
    for(let level=1;level<=10;level++){
     run.level=level;nextLevel();
-    const clinics=level===10?0:1;
+    const clinics=run.routes.filter(isClinic).length;
+    check(run.routes.every(s=>level===10?!s.shopKind:level===9?isNiji(s)||isClinic(s):['regular','niji','clinic'].includes(s.shopKind)),'valid route shops');
     check(run.routes.filter(isClinic).length===clinics&&document.querySelectorAll('.routeCard .routeShop.clinic').length===clinics,'clinic placement '+level);
-    check(document.querySelectorAll('.routeCard .routeShop').length===3*clinics,'shop labels '+level);
+    check(document.querySelectorAll('.routeCard .routeShop .shopIcon').length===(level===10?0:3),'shop labels '+level);
    }
    run.level=6;nextLevel('wall');
+   check(run.routes.every(s=>s.shopKind),'shops survive event replacement');
+   run.routes.forEach((s,i)=>s.shopKind=['regular','clinic','niji'][i]);
+   showRun();
    const clinicIndex=run.routes.findIndex(isClinic);
-   check(clinicIndex>=0&&run.routes.filter(isClinic).length===1,'event clinic');
+   check(clinicIndex===1&&document.querySelectorAll('.routeShop.niji').length===1,'event shops');
    chooseRoute(clinicIndex);run=readRun();showRun();
    document.querySelector('.enemySummary .routeBack').click();
    check(run.routes.findIndex(isClinic)===clinicIndex,'fixed clinic after resume and reselection');
@@ -1296,7 +1527,7 @@ async function main(){
    run.won=true;run.clearPay={level:6,base:0};run.sharedFactor=2;
    Object.assign(unitCondition(0),{hpMissing:9,ppMissing:7,depth:2});
    enterRewards();
-   check(document.querySelector('.clinicShop .shopDialog b').textContent==='トキ'&&document.querySelector('.shopTitle h1').textContent==='死神の宿','clinic merchant');
+   check(document.querySelector('.shopTitle .shopIcon.clinic')&&document.querySelector('.clinicShop .shopDialog b').textContent==='トキ'&&document.querySelector('.shopTitle h1').textContent==='死神の宿','clinic merchant');
    check(!run.shop.stock.length&&run.shop.page==='care'&&[...document.querySelectorAll('.shopTabs button')].map(b=>b.dataset.page).join()==='hire,care,give,party','clinic tabs');
    run.shop.stock.push('speed');run.sharedFactor=12;
    check(!buyRelic('speed')&&run.sharedFactor===12,'clinic cannot sell even with stale stock');
@@ -1314,15 +1545,23 @@ async function main(){
    const healed=unitCondition(0);
    check(run.sharedFactor===0&&readRun().sharedFactor===0&&!healed.hpMissing&&!healed.ppMissing&&healed.depth===1&&treatButton().disabled&&!treatAtShop(0),'clinic service and insufficient funds');
    setupParty('officer');run.party=[0];run.phase='shop';run.clearPay={level:2,base:0};run.sharedFactor=10;
-   unitCondition(0).hpMissing=1;showRun();
+   run.stage.shopKind='niji';unitCondition(0).hpMissing=1;showRun();
+   check(document.querySelector('.nijiShop .shopDialog b').textContent==='左沢 虹'&&!document.querySelector('[data-page=requests]'),'relic dealer');
    check(run.shop.stock.length===3&&document.querySelector('.shopTabs [data-page=goods]'),'normal shop stock');
    document.querySelector('.shopTabs [data-page=care]').click();
-   check(treatButton().textContent.includes('10Rd')&&treatAtShop(0)&&run.sharedFactor===0,'regular treatment unchanged');
+   check(treatButton().textContent.includes('10Rd')&&treatAtShop(0)&&run.sharedFactor===0,'niji treatment unchanged');
+   setupParty('officer');run.party=[0];run.phase='shop';run.clearPay={level:2,base:0};run.sharedFactor=6;
+   run.stage.shopKind='regular';unitCondition(0).hpMissing=1;showRun();
+   document.querySelector('.shopTabs [data-page=care]').click();
+   check(routeShopLabel(run.stage).textContent.includes('治療7Rd')&&treatButton().textContent.includes('7Rd'),'request shop price');
+   check(treatButton().disabled&&!treatAtShop(0)&&run.sharedFactor===6,'request shop requires 7Rd');
+   run.sharedFactor=7;
+   check(treatAtShop(0)&&run.sharedFactor===0&&!unitCondition(0).hpMissing,'request shop treatment costs 7Rd');
    setupParty('officer');run.party=[0];
    check(shopRelics.includes('omikuji')&&enemyRelicPool.length===22&&!enemyRelicPool.includes('omikuji'),'shop and enemy relic pools');
    for(const level of [1,2,3,4,5,6,7,8,10,9]){
     run.level=level;nextLevel();
-    const n=level===8?3:level===9?5:null;
+    const n=level===8?3:level===9?5:level===10?0:null;
     for(const route of run.routes){
      const keys=route.enemyRelics;
      check((n==null?keys.length<=1:keys.length===n)&&new Set(keys).size===keys.length&&keys.every(k=>enemyRelicPool.includes(k)),'enemy relics at stage '+level);
@@ -1352,6 +1591,16 @@ async function main(){
    rng=()=>.49;
    fight(['hp','box','pp','rage','revive']);
    check(units[1].hp===units[0].hp+20&&triggerRelic(units[1],'hp'),'red Pandora and per-battle reset');
+   const target=units[1],funds=battleFunds[1];
+   target.s.hp=31;target.hp=5;
+   hurt(target,9);
+   check(target.hp===16&&battleFunds[1]===funds&&!triggerRelic(target,'revive'),'Magtough Black halves max HP, rounds up and triggers once for free');
+   setupParty('officer','soboro');run.party=[0,1];run.relics=['revive'];
+   fight([]);
+   const fallen=units.find(v=>v.type==='soboro');
+   fallen.hp=0;fallen.s.hp=29;
+   hurt(units[0],units[0].hp);
+   check(fallen.hp===15&&units[0].hp===Math.ceil(units[0].s.hp/2),'Soboro shares half-HP revival');
   });
   console.log('Enemy relic draws, inspection, saves, summons and side-specific effects OK');
   await p.evaluate(()=>{
@@ -1406,12 +1655,15 @@ async function main(){
    const cage=units.find(v=>v.type==='ham'&&v.side===1);
    const guard=units.find(v=>v.type==='enforcer');
    check(cage?.summoned&&guard&&battleStars(cage)===1,'summoned Cage and repeatable enforcer');
-   const count=units.length;
+   const family=units.find(v=>v.summonerId===starter.id);
+   check(family?.type==='family','starter has own summon');
+   const count=units.length-1;
    for(const v of [starter,cage,cage]){
     const {id,x,y,summoned}=v;
     Object.assign(v,{pp:7,rageNow:51,reviveUsed:true,burstDebt:0,dealt:13});
     hurt(v,500);
     check(v.hp===0&&mohawkPose(v)==='down','fallen before draw');
+    check(!units.includes(family)&&family.leftBattle&&units.includes(guard),'only the dead owner loses their summon');
     const next=nextId;
     summon();
     check(units.length===count&&nextId===next&&units.find(w=>w.id===id)===v&&v.summoned===summoned,'revive original instance');
@@ -1428,6 +1680,38 @@ async function main(){
    }
   });
   console.log('Doe revives starters and named reinforcements in place, preserving resources OK');
+  await p.evaluate(()=>{
+   trainingMode();trainingRelics=[];roster=[];$('terrain').value='city';rng=()=>.49;
+   for(const k of ['totori','richter','kyle','shunya'])add(0,byKey[k]);
+   add(1,byKey.nikolaus);start();
+   const cfg=settings(),find=key=>units.find(v=>v.type===key);
+   const owner=find('totori'),guard=find('family'),boss=find('nikolaus');
+   const relic=summonedUnit({...templates[byKey.officer],id:nextId++,side:0,x:1,y:2},cfg);
+   units.push(relic);
+   battleFunds[0]=20;hurt(owner,owner.hp);
+   check(owner.hp>0&&owner.reviveUsed&&units.includes(guard),'instant burst retains summons');
+   hurt(owner,owner.hp-3);
+   check(owner.faint&&units.includes(guard),'faint retains summons');
+   recoverFallen(owner,owner.s.hp);hurt(owner,500);
+   check(!units.includes(guard)&&guard.leftBattle&&units.includes(relic),'death removes own summon only');
+   recoverFallen(owner,10);check(!units.includes(guard),'no return after later revival');
+   const painter=find('shunya'),spirit=find('hyaku');
+   painter.reviveUsed=true;hurt(painter,500);
+   check(spirit&&!units.includes(spirit),'painted summon removed');
+   const richter=find('richter'),pom=find('pom');
+   richter.luckUsed=richter.reviveUsed=true;hurt(richter,500);
+   check(pom&&!pom.exploded&&!units.includes(pom),'vanishing bomb does not explode');
+   time=15;tickChristmasLight();
+   const trio=units.filter(isTrio),light=units.find(v=>v.lightOwner!=null);
+   check(trio.length===3&&light,'trio summon');
+   trio[0].reviveUsed=true;
+   hurt(trio[0],500);hurt(trio[1],500);
+   check(units.includes(light)&&trio[2].hp>0,'shared light persists through two deaths');
+   hurt(trio[2],500);check(!units.includes(light)&&trio.every(v=>units.includes(v)),'last member releases summon, not companions');
+   summonWinter(boss,false);const snow=find('snowGolem');
+   hurt(boss,5000);check(snow&&!units.includes(snow),'enemy winter summons disappear');
+  });
+  console.log('Summon ownership, death, fainting, immediate revival and shared trio OK');
   await p.evaluate(()=>{
    trainingMode();trainingRelics=[];roster=[];$('terrain').value='city';rng=()=>.49;
    add(0,byKey.officer);add(1,byKey.doe);add(1,byKey.officer);
@@ -1913,7 +2197,7 @@ async function main(){
   await p.evaluate(()=>{
    mode='rogue';setupParty('officer');
    const empty=()=>({name:'Test',ids:[byKey.zeed],shape:0,terrain:'city'});
-   for(const level of [1,2,3,4,5,6,7,10]){
+   for(const level of [1,2,3,4,5,6,7]){
     rng=()=>.249999;
     const equippedRoute=tuneEncounter(empty(),level);
     rng=()=>.25;
@@ -1923,7 +2207,7 @@ async function main(){
     tuneEncounter(equippedRoute,level);tuneEncounter(plain,level);
    }
    rng=()=>.49;
-   for(const level of [1,8,9,10]){
+   for(const level of [1,8,9]){
     const keys=['hit','speed','max','nav','scout'].slice(0,level===8?3:level===9?5:1);
     for(const owned of [[],keys.slice(0,-1),keys]){
      setupParty('officer');run.level=level;run.stage.enemyRelics=keys.slice();
@@ -1932,7 +2216,10 @@ async function main(){
      check(run.stage===run.routes[0]&&activeRelics(1).join()===keys.join(),'enemy loadout saved');
      deployTest();
      const base=stageClearReward(run.stage);
-     afterBattle(0);const snapshot=JSON.stringify(run);
+     check(base===3&&clearRewardPreview(run.stage,run.party)==='クリア報酬 ＋3Rd','preview uses enemy stars only');
+     afterBattle(0);
+     check(!('levelBonus' in run.clearPay)&&!clearPayText().includes('ステージ＋'),'no stage bonus in report');
+     const snapshot=JSON.stringify(run);
      afterBattle(0);
      check(JSON.stringify(run)===snapshot&&run.relicPurchases===3,'settle once without advancing price');
      if(owned.length===keys.length){
@@ -1943,15 +2230,86 @@ async function main(){
       check(readRun().relics.includes(loot)&&$('runBrief').textContent.includes(relicBook[loot][0]),'loot visible and saved');
       if(loot==='max')check(unitCondition(0).hpMissing===10,'maximum keeps current HP');
      }
-     if(level===10)check(runEnding()==='clear','final stage also awards loot');
     }
    }
+   setupParty('officer');run.level=10;run.party=[0];run.sharedFactor=23;
+   run.relics=['collector','omikuji'];run.clearPay={level:9,base:25,loot:'blaze'};
+   rng=()=>{throw Error('no stage 10 relic draw')};
+   check(tuneEncounter(empty(),10).enemyRelics.length===0,'no random stage 10 relic');
+   rng=()=>.49;
+   nextLevel();
+   check(!document.querySelector('.routePay,.enemyRelics')&&run.routes.every(s=>!s.enemyRelics.length),'no final route pay or enemy relics');
+   chooseRoute(0);
+   run.stage.enemyRelics=['hit'];storeRun();run=readRun();showRun();
+   check(!run.stage.enemyRelics.length&&!activeRelics(1).length&&owns('collector'),'resume strips enemy equipment only');
+   check(!document.querySelector('#journey .enemyRelics')&&!$('journey').textContent.includes('クリア報酬'),'no final preparation pay or enemy relics');
+   deployTest();fortune={face:6,age:0};
+   check(!stageClearReward(run.stage)&&!collectorReward(run.party)&&!fortuneReward()&&!clearRewardPreview(run.stage,run.party),'no final pay or bonus');
+   afterBattle(0);fortune=null;
+   check(runEnding()==='clear'&&run.sharedFactor===23&&run.relics.join()==='collector,omikuji','final clear without payout');
+   check(!run.clearPay&&!readRun().clearPay&&!relicLootText()&&!clearPayText(),'previous reward removed before recording final battle');
+   enterRewards();
+   check(run.phase==='clear'&&!/クリア報酬|戦利品/.test($('journey').textContent),'no final reward summary');
    for(const outcome of [null,1]){
     setupParty('officer');run.stage.enemyRelics=['hit'];deployTest();afterBattle(outcome);
     check(!run.relics.length&&!run.sharedFactor,'no loot without a win');
    }
   });
-  console.log('All-stage enemy relics, draw threshold, unique loot, 5Rd, save and last stage OK');
+  console.log('Stage 1-9 enemy relics, loot, duplicate payout, save and reward-free final stage OK');
+  await p.evaluate(()=>{
+   mode='training';state='running';time=2;trainingBattleRelics=[];iceWalls=[];drums=[];effects=[];grenades=[];corpses=[];$('terrain').value='city';
+   const make=(k,id,side,x,y=2)=>battleUnit({...templates[byKey[k]],tactic:'auto',id,side,x,y},settings());
+   const wall=(ownerSide,x=4)=>({ownerSide,x,y:2,lo:1,hi:3,hp:20});
+   const shooter=make('officer',0,0,3),enemy=make('officer',1,1,5.8);
+   units=[shooter,enemy];startMorale();
+   const oldRng=rng;rng=()=>.5;
+   try{
+    buildWall(make('ippon',2,0,3),true);buildWall(make('saki',3,1,8));
+    check(iceWalls.some(w=>w.ownerSide===0&&w.iron)&&iceWalls.some(w=>w.ownerSide===1&&!w.iron),'wall ownership');
+    const friendly=wall(0),hostile=wall(1,5);
+    iceWalls=[friendly,hostile];
+    check(shotWall(shooter,enemy)===hostile&&shotWall(enemy,shooter)===friendly,'shoot past allied wall both ways');
+    check(blockedWall(shooter,enemy)===friendly&&attackWall(shooter,enemy)===friendly,'movement and contact blocked');
+    trainingBattleRelics=['wallMaster'];
+    check(!shotWall(shooter,enemy)&&blockedWall(shooter,enemy)===friendly,'wall master preserves collision');
+    trainingBattleRelics=[];
+    const screen=make('officer',2,1,4.5);
+    units.push(screen);
+    check(shotTarget(shooter,enemy)===screen,'enemy intercepts after allied wall');
+    units.pop();
+    attack(shooter,enemy,false,'pistol');
+    check(friendly.hp===20&&hostile.hp<20,'pistol only hits enemy wall');
+    iceWalls=[friendly];
+    shooter.s.hit=90;
+    attack(shooter,enemy,false,'pistol');
+    check(friendly.hp===20&&enemy.hp<enemy.s.hp,'pistol crosses allied wall');
+    check(!rayWall(make('blaster',4,0,3),enemy,shooter,'blaster')&&!rayWall(make('tact',4,0,3),enemy,shooter,'lightBeam'),'beam crosses allied wall');
+    check(areaTargets(make('hayato',4,0,3),[enemy],false,'hayatoFan').length===1,'fan crosses allied wall');
+    const thrower=make('kyle',5,0,3),near=make('officer',6,1,4.8),behind=make('officer',7,1,3.6);
+    units=[thrower,near,behind];startMorale();thrower.s.hit=90;
+    check(trioBlastCount(thrower,near)===1,'blast preview from impact');
+    grenades=[{owner:thrower,from:{x:3,y:2},x:4.8,y:2,start:0}];landGrenades();
+    check(near.hp<near.s.hp&&behind.hp===behind.s.hp&&friendly.hp<20,'grenade passes wall then blast blocked');
+    iceWalls=[wall(0)];units=[shooter,enemy];shooter.x=3.2;shooter.y=3.8;enemy.x=6;
+    shooter.tactic='hold';steer(shooter,enemy,3,[enemy],.05);
+    check(shooter.intent==='迎撃'&&shooter.x===3.2,'hold order before cover');
+    shooter.tactic='auto';shooter.order={kind:'focus',id:enemy.id};
+    check(!coverPosition(shooter,enemy,3,false,[enemy]),'manual priority');
+    shooter.order=null;
+    for(let i=0;i<50;i++)steer(shooter,enemy,3,[enemy],.05);
+    check(shooter.intent==='遮蔽から照準'&&distance(shooter,enemy)<=3&&shotWall(enemy,shooter)&&!shotWall(shooter,enemy),'shooter takes and keeps cover');
+    const fighter=make('mohawk',0,0,2.6);
+    units=[fighter,enemy];steer(fighter,enemy,1,[enemy],.05);
+    check(fighter.intent==='遮蔽を伝って接近'&&fighter.x>2.6,'approach behind cover');
+    for(let i=0;i<180&&distance(fighter,enemy)>1;i++){
+     const old={x:fighter.x,y:fighter.y};
+     steer(fighter,enemy,1,[enemy],.05);
+     check(!blockedWall(old,fighter),'no walking through wall');
+    }
+    check(distance(fighter,enemy)<=1,'melee rounds wall and reaches target');
+   }finally{rng=oldRng;iceWalls=[];trainingBattleRelics=[]}
+  });
+  console.log('Friendly fire lanes, grenade cover, orders and melee approach OK');
   await p.evaluate(()=>{
    mode='training';state='running';time=1;trainingBattleRelics=[];iceWalls=[];drums=[];effects=[];$('terrain').value='city';
    const make=(k,id,side,x)=>battleUnit({...templates[byKey[k]],id,side,x,y:2},settings());

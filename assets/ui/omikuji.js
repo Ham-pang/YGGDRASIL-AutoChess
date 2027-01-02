@@ -5,7 +5,7 @@ const fortunes=[
  ['大凶','自軍全員に防御無視の3D6ダメージ',-20],
  ['凶','1R 行動値・命中・回避・ダメージ −5',-10],
  ['小吉','1R 行動値・命中・回避・ダメージ ＋5',10],
- ['中吉','勝利時に予算 ＋10Rd',20],
+ ['中吉','ステージ1～9の勝利時に予算 ＋10Rd',20],
  ['吉','HP・PP全回復、戦闘中のみ悪運を獲得',30],
  ['大吉','小吉・中吉・吉の全効果',100]
 ];
@@ -31,7 +31,7 @@ function rollFortune(){
   }
  }
 }
-function fortuneReward(){return fortune?.face===4||fortune?.face===6?10:0}
+function fortuneReward(){return run?.level!==10&&(fortune?.face===4||fortune?.face===6)?10:0}
 const fortuneDuration=2.35;
 function drawFortune(c){
  if(!fortune||state==='setup'||fortune.age>=fortuneDuration)return;

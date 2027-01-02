@@ -21,15 +21,15 @@ const journeyEvents = [
    return unit.type==='cherry'||hasAffiliation(unit,'テセウス');
   })},
  {id:'lostCat',title:'猫ちゃん、こっちおいで！',canStart:()=>!run.owned.includes(byKey.hakurato),render:renderLostCat},
- {id:'collector',title:'取り立て人',canStart:()=>run.owned.includes(byKey.omerta),render:renderCollector},
+ {id:'collector',title:'取り立て人',canStart:()=>presentUnit(byKey.omerta),render:renderCollector},
  {id:'beauty',title:'美しくありたい①',seriesStart:true,render:renderBeauty,
   canStart:()=>!run.owned.some(i=>templates[i].eventOnly&&['girl','carol','workBot'].includes(templates[i].type))},
- {id:'beauty2',after:'beauty',title:'美しくありたい②',render:renderBeauty2,canStart:()=>run.owned.includes(byKey.girl)},
+ {id:'beauty2',after:'beauty',title:'美しくありたい②',render:renderBeauty2,canStart:()=>presentUnit(byKey.girl)&&(!run.owned.some((_,i)=>dispatchOf(i))||availableSlots().length>=2)},
  {id:'beauty3',after:'beauty2',title:'美しくありたい③',render:renderBeauty3},
  {id:'handyman',title:'千里眼の便利屋',render:renderHandyman,
   canStart:()=>!run.owned.some(id=>id===byKey.seer||id===byKey.hayato)},
  {id:'unagi',title:'うなぎの時間です。',render:renderUnagi,
-  canStart:()=>run.owned.length>=2&&run.sharedFactor>=10},
+  canStart:()=>availableSlots().length>=2&&run.sharedFactor>=10},
  {id:'theft',title:'レリック泥棒',render:renderTheft,
   canStart:()=>run.relics.length>0&&!run.owned.includes(byKey.soboro)},
 ];
@@ -313,7 +313,7 @@ function renderFaceEvent(el,replay=false){
    showMessage(text);
    return;
   }
-  const ready=replay||run.owned.some(i=>hasRangedAttack(templates[i]));
+  const ready=replay||availableSlots().some(i=>hasRangedAttack(templates[run.owned[i]]));
   const shoot=eventOption('顔を撃つ',relicGain('cursedFace'),()=>resolve(true),'primary');
   shoot.disabled=!ready;
   if(!ready)shoot.append(node('small','「遠隔」属性の攻撃を持つ仲間が必要'));
@@ -451,9 +451,11 @@ function renderCartEvent(el,replay=false){
   const block=ev.action==='block';
   const select=node('select');
   select.setAttribute('aria-label','行動するユニット');
-  pool.forEach((_,slot)=>{
+  if(!block)addSkillOptions(select,pool,'ダメージ',replay,undefined,ev);
+  else pool.forEach((_,slot)=>{
+   if(!replay&&dispatchOf(slot))return;
    const {unit,hp,def,wish}=candidate(slot);
-   const stat=block?'HP '+hp+' ／ 防御 '+def+(wish?' ／ 被ダメージ−'+wish:''):'攻撃力 '+eventCombatLabel(eventCombatStats(unit,'ダメージ',slot,replay,ev));
+   const stat='HP '+hp+' ／ 防御 '+def+(wish?' ／ 被ダメージ−'+wish:'');
    select.add(new Option((slot+1)+'. '+unit.name+'　'+stat,slot));
   });
   panel.classList.add('cartSelect');
@@ -579,14 +581,14 @@ function addDistrictArt(art){
 
 // Include reserves when an event checks the player's affiliations.
 function ownsAffiliation(tag){
- return !!run?.owned.some(i=>hasAffiliation(templates[i],tag));
+ return !!run?.owned.some((i,slot)=>!dispatchOf(slot)&&hasAffiliation(templates[i],tag));
 }
 
 // 候補欄と実際の判定で共通。猫を捕まえるときは研究で得た魔性も対象外。
 function girlSupport(slot,replay,ev){
  if(replay||ev?.id==='lostCat')return 0;
  const eligible=ev?.eligible;
- return run.owned.some((id,i)=>i!==slot&&(!eligible||eligible.has(i))&&(isBeautyUnit(templates[id])||i===run.researchSupport&&templates[id].type==='ushiro'))?2:0;
+ return run.owned.some((id,i)=>i!==slot&&!dispatchOf(i)&&(!eligible||eligible.has(i))&&(isBeautyUnit(templates[id])||i===run.researchSupport&&templates[id].type==='ushiro'))?2:0;
 }
 function eventCheckPassed(total,difficulty,below){return below?total<=difficulty:total>=difficulty}
 function eventDice(skill,preview){
@@ -594,7 +596,7 @@ function eventDice(skill,preview){
  return !preview&&['知識','閃き'].includes(skill)&&owns('socrates')?3:1;
 }
 function eventWish(unit,replay){
- return replay||!isApostle(unit)?0:holyNightAllies(unit,run.owned.map(i=>templates[i]));
+ return replay||!isApostle(unit)?0:holyNightAllies(unit,availableSlots().map(i=>templates[run.owned[i]]));
 }
 // 技や相手を指定せずに成立する効果だけを扱う。戦場の常時効果・開戦処理・汎用AEは参照しない。
 // 精神凌駕など時間制の効果も除く。候補一覧では消費・抽選せず、判定時にだけ処理する。
@@ -677,7 +679,7 @@ function rollEventCombat(slot,unit,skill,replay,difficulty,below,ev){
  if(stats.certain)return {certain:true,formula:eventCombatLabel({...stats,label:'確定回避'})};
  let dice=stats.dice;
  if(!replay)run.owned.forEach((id,i)=>{
-  if(i===slot||templates[id].type!=='taroman'||nextDeployment(i).pp<5||rng()>=.3)return;
+  if(i===slot||dispatchOf(i)||templates[id].type!=='taroman'||nextDeployment(i).pp<5||rng()>=.3)return;
   unitCondition(i).ppMissing+=5;dice+=3;names.push('共鳴・PP5');
  });
  const luck=eventLuck(unit,slot,replay,!replay&&owns('luck'));
@@ -718,32 +720,47 @@ const eventSkillBoosts={
  shunya:[{skills:['力技','威圧','俊敏'],pp:2,bonus:10}],
  gaston:[{skills:['力技','威圧'],pp:3,bonus:6}],
  marina:[{skills:['幸運','閃き'],pp:3,bonus:6}],
+ omerta:[{skills:['威圧','話術'],bonus:8,retry:'本職のスゴ味',retries:2}],
  ushiro:[{skills:['観察眼'],expert:true,bonus:8}],
  hakurato:[{skills:['力技','察知'],expert:true,bonus:4}]
 };
 function eventSkillInfo(unit,skill,replay,slot){
  const boost=eventSkillBoosts[unit.type]?.find(p=>p.skills.includes(skill)&&(!p.pp||replay||nextDeployment(slot).pp>=p.pp));
- const value=boost?.fixed??derive(unit).exploration?.checks[skill];
+ const value=boost?.fixed??(skill==='耐久'?unit.p?.[1]:derive(unit).exploration?.checks[skill]);
  const {bonus=0,pp=0,expert=false,extraDice=0}=boost??{};
- const note=expert?'エキスパート':(unit.type==='marina'?'天啓！ ':'')+'PP'+pp;
+ const note=boost?.retry??(expert?'エキスパート':(unit.type==='marina'?'天啓！ ':'')+'PP'+pp);
  const label=String(value)+(bonus&&extraDice?'＋'+bonus:bonus?'＋'+bonus+'（'+note+'）':'');
- return {value,label,bonus,pp,expert,extraDice,triple:triplesIntimidation(unit,skill,replay)};
+ return {value,label,bonus,pp,expert,extraDice,retry:boost?.retry,retries:boost?.retries,triple:triplesIntimidation(unit,skill,replay)};
+}
+// 判定前の目安は1D6＝3.5。確率支援は発動率で重み付けし、抽選・PP消費はしない。
+function eventSkillEstimate(unit,skill,replay,slot,ev){
+ const info=eventSkillInfo(unit,skill,replay,slot);
+ if(!Number.isFinite(info.value))return null;
+ const support=girlSupport(slot,replay,ev);
+ const yell=replay?0:frontEventYell(slot,unit,ev?.eligible,true);
+ const dice=eventDice(skill,replay)+support+info.extraDice;
+ const score=(info.value+info.bonus+(dice+yell)*3.5)*(info.triple?3:1);
+ return {...info,support,dice,score};
+}
+function canAttemptEventCheck(id,slot,replay,ev){
+ return (replay||!dispatchOf(slot))&&!(ev?.id==='collector'&&id===byKey.omerta);
 }
 function addSkillOptions(select,pool,skill,replay,displayName=(u,slot)=>(slot+1)+'. '+u.name,ev,below=false){
  const choices=[],dice=eventDice(skill,replay);
  pool.forEach((id,slot)=>{
+  if(!canAttemptEventCheck(id,slot,replay,ev))return;
   const unit=replay?templates[id]:ownedUnit(slot);
   if(isEventCombatCheck(skill)){
    const stats=eventCombatStats(unit,skill,slot,replay,ev);
    choices.push({slot,score:stats.score,text:displayName(unit,slot)+'　'+skill+' '+eventCombatLabel(stats)});
    return;
   }
-  const {value,label,bonus,pp,extraDice,triple}=eventSkillInfo(unit,skill,replay,slot);
-  if(!Number.isFinite(value))return;
-  const support=girlSupport(slot,replay,ev);
+  const estimate=eventSkillEstimate(unit,skill,replay,slot,ev);
+  if(!estimate)return;
+  const {label,pp,extraDice,triple,support,score}=estimate;
   const boost=extraDice?'＋'+extraDice+'D6（PP'+pp+'）':'';
   const stat=label+boost+'＋'+(dice+support)+'D6'+(support?'（魔性込み）':'')+(triple?'（合計×3）':'');
-  choices.push({slot,score:(value+bonus+extraDice*3.5)*(triple?3:1),text:displayName(unit,slot)+'　'+skill+' '+stat});
+  choices.push({slot,score,text:displayName(unit,slot)+'　'+skill+' '+stat});
  });
  // 同値は所持順。選択値には元のスロットを残し、同名の仲間でも本人に消費・報酬を反映する。
  choices.sort((a,b)=>(below?a.score-b.score:b.score-a.score)||a.slot-b.slot);
@@ -786,23 +803,34 @@ function rollEventSkill(slot,skill,previewUnit=null,difficulty=0,below=false,ev=
 }
 function resolveEventSkill(slot,skill,previewUnit,difficulty,below,ev){
  ev??={};
+ if(!previewUnit&&!canAttemptEventCheck(run.owned[slot],slot,false,ev))return null;
  const unit=previewUnit??templates[run.owned[slot]];
  if(isEventCombatCheck(skill))return rollEventCombat(slot,unit,skill,!!previewUnit,difficulty,below,ev);
- const {value,label,bonus,pp,expert,extraDice,triple}=eventSkillInfo(unit,skill,!!previewUnit,slot);
+ const {value,label,bonus,pp,expert,extraDice,triple,retry,retries}=eventSkillInfo(unit,skill,!!previewUnit,slot);
  if(!Number.isFinite(value))return null;
  if(pp&&!previewUnit)unitCondition(slot).ppMissing+=pp;
  const luck=eventLuck(unit,slot,!!previewUnit);
  const dice=eventDice(skill,previewUnit)+extraDice+girlSupport(slot,previewUnit,ev)+(previewUnit?0:frontEventYell(slot,unit,ev.eligible));
  const roll=()=>eventCheck(slot,dice,luck,!!previewUnit,ev);
  let {total:rolled,detail}=roll();
- if((expert||unit.type==='ushiro')&&!eventCheckPassed(value+bonus+rolled,difficulty,below)&&(previewUnit||!ev.expertUsed?.[slot])){
-  if(!previewUnit)(ev.expertUsed??={})[slot]=true;
-  const retry=roll();
-  detail+=' → エキスパート再判定 '+retry.detail;
-  rolled=retry.total;
+ // 合算依頼では全員の出目を見てから、失敗時にだけ本人の分を再判定する。
+ const canExpert=(expert||unit.type==='ushiro')&&(previewUnit||!ev.expertUsed?.[slot]);
+ const limit=retries??Number(canExpert);
+ const score=n=>(value+bonus+n)*(triple?3:1);
+ function reroll(){
+  if(canExpert&&!previewUnit)(ev.expertUsed??={})[slot]=true;
+  const next=roll();
+  rolled=next.total;
+  detail+=' → '+(retry??'エキスパート')+'再判定 '+next.detail;
+  return {total:score(rolled),detail};
+ }
+ if(ev.groupRolls){
+  if(limit)ev.groupRolls.set(slot,{limit,reroll});
+ }else{
+  for(let i=0;i<limit&&!eventCheckPassed(score(rolled),difficulty,below);i++)reroll();
  }
  if(!previewUnit&&unit.type==='kuro')unitCondition(slot).bonus+=facelessRage;
- const total=(value+bonus+rolled)*(triple?3:1);
+ const total=score(rolled);
  const doubleSuccess=!below&&difficulty>0&&total>=difficulty*2;
  const artisan=unit.type==='shunya'&&difficulty>0&&(below?total<difficulty:total>=difficulty);
  if(!previewUnit&&(doubleSuccess||artisan))run.sharedFactor+=Number(doubleSuccess)+Number(artisan);
@@ -1236,11 +1264,11 @@ function renderBeauty2(el,replay=false){
   const slots=departures(part);
   run.beauty2Outcome=part;
   removeLostSlots(slots);
-  if(!run.party.length&&run.owned.length)run.party.push(0);
+  if(!run.party.length&&availableSlots().length)run.party.push(availableSlots()[0]);
   finishInterlude();
  }
  function departures(part){
-  return run.owned.flatMap((id,i)=>(part==='give'?id===byKey.girl:hasAffiliation(templates[id],'YDF'))?[i]:[]);
+  return run.owned.flatMap((id,i)=>!dispatchOf(i)&&(part==='give'?id===byKey.girl:hasAffiliation(templates[id],'YDF'))?[i]:[]);
  }
  const reading={success:'少女の様子から手がかりを得て、選択に戻る。',failure:'情報を得ずに選択に戻る。再判定はできない。'};
  function choose(){
@@ -1477,6 +1505,9 @@ function renderBeauty3(el,replay=false){
 }
 
 function renderCollector(el,replay=false){
+ const limit=partyStarLimit(),amount=F(limit/2);
+ const fallback=replay?'出撃枠の★上限÷2（端数切り捨て）を予算に加算。':
+  '予算＋'+amount+'Rd（出撃枠★'+limit+'÷2、端数切り捨て）';
 
  const intro=['「悪いね、付き添ってもらって。」','いえ、大丈夫です。',
   '「時間を指定してるから予定を外せなかったんだ。」',
@@ -1497,9 +1528,9 @@ function renderCollector(el,replay=false){
  renderSkillScene(el,replay,this,{
   intro,help,actorName:'オメルタ',location:'下層のスラム街',skills:['話術','威圧'],difficulty:15,
   watch:'見守る。',offer:'代わりに取り立てると提案する。',relic:'collector',
-  watchFirst:true,watchNote:'判定なし。控えを含む仲間の人数×2Rdを予算に加算。',
-  offerNote:'話術か威圧で判定。15以上で【取り立て人】を獲得。失敗なら控えを含む仲間の人数×2Rdを予算に加算。',
-  effect:{success:'【取り立て人】を獲得。勝利時、出撃部隊の最大★数をクリア報酬に加算。',failure:'控えを含む仲間の人数×2Rdを予算に加算。'},
+  watchFirst:true,watchNote:'判定なし。'+fallback,
+  offerNote:'話術か威圧で判定。15以上で【取り立て人】を獲得。失敗なら'+fallback,
+  effect:{success:'【取り立て人】を獲得。勝利時、出撃部隊の最大★数をクリア報酬に加算。',failure:fallback},
   ending:r=>r.success?peaceful:r.ignored?forced:failed,
   expression(line,ev){
    if(!ev.result){
@@ -1519,9 +1550,8 @@ function renderCollector(el,replay=false){
     if(!replay&&!owns('collector'))acquireRelic('collector');
     return {reward:'レリック獲得　'+relicBook.collector.join(' ／ ')};
    }
-   const amount=run.owned.length*2;
    if(!replay)run.sharedFactor+=amount;
-   return {reward:'予算＋'+amount+'Rd（控えを含む仲間の人数×2Rd）'};
+   return {reward:fallback};
   }
  });
 }
@@ -1613,8 +1643,14 @@ function renderSkillScene(el,replay,event,story){
  const effect=skill=>typeof story.effect==='function'?story.effect(skill):story.effect;
  const noReward='判定せずに終了。報酬なし。';
  const decline=()=>eventOption(story.decline,story.declineNote||noReward,()=>resolve());
- const ev=replay?{line:0}:run.event;
+ const ev=replay?{id:event.id,line:0}:run.event;
  const pool=replay?[...basics,...pcs]:run.owned;
+ const canAct=slot=>pool[slot]!=null&&canAttemptEventCheck(pool[slot],slot,replay,event);
+ const hasActor=pool.some((_,slot)=>canAct(slot));
+ // 旧セーブで取り立てを引き受けた後でも、判定役が本人しかいなければ見守れるようにする。
+ if(!hasActor&&story.help&&ev.helping&&!ev.result){
+  delete ev.helping;delete ev.skill;ev.line=intro.length;
+ }
  const scene=node('section',undefined,'alleyScene cartScene '+event.id);
  const art=node('div',undefined,'alleyArt'),actor=node('div');
  const panel=node('div',undefined,'alleyPanel');
@@ -1626,6 +1662,7 @@ function renderSkillScene(el,replay,event,story){
   if(ev.result)return;
   let report='',success=false;
   if(slot!==undefined){
+   if(!canAct(slot))return;
    const unit=replay?templates[pool[slot]]:ownedUnit(slot),skill=ev.skill||skills[0];
    const {label,total,detail,dice,triple,doubleSuccess,formula,certain}=rollEventSkill(slot,skill,replay?unit:null,difficulty,story.below,ev);
    success=certain||eventCheckPassed(total,difficulty,story.below);
@@ -1649,7 +1686,8 @@ function renderSkillScene(el,replay,event,story){
   }else actor.className=!r&&ev.line===0?'empty':(!r?ev.line<4:!r.success&&ev.line>=lines.length-3)?'sleep':'awake';
   if(!line){
    if(story.help&&!ev.helping){
-    const offer=eventOption(story.offer||'手伝う',story.offerNote,()=>{ev.helping=true;ev.line=0;draw()});
+    const offer=eventOption(story.offer||'手伝う',hasActor?story.offerNote:'代わりに判定できる仲間がいません。',()=>{ev.helping=true;ev.line=0;draw()});
+    offer.disabled=!hasActor;
     const watch=eventOption(story.watch||'無視する',story.watchNote||noReward,()=>resolve());
     if(story.watchFirst)panel.append(watch,offer);
     else panel.append(offer,watch);
@@ -2220,7 +2258,7 @@ function renderUnagi(el,replay=false){
   const lines=!ev.result?intro:ev.result.refused?refuse:treat;
   const last=!!ev.result&&ev.line===lines.length-1;
   if(ev.line===lines.length){
-   const bench=replay||run.owned.includes(byKey.viznar)?'味方のビシュナルは次戦のみ出撃不可。':'';
+   const bench=replay||presentUnit(byKey.viznar)?'味方のビシュナルは次戦のみ出撃不可。':'';
    panel.append(eventOption('うな重を奢る（予算10Rd消費）',relicGain('unagi'),()=>choose(false),'primary'),
     eventOption('冗談じゃない','支払いなし。次戦の敵に右藤 ビシュナル1体を追加。'+bench,()=>choose(true)));
   }else{

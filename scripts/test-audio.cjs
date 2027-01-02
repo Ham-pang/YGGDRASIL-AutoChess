@@ -59,19 +59,21 @@ async function main(){
     };
     const bgm=()=>testPlayers.filter(p=>p.src.includes('/bgm/'));
     const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-    document.body.click();sound.scene('battle');sound.play('hit');
+    document.body.click();sound.scene('battle');sound.play('hit');sound.play('reportStamp');
     check(mute.checked&&!testPlayers.length&&!testContexts.length,'saved mute must stay silent');
     toggle();
     const first=bgm()[0];
     check(first&&first.plays===1&&!first.paused,'play on unmute');
     sound.play('start');
+    sound.play('reportStamp');
     await wait(80);
+    if(!web)check(testPlayers.some(p=>p.src.endsWith('/reportStamp.wav')&&p.plays===1),'report stamp effect');
     toggle();sound.scene('boss');sound.play('hit');visibility(true);visibility(false);
     await wait(80);
     check(first.paused&&!first.src&&first.plays===1&&!bgm().length,'release and suppress restart');
     if(web)check(testContexts[0]?.state==='suspended','suspend Web Audio');
     toggle();
-    check(bgm().length===1&&bgm()[0].src.endsWith('196.oga'),'resume current scene once');
+    check(bgm().length===1&&bgm()[0].src.endsWith('168.oga'),'resume current scene once');
     music(0);sound.scene('prep');visibility(true);visibility(false);
     check(!bgm().length,'music zero stops player');
     sound.pause(true);music(30);check(!bgm().length,'battle pause holds');
@@ -82,9 +84,9 @@ async function main(){
     // Verify all stage and menu selections against the real files, with no network.
     const musicByScene={
      prep:'BGM-172',shop:'BGM-042',clinic:'BGM-164',inquiry:'BGM-091',reunion:'BGM-144',chase:'BGM-125',comedy:'BGM-149',
-     roof:'BGM-184',city:'BGM-113',factory:'BGM-168',abandoned:'CT-NV-23',
+     roof:'BGM-184',city:'BGM-113',factory:'BGM-196',abandoned:'CT-NV-23',
      plant:'BGM-045',duchamp:'BGM-052',carolLand:'BGM-119',
-     sessrumnir:'PKPK-008',sanFimon:'BGM-196',eclipse:'BGM-171',
+     sessrumnir:'PKPK-008',sanFimon:'BGM-168',eclipse:'BGM-171',
      carolSummit:'BGM-069',wastelandSummit:'BGM-121'
     };
     const ready=async (player,scene)=>{

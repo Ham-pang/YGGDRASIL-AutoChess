@@ -48,6 +48,7 @@ function sumaApproach(u,dt){
   tryRecoveryB(u);
   sumaCast(u,victim,'erase');
   victim.leftBattle=true;
+  releaseSummons(victim);
   delete victim.faint;delete victim.reviveAt;
   u.erasedStars=(u.erasedStars||0)+unitStars(victim);
   log(team(u)+' オーバーキルは基本：'+victim.name+'が消滅');

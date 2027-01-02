@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>依頼の編集表｜鋼鉄のユグドラシル</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf2f6;color:#1b3245;font:14px/1.55 "Yu Gothic UI",Meiryo,sans-serif;--ink:#14283c;--green:#006958}
+header{background:var(--ink);border-top:4px solid #f8c463;color:white}
+header>div,main{max-width:1660px;margin:auto;padding:16px 2.2vw}
+header>div,.bar,nav,.rates,footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header>div,footer{justify-content:space-between}
+header span{color:#ffcf79;font-weight:bold;letter-spacing:.12em;font-size:12px}
+h1{font-size:24px;letter-spacing:.05em;margin:1px 0}
+p{margin:0}header p{color:#d6e3ef}
+button,input,select{font:inherit;color:inherit;background:#fff;border:1px solid #bfcfd8;padding:7px 10px;border-radius:6px;min-width:0}
+button,summary,select{cursor:pointer}button{font-weight:bold;color:var(--ink)}
+button:hover,button[aria-pressed=true]{background:#d3f4e9;border-color:#097c70}
+button:focus-visible,input:focus,select:focus{outline:2px solid #127d73;outline-offset:1px}
+#save{background:#ffc865;border-color:#ffc865;padding-inline:18px}#save:hover{background:#ffdc99}
+#status{color:#fbe1b1;font-size:13px}
+.rates{border:1px solid #cfdae2;border-radius:8px;padding:10px 14px;background:white;gap:10px 20px}
+.rates input{width:66px;padding:4px 3px;text-align:center;margin:0 4px;font-variant-numeric:tabular-nums}
+.rates b{color:var(--green)}.rates small{font-size:13px;color:#506579}
+details{margin:9px 0 12px;color:#465f72}summary{font-weight:600}details p{margin:6px 0}
+.bar{margin:10px 0}#q{width:213px}#count{margin-left:auto;font-weight:bold}
+#add{color:var(--green);border-color:#65bca7}
+.scroll{overflow:auto;max-height:calc(100vh - 323px);min-height:255px;border:1px solid #becfda;border-radius:8px;background:white}
+table{width:100%;min-width:1180px;border-spacing:0;table-layout:fixed}
+th,td{padding:6px 4px;border-bottom:1px solid #dbe5ec;text-align:center}
+th{position:sticky;top:0;z-index:2;background:#1b364e;color:white;font-size:13px;font-weight:600;padding:10px 3px}
+th:nth-child(n+8):nth-child(-n+10){background:#145361}
+td:first-child{font-weight:bold;color:#788c9c;font-size:12px}
+td input,td select{width:100%;padding:6px;border:1px solid #dae5eb;border-radius:4px}
+td input[type=number]{text-align:center;padding:6px 0;font-variant-numeric:tabular-nums}
+td:nth-child(n+8):nth-child(-n+10) input{color:#0b6356;font-weight:bold}
+td button{font-size:12px;padding:5px 6px}
+td:last-child{white-space:nowrap}td:last-child button+button{margin-left:4px}
+td:nth-child(3),th:nth-child(3){position:sticky;left:0;box-shadow:2px 0 #dde5ed}
+td:nth-child(3){z-index:1;background:#f6f9fb}
+th:nth-child(3){z-index:3;box-shadow:none}
+tbody tr:nth-child(even){background:#f5f8fb}
+tbody tr:hover{background:#edf8fa}
+tr[data-tier="上級"] select[data-key=tier]{background:#eef0ff;color:#483789}
+tr[data-tier="初級"] select[data-key=tier]{background:#e1f4f1;color:#036955}
+tr[data-tier="集団"] select[data-key=tier]{background:#ffefd9;color:#824518}
+td input.changed,td select.changed,.rates input.changed,tr[data-tier] select.changed{background:#d5f7e8;color:#005745;border-color:#14986f}
+td small{display:block;text-align:left;color:#587266;overflow-wrap:anywhere;font-size:11px}
+.inactive{opacity:.46}
+tr.removed td:not(:last-child){opacity:.45}
+tr.removed td input{text-decoration:line-through}
+#empty{padding:35px;text-align:center;color:#597188}
+footer{color:#4a6276;font-size:13px;margin-top:9px}
+#total.bad,input:invalid{color:#af3030;border-color:#be4352}
+@media(max-width:800px){header>div,main{padding:12px}.rates{gap:6px 12px}.rates input{width:51px}#q{width:100%}#count{margin-left:0}.scroll{max-height:68vh}h1{font-size:21px}button,select{padding:6px 8px}nav{gap:6px}}
+</style></head>
+<body>
+<header><div>
+<section><span>鋼鉄のユグドラシル　／　開発資料</span><h1>未未の店　依頼の編集表</h1>
+<p>表を直接編集できます。変更した欄は緑色になり、元の値が下に表示されます。</p></section>
+<nav><output id="status"></output><button id="csv">全件をCSV出力</button><button id="save">編集版を保存 ↓</button></nav>
+</div></header>
+<main>
+<section class="rates"><strong>派遣期間の抽選率</strong><b id="total"></b><small>未未の店はステージ8まで出現。ステージ9クリアまでに帰還できる戦数が上限です。報酬は実際の派遣期間に対応します。</small></section>
+<details><summary>判定と編集のルール</summary>
+<p>現行では各区分から1件ずつ掲示します。初級は部隊の誰かが達成できそうな依頼を優先します。派遣時は部隊に1人残します。</p>
+<p>帰還時に各人が通常の探索判定を行い、合計達成値が目標以上で成功。倍差成功は依頼ごとに＋1Rdです。失敗しても全員帰還します。派遣中は睡眠回復がありません。</p>
+<p>派遣期間は「抽選」または固定の戦数を選べます。固定の場合、使わない戦数の報酬は薄く表示します。人数や技能は自由入力できます。特殊な条件や要望は変更メモに記入してください。</p>
+<p>「戻す」はその行をゲームの元の値に戻します。削除予定の行は「復元」で取り消せます。絞り込み中も全件保存します。編集版のHTMLを開くと続きから編集できます。ゲームへの自動反映や外部送信はありません。</p>
+</details>
+<div class="bar">
+<input type="search" id="q" aria-label="依頼の検索" placeholder="依頼名・判定技能・メモを検索">
+<select id="tier" aria-label="区分"><option value="">全区分</option><option>初級</option><option>上級</option><option>集団</option></select>
+<button id="only" aria-pressed="false">変更分のみ</button><button id="clear">絞り込み解除</button>
+<span id="count" role="status"></span><button id="add">＋ 依頼を追加</button>
+</div>
+<div class="scroll"><table aria-label="依頼一覧"><colgroup>
+<col style="width:38px"><col style="width:81px"><col style="width:174px"><col style="width:89px"><col style="width:108px"><col style="width:68px"><col style="width:85px"><col span="3" style="width:75px"><col><col style="width:107px">
+</colgroup><thead><tr><th>No.</th><th>区分</th><th>依頼内容</th><th>派遣人数</th><th>判定技能</th><th>目標値</th><th>派遣期間</th><th>1戦 / Rd</th><th>2戦 / Rd</th><th>3戦 / Rd</th><th>変更メモ</th><th>行の操作</th></tr></thead>
+<tbody id="rows"></tbody></table><div id="empty" hidden>該当する依頼はありません。</div></div>
+<footer><span>各戦数の報酬は依頼1件あたりの総額です。派遣期間中に敗北しても期間は進みません。</span><span>編集版のHTMLを共有すると、変更前後を照合できます。</span></footer>
+<datalist id="skills"></datalist></main>
+<script type="application/json" id="source">{"rows":[{"id":1,"tier":"初級","name":"港の荷下ろし","skill":"力技","need":8,"people":"1人","duration":"抽選","r1":3,"r2":5,"r3":7,"memo":""},{"id":2,"tier":"初級","name":"巡回代行","skill":"察知","need":8,"people":"1人","duration":"抽選","r1":3,"r2":5,"r3":7,"memo":""},{"id":3,"tier":"初級","name":"街角の聞き込み","skill":"話術","need":8,"people":"1人","duration":"抽選","r1":3,"r2":5,"r3":7,"memo":""},{"id":4,"tier":"初級","name":"速達便","skill":"俊敏","need":8,"people":"1人","duration":"抽選","r1":3,"r2":5,"r3":7,"memo":""},{"id":5,"tier":"初級","name":"写真の照合","skill":"観察眼","need":8,"people":"1人","duration":"抽選","r1":3,"r2":5,"r3":7,"memo":""},{"id":6,"tier":"初級","name":"廃品の仕分け","skill":"知識","need":8,"people":"1人","duration":"抽選","r1":3,"r2":5,"r3":7,"memo":""},{"id":7,"tier":"上級","name":"密売人の尾行","skill":"隠密","need":14,"people":"1人","duration":"抽選","r1":6,"r2":9,"r3":12,"memo":""},{"id":8,"tier":"上級","name":"盗聴器の修理","skill":"技術","need":14,"people":"1人","duration":"抽選","r1":6,"r2":9,"r3":12,"memo":""},{"id":9,"tier":"上級","name":"証人の護衛","skill":"耐久","need":14,"people":"1人","duration":"抽選","r1":6,"r2":9,"r3":12,"memo":""},{"id":10,"tier":"上級","name":"取引現場の威嚇","skill":"威圧","need":14,"people":"1人","duration":"抽選","r1":6,"r2":9,"r3":12,"memo":""},{"id":11,"tier":"上級","name":"偽証の見極め","skill":"読心","need":14,"people":"1人","duration":"抽選","r1":6,"r2":9,"r3":12,"memo":""},{"id":12,"tier":"上級","name":"暗号文の解読","skill":"閃き","need":14,"people":"1人","duration":"抽選","r1":6,"r2":9,"r3":12,"memo":""},{"id":13,"tier":"集団","name":"瓦礫の撤去","skill":"力技","need":30,"people":"2人以上","duration":"抽選","r1":9,"r2":13,"r3":17,"memo":""},{"id":14,"tier":"集団","name":"地下道の一斉捜索","skill":"察知","need":30,"people":"2人以上","duration":"抽選","r1":9,"r2":13,"r3":17,"memo":""},{"id":15,"tier":"集団","name":"区画の停電復旧","skill":"技術","need":30,"people":"2人以上","duration":"抽選","r1":9,"r2":13,"r3":17,"memo":""},{"id":16,"tier":"集団","name":"逃走車の追跡","skill":"俊敏","need":30,"people":"2人以上","duration":"抽選","r1":9,"r2":13,"r3":17,"memo":""},{"id":17,"tier":"集団","name":"資料庫の復元","skill":"知識","need":30,"people":"2人以上","duration":"抽選","r1":9,"r2":13,"r3":17,"memo":""},{"id":18,"tier":"集団","name":"倉庫街の夜警","skill":"耐久","need":30,"people":"2人以上","duration":"抽選","r1":9,"r2":13,"r3":17,"memo":""},{"id":19,"tier":"初級","name":"…あいつどこ行った？","skill":"幸運","need":10,"people":"1人","duration":"抽選","r1":3,"r2":5,"r3":7,"memo":""}],"edits":{},"added":[],"rates":[82,15,3]}</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const data=JSON.parse($('source').textContent),original=document.documentElement.outerHTML;
+const headings=[...document.querySelectorAll('th')].map(th=>th.textContent);
+const keys=['tier','name','people','skill','need','duration','r1','r2','r3','memo'];
+const choices={tier:['初級','上級','集団'],duration:['抽選','1戦','2戦','3戦']};
+const all=()=>data.rows.concat(data.added);
+const current=row=>({...row,...data.edits[row.id]});
+const modified=row=>data.added.includes(row)||Object.keys(data.edits[row.id]||{}).length>0;
+const normal=s=>s.normalize('NFKC').toLowerCase().replace(/\s/g,'');
+let only=false,dirty=false;
+const element=(tag,text='')=>{const e=document.createElement(tag);e.textContent=text;return e};
+function mark(){dirty=true;$('status').textContent='未保存';count()}
+function rates(){
+ const total=data.rates.reduce((v,n)=>v+Number(n),0);
+ $('total').textContent='合計 '+Number(total.toFixed(3))+'%';
+ $('total').classList.toggle('bad',Math.abs(total-100)>.000001);
+}
+[82,15,3].forEach((base,i)=>{
+ const label=element('label',(i+1)+'戦');
+ const input=element('input');input.type='number';input.min=0;input.max=100;input.step='any';input.required=true;
+ input.value=data.rates[i];input.title='元の抽選率 '+base+'%';
+ input.classList.toggle('changed',Number(input.value)!==base);
+ input.oninput=()=>{
+  data.rates[i]=input.value===''?'':Number(input.value);
+  input.classList.toggle('changed',data.rates[i]!==base);rates();mark();
+ };
+ label.append(input,'%');$('total').before(label);
+});
+rates();
+for(const skill of ['力技','威圧','観察眼','察知','知識','技術','隠密','俊敏','話術','読心','閃き','幸運','耐久'])$('skills').append(new Option(skill,skill));
+function count(){
+ const n=$('rows').childElementCount;
+ $('empty').hidden=!!n;
+ $('count').textContent=n+' / '+all().length+'件　変更 '+all().filter(modified).length+'件';
+}
+function setEdit(row,key,value){
+ const edits=data.edits[row.id]??={};
+ if(value===row[key]||key==='removed'&&!value)delete edits[key];
+ else edits[key]=value;
+ if(!Object.keys(edits).length)delete data.edits[row.id];
+}
+function makeRow(row){
+ const tr=element('tr'),added=data.added.includes(row),r=current(row);
+ tr.dataset.id=row.id;tr.append(element('td',added?'新':row.id));
+ const refresh=()=>{
+  const v=current(row);
+  tr.dataset.tier=v.tier;tr.classList.toggle('removed',!!v.removed);
+  for(const [i,input] of [...tr.querySelectorAll('[data-key]')].entries()){
+   const k=keys[i],diff=v[k]!==row[k];
+   input.disabled=!!v.removed;
+   input.classList.toggle('changed',diff||added);
+   const note=input.nextElementSibling;
+   note.textContent=diff&&!added?'元 '+(row[k]||'空欄'):'';
+   input.classList.toggle('inactive',/^r[123]$/.test(k)&&v.duration!=='抽選'&&v.duration!==k[1]+'戦');
+  }
+ };
+ keys.forEach((k,i)=>{
+  const td=element('td'),input=element(choices[k]?'select':'input');
+  if(choices[k])for(const v of choices[k])input.add(new Option(v,v));
+  else if(k==='need'||/^r[123]$/.test(k)){input.type='number';input.step=1;input.min=0}
+  else if(k==='skill')input.setAttribute('list','skills');
+  if(k!=='memo')input.required=true;
+  if(k==='memo')input.placeholder='任意';
+  input.value=r[k];input.dataset.key=k;
+  input.setAttribute('aria-label',row.id+'番 '+headings[i+1]);
+  input.oninput=()=>{
+   const value=input.type==='number'&&input.value!==''?Number(input.value):input.value;
+   setEdit(row,k,value);refresh();mark();
+  };
+  td.append(input,element('small'));tr.append(td);
+ });
+ const actions=element('td'),undo=element('button','戻す'),remove=element('button',r.removed?'復元':'削除');
+ undo.onclick=()=>{delete data.edits[row.id];mark();render()};
+ remove.onclick=()=>{
+  if(added){data.added=data.added.filter(v=>v!==row);delete data.edits[row.id]}
+  else setEdit(row,'removed',!r.removed);
+  mark();render();
+ };
+ actions.append(undo,remove);tr.append(actions);refresh();
+ return tr;
+}
+function render(){
+ const query=normal($('q').value);
+ $('rows').replaceChildren();
+ for(const row of all()){
+  const r=current(row);
+  if(only&&!modified(row)||$('tier').value&&r.tier!==$('tier').value)continue;
+  if(query&&!normal([r.name,row.name,r.skill,row.skill,r.memo].join(' ')).includes(query))continue;
+  $('rows').append(makeRow(row));
+ }
+ count();
+}
+function clearFilters(){
+ only=false;$('only').setAttribute('aria-pressed','false');$('q').value=$('tier').value='';
+ render();
+}
+$('q').oninput=render;$('tier').onchange=render;
+$('only').onclick=()=>{only=!only;$('only').setAttribute('aria-pressed',only);render()};
+$('clear').onclick=clearFilters;
+$('add').onclick=()=>{
+ const id=1+Math.max(...all().map(r=>r.id)),tier=$('tier').value||'初級';
+ const base=data.rows.find(r=>r.tier===tier);
+ data.added.push({...base,id,name:''});clearFilters();mark();
+ const focus=$('rows').lastElementChild.querySelector('[data-key=name]');
+ focus.scrollIntoView({block:'nearest'});focus.focus();
+};
+function download(file,body,type){
+ const link=element('a');link.href=URL.createObjectURL(new Blob([body],{type:type+';charset=utf-8'}));
+ link.download=file;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+$('save').onclick=()=>{
+ const html=original.replace($('source').textContent,()=>JSON.stringify(data).replaceAll('<','\\u003c'));
+ download('依頼_編集版.html','<!doctype html>\n'+html,'text/html');
+ dirty=false;$('status').textContent='編集版を出力しました';
+};
+$('csv').onclick=()=>{
+ const lines=[['No.',...headings.slice(1,-1),'編集区分','1戦率(%)','2戦率(%)','3戦率(%)']];
+ for(const row of all()){
+  const r=current(row);
+  lines.push([r.id,...keys.map(k=>r[k]),r.removed?'削除':data.added.includes(row)?'追加':modified(row)?'変更':'現行',...data.rates]);
+ }
+ const cell=v=>'"'+(/^\s*[=+\-@]/.test(v)?"'":'')+String(v).replaceAll('"','""')+'"';
+ download('依頼_一覧.csv','\ufeff'+lines.map(line=>line.map(cell).join(',')).join('\r\n'),'text/csv');
+};
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+render();
+</script></body></html>

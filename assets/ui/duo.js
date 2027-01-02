@@ -262,7 +262,7 @@ function resolveDuoMove(u,cast){
  let targets=t?[t]:[],origin=u;
  if(move.area==='target'){
   // The rock can be stopped by a wall before its area of impact is reached.
-  const wall=attackWall(u,cast);
+  const wall=shotWall(u,cast);
   if(wall){wallDamage(wall,attackPower(u,wall,false,key,0,mods));return}
   origin=cast;targets=opponents.filter(v=>distance(cast,v)<=3);
   battleFlash(cast,'quake',240,.55,0);

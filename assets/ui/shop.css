@@ -12,7 +12,9 @@ body[data-screen=run]:has(#journey[data-phase=shop])::before{
 }
 #journey[data-phase=shop]{--store-line:#976342;--shop-ink:#110e20;--peach:#ffdfa3;--shop-height:clamp(492px,calc(100svh - 290px),594px)}
 .routeShop{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;margin-bottom:12px;padding:7px 8px;font-size:14px;color:#f7dba0;background:#221c2d;border-left:3px solid #db9954}
-.routeShop .icon{width:18px;height:18px}
+.shopIcon{display:inline-block;flex:none;width:24px;height:24px;background:url("../images/shop-icons.svg") 0 center/300% 100% no-repeat;image-rendering:pixelated}
+.shopIcon.clinic{background-position-x:50%}
+.shopIcon.niji{background-position-x:100%}
 .routeCard .routeShop{container-type:inline-size}
 @container (max-width:265px){
  .routeShop span{flex-basis:100%;text-align:right}
@@ -25,7 +27,7 @@ body[data-screen=run]:has(#journey[data-phase=shop] .clinicShop)::before{
 }
 .clinicShop .shopRoom{background:#121d2c url("../images/shop-clinic.png") 15% center/cover}
 .clinicShop .shopRoom::before{background:linear-gradient(transparent 65%,#121b3055)}
-.clinicShop .shopMerchant{left:61%;bottom:-5%;height:min(94cqh,79cqw);background:url("../images/shop-toki.png?v=8") center bottom/contain no-repeat;filter:drop-shadow(3px 3px 0 #0b162368)}
+.clinicShop .shopMerchant{aspect-ratio:293/313;left:61%;bottom:-5%;height:min(94cqh,79cqw);background:url("../images/shop-toki.png?v=8") center bottom/contain no-repeat;filter:drop-shadow(3px 3px 0 #0b162368)}
 .clinicShop .shopMerchant.talk{animation:none}
 .clinicShop .shopDialog{background:linear-gradient(#203549,#10182a);box-shadow:inset 0 2px #42677d}
 .clinicShop .shopTabs{grid-template-columns:.8fr 1.15fr 1.15fr .8fr}
@@ -35,7 +37,8 @@ body[data-screen=run]:has(#journey[data-phase=shop] .clinicShop)::before{
  .routeShop span{font-size:12px}
 }
 .shopHead{display:flex;align-items:center;gap:clamp(12px,2vw,24px);margin:0 0 16px}
-.shopTitle{flex:none}
+.shopTitle{flex:none;display:grid;grid-template-columns:auto auto;align-items:center;column-gap:7px}
+.shopTitle>.shopIcon{grid-row:1/3;width:40px;height:40px}
 .shopTitle small{display:flex;align-items:center;gap:6px;color:#ffcf7a;font-size:13px;letter-spacing:.07em}
 .shopTitle .icon{width:16px;height:16px}
 #journey .shopTitle h1{margin:0;font-size:29px;line-height:1.3}
@@ -158,6 +161,8 @@ body[data-screen=run]:has(#journey[data-phase=shop] .clinicShop)::before{
  #journey .shopTitle h1{font-size:19px}
  .shopTitle small{letter-spacing:0;font-size:10px}
  .shopTitle .icon{display:none}
+ .shopTitle{column-gap:3px}
+ .shopTitle>.shopIcon{width:24px;height:24px}
  .shopHead{gap:6px}
  .shopHead .sharedFactor{gap:4px;font-size:12px;padding:6px 8px}
  .shopHead .sharedFactor strong{font-size:17px}
@@ -223,4 +228,72 @@ body[data-screen=run]:has(#journey[data-phase=shop] .clinicShop)::before{
  .shopHead .rosterManager+.sharedFactor{margin-left:auto}
  .rosterManager button{padding:5px 12px}
  .dismissDialog{padding:12px;font-size:14px}
+}
+
+@media(max-width:480px){
+ .shopHead{display:grid;grid-template-columns:minmax(0,1fr) auto}
+ .shopTitle{justify-self:start}
+ .shopHead>.primary{grid-area:1/2;justify-self:end}
+ .shopHead>.sharedFactor{grid-area:2/2}
+ .shopHead>.shopPay{grid-area:2/1}
+ .shopHead>.rosterManager{grid-column:1/-1}
+}
+
+/* 左沢 虹のレリック販売所 */
+.routeShop.niji{color:#9ef6ff;border-color:#51bbeb;background:#142442}
+body[data-screen=run]:has(#journey[data-phase=shop] .nijiShop)::before{
+ background:linear-gradient(90deg,#0a1028dc,#0e1229e8),url("../images/shop-koban.webp") center/cover
+}
+.nijiShop .shopRoom{background:#111c36 url("../images/shop-koban.webp") left center/cover}
+.nijiShop .shopRoom::before{background:linear-gradient(transparent 70%,#080a2444)}
+.nijiShop .shopMerchant{left:56%;height:min(98cqh,121cqw);aspect-ratio:1214/1295;background:url("../images/shop-niji.png") center bottom/contain no-repeat}
+.nijiShop .shopMerchant.talk{animation:none}
+@media(max-width:740px){
+ .nijiShop .shopMerchant{left:62%}
+}
+@media(prefers-reduced-motion:no-preference){
+ /* Each sheet holds two transparent frames, mouth on the left and eyelids on the right. */
+ .nijiShop .shopMerchant{--frames:url("../images/shop-niji-frames.svg");--blink:4.2s}
+ .clinicShop .shopMerchant{--frames:url("../images/shop-toki-frames.svg?v=2");--blink:5.6s}
+ :is(.nijiShop,.clinicShop) .shopMerchant.talk::before,
+ :is(.nijiShop,.clinicShop) .shopMerchant::after{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:var(--frames) 0 0/200% 100% no-repeat;animation:shopSpeech 2.4s steps(1,end)
+ }
+ :is(.nijiShop,.clinicShop) .shopMerchant::after{background-position-x:100%;animation:shopBlink var(--blink) steps(1,end) infinite}
+ .clinicShop .shopMerchant.talk::before{animation:shopTokiSpeech 1.7s steps(1,end)}
+}
+@keyframes shopTokiSpeech{
+ 0%,21%,39%,76%,100%{opacity:0}
+ 10%,31%,65%{opacity:1}
+}
+@keyframes shopSpeech{
+ 0%,20%,41%,63%,90%{opacity:0}
+ 7%,30%,51%,76%{opacity:1}
+}
+@keyframes shopBlink{
+ 0%,68%,100%{opacity:0}
+ 65%{opacity:1}
+}
+.nijiShop .shopDialog{background:linear-gradient(#1f3058,#10182a);box-shadow:inset 0 2px #5486a6}
+.nijiShop .shopDialog>b{color:#142240}
+.shopList[data-page=requests]>*{flex-shrink:0}
+.shopList .requestRow{flex:1 0 auto}
+.requestRow .shopInfo small{display:block;color:#bcd8ee;margin-top:5px;font-size:13px}
+.requestRow .shopInfo .requestReady{display:inline-block;font-size:12px;color:#91f8cd;border:1px solid #53bc94;border-radius:3px;margin:0 0 0 8px;padding:1px 5px;vertical-align:middle}
+.requestHead{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:2;background:#291f38;border-bottom:2px solid #9d785b;padding:8px}
+.requestHead .ready{color:#93efcb}
+.requestMembers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:6px;padding:2px}
+.requestMembers button{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:9px;align-items:center;text-align:left;padding:9px 10px 12px;font-size:14px}
+.requestMembers img{width:40px;height:40px;image-rendering:pixelated;object-fit:contain}
+.requestMembers small{display:block;color:#ddd4ef}
+.requestMembers b{color:#ffdc8f;font-size:15px}
+.requestMembers [aria-pressed=true]{--metal:#275058;outline:2px solid #74eed4;outline-offset:-3px}
+.requestMembers [aria-pressed=true] small::after{content:'　✓ 選択中';color:#9affe8}
+.unitIcon.onRequest::after{content:'派遣';position:absolute;inset:auto 0 0;background:#241731e6;color:#ffda94;font-size:11px;pointer-events:none}
+@media(max-width:580px){
+ .requestHead{gap:4px;padding:5px}
+ .requestHead button{padding-inline:6px;font-size:13px}
+ .requestHead .shopInfo strong,.requestRow .shopInfo small{font-size:12px}
+ .shopList[data-page=requests]{max-height:62svh}
 }

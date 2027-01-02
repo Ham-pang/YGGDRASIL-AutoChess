@@ -36,7 +36,7 @@ function hamDebrisTarget(u,preferred,enemies){
  const focus=orderedEnemy(u,enemies);
  let best=null,count=1;
  for(const aim of focus?[focus]:enemies){
-  if(!directlyTargetable(aim)||distance(u,aim)>u.srange||attackWall(u,aim))continue;
+  if(!directlyTargetable(aim)||distance(u,aim)>u.srange||shotWall(u,aim))continue;
   const n=hamBlastCount(u,aim);
   if(n>count||n===count&&best&&aim===preferred){best=aim;count=n}
  }

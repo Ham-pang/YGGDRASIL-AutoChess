@@ -55,7 +55,7 @@ function fundControls(onChange){
  return panel;
 }
 // 敵編成欄と同じ内訳で計算する。開戦後に増える同行者や召喚は含めない。
-function stageClearReward(stage){
+function enemyStarTotal(stage){
  return enemyEntries(stage).reduce((sum,[i,count])=>{
   const unit=templates[i],kind=unitCategory(unit);
   // 開戦前の★を使う。カイルは参戦後の★３ではなく単独で★５。
@@ -63,19 +63,25 @@ function stageClearReward(stage){
   return sum+count*stars;
  },0);
 }
+function stageClearReward(stage){
+ return run?.level!==10&&stage?.ids?enemyStarTotal(stage):0;
+}
 function collectorReward(slots){
- if(!owns('collector'))return 0;
+ if(run?.level===10||!owns('collector'))return 0;
  let highest=0;
  for(const slot of slots)highest=Math.max(highest,unitStars(templates[run.owned[slot]]));
  return highest;
 }
 function clearRewardPreview(stage,slots){
+ if(run.level===10)return '';
  const extra=collectorReward(slots);
  return 'クリア報酬 ＋'+(stageClearReward(stage)+extra)+'Rd'+(extra?'（取り立て人＋'+extra+'Rd含む）':'');
 }
 function settleFactors(deployed,won,omikuji=0){
+ // 前ステージの報酬を最終戦の戦績に残さない。
+ if(run.level===10){delete run.clearPay;return}
  if(!won)return;
- const base=run.stage?.ids?stageClearReward(run.stage):run.level;
+ const base=stageClearReward(run.stage);
  const collector=collectorReward(deployed);
  run.clearPay={level:run.level,base:base+omikuji+collector,omikuji,collector};
  // 戦闘後に抽選するため、獲得した取り立て人などは次戦から有効。
@@ -97,30 +103,61 @@ function relicLootText(){
  return loot?'戦利品　'+relicBook[loot][0]+' を獲得':lootRd?'戦利品　全て所持済みのため予算＋'+lootRd+'Rd':'';
 }
 function clearPayText(){
- const {level,base=level,halo,overflow,sharedAwards,omikuji,collector}=run.clearPay;
- const extras=[collector&&'取り立て人＋'+collector+'Rd',omikuji&&'おみくじ＋'+omikuji+'Rd',run.clearPay.lootRd&&'敵レリック重複＋'+run.clearPay.lootRd+'Rd'].filter(Boolean);
+ if(!run.clearPay)return '';
+ // 旧セーブで精算済みの報酬だけは当時の内訳を表示する。
+ const {level,levelBonus,base=level,halo,overflow,sharedAwards,omikuji,collector}=run.clearPay;
+ const extras=[levelBonus&&'ステージ＋'+levelBonus+'Rd',collector&&'取り立て人＋'+collector+'Rd',omikuji&&'おみくじ＋'+omikuji+'Rd',run.clearPay.lootRd&&'敵レリック重複＋'+run.clearPay.lootRd+'Rd'].filter(Boolean);
  return 'クリア報酬 ＋'+base+'Rd'+(extras.length?'（'+extras.join('・')+'含む）':'')+(halo?'　ヘイロー ＋'+halo+'Rd':'')+(overflow?'　超過分 ＋'+overflow+'Rd':'')+(sharedAwards?(collector===undefined?'　★１・★２分 ＋':'　蘇生失敗時の返却 ＋')+sharedAwards+'Rd':'')+(run.clearPay.loot?'　'+relicLootText():'');
 }
 function assignRouteShops(routes,level){
- if(level<1||level>9||!routes.length)return;
- const clinic=pick(routes);
- for(const stage of routes)stage.shopKind=stage===clinic?'clinic':'regular';
+ if(level<1||level>lastRequestReturn||!routes.length)return;
+ const shops=level===lastRequestReturn?['clinic','niji']:['regular','clinic','niji'];
+ for(const stage of routes)stage.shopKind=pick(shops);
 }
 function isClinic(stage=run?.stage){return stage?.shopKind==='clinic'}
-function treatmentPrice(stage=run?.stage){return isClinic(stage)?2:10}
+function isNiji(stage=run?.stage){return stage?.shopKind==='niji'}
+function offersRequests(stage=run?.stage){return !isClinic(stage)&&!isNiji(stage)}
+function shopIcon(stage=run?.stage){
+ const icon=node('i',undefined,'shopIcon '+(isClinic(stage)?'clinic':isNiji(stage)?'niji':'regular'));
+ icon.setAttribute('aria-hidden','true');
+ return icon;
+}
+function shopName(stage=run?.stage){return isClinic(stage)?'死神の宿':isNiji(stage)?'左沢 虹の店':'未未の店'}
+function treatmentPrice(stage=run?.stage){return isClinic(stage)?2:isNiji(stage)?10:7}
 function routeShopLabel(stage){
- const clinic=isClinic(stage);
- const label=node('div',undefined,'routeShop'+(clinic?' clinic':''));
- label.append(ui.icon(clinic?'heart':'relic'),node('b',clinic?'死神の宿':'通常ショップ'),
-  node('span',(clinic?'レリックなし':'レリック販売')+' ／ 治療'+treatmentPrice(stage)+'Rd'));
+ const clinic=isClinic(stage),niji=isNiji(stage);
+ const label=node('div',undefined,'routeShop'+(clinic?' clinic':niji?' niji':''));
+ label.append(shopIcon(stage),node('b',shopName(stage)),
+  node('span',(clinic?'診療所':niji?'レリック販売':'依頼・派遣')+' ／ 治療'+treatmentPrice(stage)+'Rd'));
  return label;
 }
 function prepareRunEconomy(){
  // 旧版の未選択報酬は、元のレリック候補を含む店に一度だけ移行する。
  prepareFunds();
  run.relicPurchases??=0;
+ updateRequestDeadlines();
+ if(run.level===lastRequestReturn){
+  // 旧セーブでも既存の左沢・トキのルートと購入済みの在庫は変更しない。
+  if(['route','prep'].includes(run.phase)){
+   assignRouteShops((run.routes??[]).filter(offersRequests),run.level);
+   if(run.phase==='prep'&&run.stage&&offersRequests())assignRouteShops([run.stage],run.level);
+  }else if(run.phase==='shop'&&offersRequests()&&!run.rewardRelic&&!run.shop?.stock?.length){
+   (run.stage??={}).shopKind='clinic';
+   if(run.shop)delete run.shop.requests;
+  }
+ }
  if(run.phase==='shop'&&run.clearPay?.level!==run.level)settleFactors(new Set(run.party),true);
- if(run.phase!=='shop'||run.shop)return;
+ if(run.phase!=='shop')return;
+ // 旧版で入店済みのセーブは、残っている在庫を左沢に引き継ぐ。
+ if(offersRequests()&&(run.rewardRelic||run.shop?.stock?.length&&!run.shop.requests)){
+  (run.stage??={}).shopKind='niji';
+ }
+ if(offersRequests()){
+  run.shop??={stock:[],page:'requests'};
+  run.shop.requests??=newRequests();
+  return;
+ }
+ if(run.shop)return;
  if(isClinic()){
   run.shop={stock:[],page:'care'};
   return;
@@ -178,7 +215,7 @@ function expandParty(){
 }
 function buyRelic(key){
  const price=relicPrice();
- if(run.phase!=='shop'||isClinic()||run.sharedFactor<price||!run.shop.stock.includes(key)||!availableRelics().includes(key))return false;
+ if(run.phase!=='shop'||!isNiji()||run.sharedFactor<price||!run.shop.stock.includes(key)||!availableRelics().includes(key))return false;
  run.sharedFactor-=price;
  acquireRelic(key);
  run.relicPurchases++;
@@ -188,7 +225,7 @@ function buyRelic(key){
 }
 function treatAtShop(slot){
  const price=treatmentPrice();
- if(run.phase!=='shop'||run.sharedFactor<price||!Number.isInteger(slot)||run.owned[slot]==null)return false;
+ if(run.phase!=='shop'||run.sharedFactor<price||!Number.isInteger(slot)||run.owned[slot]==null||dispatchOf(slot))return false;
  const c=unitCondition(slot);
  if(!c.hpMissing&&!c.ppMissing&&!c.depth)return false;
  const healed={hp:c.hpMissing,pp:c.ppMissing,depth:Math.min(1,c.depth)};
@@ -213,13 +250,25 @@ const clinicLines={
  expand:['……もう一人、肩を貸せるな。'],
  transfer:['……備えはしておけ。']
 };
+const nijiLines={
+ welcome:['おっ、その袋、いい音するっすねぇ。オイラがちょいと軽くしてあげるっすよ！','オイラの品揃え、圧倒的っしょ？　ささ、財布の紐をゆるめるっす！'],
+ short:['その予算じゃ、オイラの取り分が圧倒的に足りないっす……。'],
+ relic:['まいどっす！　オイラ、このチャリンって音がたまらなく好きなんすよねぇ。','圧倒的お買い得！　……オイラの仕入れ値？　それは黙秘するっす。'],
+ hire:['紹介料、確かにいただいたっす！'],
+ pickup:['さっきの敵が今度は味方！　お金の力って圧倒的っすねぇ。'],
+ expand:['枠が増えたら雇用も増える。オイラも嬉しいっす！'],
+ boost:['これでもうひと稼ぎできるっすね！'],
+ treat:['健康はお金で買えるっす。領収書は出ないっすけど。'],
+ transfer:['軍資に回しすぎるとオイラの売上が……いや、なんでもないっす！']
+};
 const shopLines={
+ request:['……預かった連中は、仕事が済んだらきっちり帰す。','……話はついた。そいつらが戻るまで、無茶はするなよ。'],
  welcome:[
   '誇りだと？　フン、そんなもんは1クレジットの価値もありゃしねぇなぁ。',
   '……いらっしゃい。血のついた上着はそこで脱ぎな。椅子が汚れる。',
   '事情はいい。俺が聞いてんのは、アンタがいくら出せるかだ。'
  ],
- short:['……予算が足りねぇな。値札と財布をよく見比べな。'],
+ short:['……懐が寂しいなら、掲示板を見ていけ。報酬は仕事が済んでからだ。'],
  expand:['……枠は空けた。そいつを埋める人手は別勘定だ。','通行証は用意した。……誰を連れてくかは、アンタが決めな。'],
  hire:[
   '腕は保証する。……忠義は別勘定だ。',
@@ -258,16 +307,16 @@ function rosterManager(){
  const manager=node('div',undefined,'rosterManager');
  const count=node('strong','所持 '+run.owned.length+'人');
  const open=button('解雇',chooseDismissal);
- open.disabled=run.owned.length<2;
+ open.disabled=availableSlots().length<2;
  manager.append(count,open);
  return manager;
 }
 
 function dismissUnit(slot){
- if(!Number.isInteger(slot)||run.owned[slot]==null||run.owned.length<=1)return false;
+ if(!Number.isInteger(slot)||run.owned[slot]==null||dispatchOf(slot)||availableSlots().length<=1)return false;
  battleHistory.step('dismiss',{},slot);
  removeLostSlots([slot]);
- if(!run.party.length)run.party.push(0);
+ if(!run.party.length)run.party.push(availableSlots()[0]);
  return true;
 }
 
@@ -291,7 +340,7 @@ function chooseDismissal(){
  const cancel=button('キャンセル',()=>finish(false));
  const confirm=button('解雇する',()=>finish(true));
  confirm.disabled=true;
- run.owned.forEach((_,slot)=>{
+ availableSlots().forEach(slot=>{
   const member=runMember(slot),{hp,maxHP,pp,c}=nextDeployment(slot);
   const row=button('',()=>{
    chosen=slot;
@@ -313,33 +362,34 @@ function chooseDismissal(){
 }
 
 function renderShop(el){
- const shop=run.shop,clinic=isClinic();
+ const shop=run.shop,clinic=isClinic(),niji=isNiji();
  const header=node('header',undefined,'shopHead'),title=node('div',undefined,'shopTitle');
  const stage=node('small','STAGE '+String(run.level).padStart(2,'0')+' CLEAR');
  stage.prepend(ui.icon('trophy'));
- title.append(stage,node('h1',clinic?'死神の宿':'ショップ'));
- const leave=button('店を出る',()=>{if(active())rewardDone()},'primary');
+ title.append(shopIcon(),stage,node('h1',shopName()));
+ const leave=button('店を出る',()=>{if(active()&&!leave.disabled)rewardDone()},'primary');
  leave.append(ui.icon('forward'));
  const manager=rosterManager();
  header.append(title,node('div',clearPayText(),'shopPay'),manager,sharedFactorDisplay(),leave);
- const layout=node('div',undefined,clinic?'shopLayout clinicShop':'shopLayout');
+ const layout=node('div',undefined,clinic?'shopLayout clinicShop':niji?'shopLayout nijiShop':'shopLayout');
  const counter=node('section',undefined,'shopCounter'),room=node('div',undefined,'shopRoom');
  const merchant=node('div',undefined,'shopMerchant');
  merchant.setAttribute('aria-hidden','true');
  room.append(merchant);
  const dialog=node('div',undefined,'shopDialog'),line=node('p'),receipt=node('div',undefined,'shopReceipt');
  dialog.setAttribute('role','status');
- dialog.append(node('b',clinic?'トキ':'公 未未'),line,receipt);
+ dialog.append(node('b',clinic?'トキ':niji?'左沢 虹':'公 未未'),line,receipt);
  counter.append(room,dialog);
  const rack=node('section',undefined,'shopRack'),tabs=node('nav',undefined,'shopTabs'),list=node('div',undefined,'shopList');
  tabs.setAttribute('aria-label','ショップのメニュー');
  rack.append(tabs,list);
  layout.append(counter,rack);
  el.append(header,layout);
- let page=clinic&&(!shop.page||shop.page==='goods')?'care':shop.page??'goods';
+ const commonPages=['hire','care','give','party'];
+ let page=commonPages.includes(shop.page)?shop.page:clinic?'care':niji?'goods':'requests';
  function active(){return run?.phase==='shop'&&run.shop===shop&&layout.isConnected}
  function speak(kind,message,icon){
-  const lines=(clinic?clinicLines:shopLines)[kind];
+  const lines=(clinic?clinicLines:niji?nijiLines:shopLines)[kind];
   const choices=lines.length>1?lines.filter(text=>text!==line.textContent):lines;
   line.textContent=choices[F(Math.random()*choices.length)];
   receipt.replaceChildren();
@@ -356,8 +406,8 @@ function renderShop(el){
   speak(kind,message,icon);
   refresh();
  }
- for(const [id,caption,icon] of [['goods','レリック','relic'],['hire','雇用','recruit'],['care','回復・治療','heart'],['give','軍資の配分','factor'],['party','編成','units']]){
-  if(clinic&&id==='goods')continue;
+ for(const [id,caption,icon] of [['requests','依頼','book'],['goods','レリック','relic'],['hire','雇用','recruit'],['care','回復・治療','heart'],['give','軍資の配分','factor'],['party','編成','units']]){
+  if((!niji&&id==='goods')||(!offersRequests()&&id==='requests'))continue;
   const tab=button(caption,()=>{
    if(!active()||page===id)return;
    shop.page=page=id;
@@ -370,13 +420,24 @@ function renderShop(el){
  }
  function refresh(){
   manager.querySelector('strong').textContent='所持 '+run.owned.length+'人';
-  manager.querySelector('button').disabled=run.owned.length<2;
-  for(const t of tabs.children)t.setAttribute('aria-pressed',String(t.dataset.page===page));
+  const present=availableSlots().length;
+  manager.querySelector('button').disabled=present<2;
+  // 長期派遣中の仲間だけが残った場合、クリア報酬で次戦の要員を雇えるようにする。
+  leave.disabled=!present;
+  if(!present)page='hire';
+  for(const t of tabs.children){
+   t.disabled=!present&&t.dataset.page!=='hire';
+   t.setAttribute('aria-pressed',String(t.dataset.page===page));
+  }
   const y=list.scrollTop,key=document.activeElement?.dataset.shopKey;
   list.replaceChildren();
   list.dataset.page=page;
-  if(page==='goods'&&!clinic)goods();
-  else if(page==='hire')hires();
+  if(page==='goods'&&niji)goods();
+  else if(page==='requests'&&offersRequests())renderRequests(list,complete,active);
+  else if(page==='hire'){
+   if(!present)list.append(node('p','残る仲間は全員派遣中です。次の戦闘に出る仲間を雇ってください。','shopHelp'));
+   hires();
+  }
   else if(page==='party')formation();
   else if(page==='give')allocation();
   else services();
@@ -507,7 +568,7 @@ function renderShop(el){
  function services(){
   const text='HPB・PPBは各5回復。治療はHP・PP全快、崩壊深度を1軽減。';
   list.append(node('p',text,'shopHelp'));
-  const order=[...run.party,...run.owned.map((_,i)=>i).filter(i=>!run.party.includes(i))];
+  const order=[...run.party,...availableSlots().filter(i=>!run.party.includes(i))];
   for(const slot of order){
    const member=runMember(slot),{hp,maxHP,pp,maxPP,c}=nextDeployment(slot);
    const row=node('article',undefined,'shopRow shopMember'),info=node('div',undefined,'shopInfo');

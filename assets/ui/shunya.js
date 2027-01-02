@@ -34,7 +34,7 @@ function paintSpirit(owner,cfg,again=false){
   if(owner.hp<=0)return;
  }
  const memberLook=pick(memberVariants.hyaku);
- const v=battleUnit({...templates[byKey.hyaku],memberLook,painterId:owner.id,side:owner.side,id:nextId++,...openPosition(owner.side,units)},cfg);
+ const v=battleUnit({...templates[byKey.hyaku],memberLook,painterId:owner.id,summonerId:owner.id,side:owner.side,id:nextId++,...openPosition(owner.side,units)},cfg);
  applyServantBonus(v,cfg);
  units.push(v);
  if(mode==='rogue'&&!v.side)discover('units',unitKey(v));

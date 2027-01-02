@@ -549,6 +549,49 @@ img.spriteFace{aspect-ratio:1;object-fit:cover!important;object-position:left ce
 #runBrief{font-weight:800;letter-spacing:.05em;color:var(--gold)}
 .rescueSummary{display:block;padding:7px 11px;background:#211932;border-left:3px solid #eab877;color:#fff0c1;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
 #runBrief .rescueSummary{margin-top:5px}
+.returnReports{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));
+ gap:7px;margin:0 0 var(--gap);max-height:32vh;overflow:hidden auto;overscroll-behavior:contain;
+}
+.fieldReport{
+ --signal:#7df5cf;display:flex;align-items:center;gap:12px;padding:10px 15px 10px 10px;
+ border:1px solid #495679;border-left:4px solid var(--signal);color:#eef6ff;
+ background:linear-gradient(110deg,#163c48,#101b32 65%,#23304c);
+ animation:reportSlide .28s steps(7) var(--cue) backwards;
+}
+.fieldReport.returning{--signal:#ffda81;background:linear-gradient(110deg,#492f50,#191c37 65%,#372543)}
+.fieldReport.missed{--signal:#ff9b9b;background:linear-gradient(110deg,#492331,#19192b 65%,#331f32)}
+.reportFaces{display:flex;align-items:center;isolation:isolate}
+.reportFaces img{width:46px;height:46px;image-rendering:pixelated;object-fit:contain;background:#151b30;border:1px solid #7388a1}
+.reportFaces img+img{margin-left:-16px}
+.reportFaces small{font-weight:bold;margin-left:2px}
+.reportBody{flex:1;min-width:0;font-size:13px;line-height:1.5;color:#d7e2f8;overflow-wrap:anywhere}
+.reportBody strong{display:block;font-size:15px;color:white}
+.reportCheck{display:inline-block;max-width:100%;overflow-wrap:anywhere}
+.reportBody small{display:inline-block;font-size:12px;color:var(--signal);margin-right:8px}
+.reportBody svg{display:block;width:min(180px,100%);height:16px;fill:none;stroke:var(--signal);stroke-width:2;animation:reportScan .8s linear var(--cue) backwards}
+.reportGauge{height:6px;background:#080d1b;margin:6px 0 2px;box-shadow:0 1px #536283}
+.reportGauge::after{content:"";display:block;height:100%;width:var(--score);background:repeating-linear-gradient(90deg,var(--signal) 0 8px,#0000 8px 10px);transform-origin:left;animation:reportFill .7s steps(15) var(--cue) backwards}
+.reportStamp{color:var(--signal);text-align:center;flex:none;font-weight:800;font-size:13px;animation:reportStamp .24s steps(5) calc(var(--cue) + .65s) backwards}
+.reportStamp b{display:block;font-size:16px;border:2px solid currentColor;padding:2px 6px;transform:rotate(-4deg);letter-spacing:.08em}
+.reportStamp span{display:block;margin-top:4px}
+.dispatchSent .shopPrice{animation:reportStamp .32s steps(6) both}
+.dispatchSent>.icon{animation:dispatchGo .7s steps(8)}
+@keyframes dispatchGo{50%{transform:translateX(20px);opacity:0}51%{transform:translateX(-16px);opacity:0}}
+@keyframes reportSlide{from{transform:translateX(-16px);opacity:0}}
+@keyframes reportScan{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes reportFill{from{transform:scaleX(0)}}
+@keyframes reportStamp{from{transform:scale(1.35) rotate(-10deg);opacity:0}}
+@media(max-width:560px){
+ .fieldReport{gap:7px;padding:8px}
+ .reportFaces img{width:35px;height:35px}
+ .reportFaces img+img{margin-left:-20px}
+ .reportBody,.reportStamp{font-size:12px}
+ .reportBody strong,.reportStamp b{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){
+ .fieldReport,.fieldReport *,.reportGauge::after,.dispatchSent>*{animation:none!important}
+}
 #journey>.rescueSummary{margin:0 0 12px}
 #battleRelics{flex:1 1 145px;justify-content:safe center}
 #battleMain:not(.rogueBattle) #battleRelics:not([hidden]){margin-bottom:10px;justify-content:flex-start}

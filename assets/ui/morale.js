@@ -52,7 +52,7 @@ function moraleBreakdown(m){
  if(m.dragonFixed)return 'ビシュナ竜3首のみ　士気50％固定';
  if(m.charisma)return 'カリスマ　士気基準値100％固定';
  const percent=n=>(n>0?'＋':'')+Number((n/m.size).toFixed(1))+'％';
- return '所属関係 '+percent(m.affiliation)+(m.affiliationName?'（'+m.affiliationName+'・'+m.affiliationSize+'体）':'')+' ／ 人間関係 '+percent(m.relationships)
+ return 'HP・PP消耗 −'+m.fatigueLoss+'％ ／ 所属関係 '+percent(m.affiliation)+(m.affiliationName?'（'+m.affiliationName+'・'+m.affiliationSize+'体）':'')+' ／ 人間関係 '+percent(m.relationships)
   +(m.skillBonus?' ／ スキル ＋'+m.skillBonus+'％':'')
   +(m.taroPending?' ／ タローマン ＋10D6％':m.taroBonus?' ／ タローマン ＋'+m.taroBonus+'％':'');
 }
@@ -62,29 +62,33 @@ function startingMorale(side,members,preview=false){
  const size=Math.max(1,starters.length);
  const campaign=side===0&&mode==='rogue'&&run;
  const missing=(value,max)=>max>0&&Number.isFinite(max)?Math.min(1,Math.max(0,1-value/max)):0;
- let fatigue=0;
+ // 出撃時点のコストで加重する。追加参戦前のカイルは★5、AEの原資は従来どおり人数基準。
+ let weightedMissing=0,deployedCost=0;
  for(const u of starters){
+  const cost=unitCategory(u)==='boss'?5:unitStars(u);
+  deployedCost+=cost;
   if(preview){
    if(!campaign||!Number.isInteger(u.slot))continue;
    const d=nextDeployment(u.slot);
-   fatigue+=missing(d.hp,d.maxHP)+missing(d.pp,d.maxPP);
+   weightedMissing+=cost*(missing(d.hp,d.maxHP)+missing(d.pp,d.maxPP));
   }else{
    // 開戦時の消耗は編成画面と同じく、首領の一時的なHP上昇を除いて計算する。
    const bonus=u.bigHeadBonus??0;
-   fatigue+=missing(u.hp-bonus,u.s.hp-bonus)+missing(u.pp,u.s.pp);
+   weightedMissing+=cost*(missing(u.hp-bonus,u.s.hp-bonus)+missing(u.pp,u.s.pp));
   }
  }
  const initial=campaign&&Number.isFinite(run.morale)?run.morale:50;
  const links=moraleLinks(starters);
  const skillBonus=starters.reduce((sum,u)=>sum+(moraleSkillBonus[u.type]??0),0);
- const afterFatigue=initial-Math.floor(25*fatigue/size+1e-9);
+ const fatigueLoss=deployedCost?Math.floor(25*weightedMissing/deployedCost+1e-9):0;
+ const afterFatigue=initial-fatigueLoss;
  // 陣営ごとに開戦時だけ振る。編成の再描画や帝王のコピーでは振り直さない。
  const hasTaro=starters.some(u=>u.type==='taroman');
  const taroPending=hasTaro&&preview;
  const taroBonus=hasTaro&&!preview?damage([10,0]):0;
  const beforeSkills=(afterFatigue+taroBonus)*size+links.affiliation+links.relationships;
  const leaders=starters.filter(v=>v.type==='doe');
- return setOpeningSkillBonus({size,beforeSkills,taroPending,taroBonus,...links,starters:new Set(starters),leaders,dragonFixed},skillBonus);
+ return setOpeningSkillBonus({size,fatigueLoss,beforeSkills,taroPending,taroBonus,...links,starters:new Set(starters),leaders,dragonFixed},skillBonus);
 }
 // 緋色の研究で開戦時に取得した帝王も、出撃時の消耗・人数を固定したまま合算する。
 function setOpeningSkillBonus(m,bonus){
@@ -305,7 +309,7 @@ const boostBoth=[1,2,3],boostOne=[1],boostTwo=[2],boostThree=[3],noBoost=[];
 function boostLevels(u,check){
  const aim=check==='命中';
  if(dualBoost.includes(u.type))return boostBoth;
- if(['luster','ham','gaston'].includes(u.type))return aim?boostBoth:noBoost;
+ if(['luster','ham','hamcel','gaston'].includes(u.type))return aim?boostBoth:noBoost;
  if(['ushiro','hayato'].includes(u.type))return aim?noBoost:boostBoth;
  if(['enforcer','courier'].includes(u.type))return aim?boostOne:noBoost;
  if(['marina','ippon','beckoningCat','soboro'].includes(u.type))return aim?noBoost:boostOne;

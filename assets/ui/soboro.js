@@ -11,8 +11,9 @@ function shareMagtough(owner,key){
  for(const u of units){
   if(u.type!=='soboro'||u===owner||u.side!==owner.side)continue;
   if(key==='revive'){
-   if(u.hp>0)u.hp=Math.min(u.s.hp,u.hp+die()+die());
-   else if(!u.venomPending)recoverFallen(u,die()+die());
+   const amount=magtoughBlackHP(u);
+   if(u.hp>0)u.hp=Math.min(u.s.hp,u.hp+amount);
+   else if(!u.venomPending)recoverFallen(u,amount);
   }else if(u.hp<=0)continue;
   else if(key==='rage'){
    u.rageNow=Math.min(70,u.rageNow);
@@ -66,7 +67,7 @@ function soboroTurn(u,t,enemies,dt){
    u.soboroThrowAt=time;u.throwUntil=time+.52;
    const from={x:u.x,y:u.y};
    u.stolenShot={target:t,from,at:time+.49};
-   effects.push({stolen:stock,at:time,from,to:attackWall(u,t)||t,ttl:.65});
+   effects.push({stolen:stock,at:time,from,to:shotWall(u,t)||t,ttl:.65});
    log(team(u)+' '+stolenNames[stock]+'を投げる → '+t.name);
   }
  }
